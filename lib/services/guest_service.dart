@@ -289,6 +289,48 @@ class GuestService {
     }
   }
 
+  /// Permanently deletes the active Guest's cloud data and local session.
+  /// Local identity is retained if any Firestore operation fails so the user
+  /// can retry the deletion.
+  static Future<void> deleteCurrentGuest() async {
+    if (!hasActiveGuest) {
+      throw StateError('An active Guest ID is required for deletion.');
+    }
+
+    final id = guestId;
+    final guest = _guests.doc(id);
+    final transactions = guest.collection('transactions');
+    const batchSize = 400;
+
+    while (true) {
+      final page = await transactions.limit(batchSize).get();
+      if (page.docs.isEmpty) break;
+
+      final batch = FirebaseFirestore.instance.batch();
+      for (final transaction in page.docs) {
+        batch.delete(transaction.reference);
+      }
+      await batch.commit();
+    }
+
+    await _preferencesFor(guest).delete();
+    await guest.delete();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_idKey);
+    await prefs.remove(_usernameKey);
+    await prefs.remove(_legacyUpgradedKey);
+    await prefs.remove(_legacyMigratedKey);
+    for (final key in _customSettingKeys) {
+      await prefs.remove(key);
+    }
+
+    if (_guestId == id) {
+      _guestId = null;
+      _username = null;
+    }
+  }
+
   /// Ends the current local guest session without deleting its cloud data.
   /// The previous data can be restored later with its Guest ID.
   static Future<void> signOut() async {

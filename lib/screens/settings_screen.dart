@@ -8,10 +8,9 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../services/account_service.dart';
 import '../services/guest_service.dart';
-import 'account_screen.dart';
+import 'account_management_screen.dart';
 import '../utils/l10n.dart';
 import '../widgets/skeleton_loader.dart';
-import 'splash_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -1243,159 +1242,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _changeUsername() async {
-    final controller = TextEditingController(text: GuestService.workspaceName);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(T.get('changeUsername')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 30,
-          decoration: InputDecoration(
-            labelText: T.get('usernameLabel'),
-            prefixIcon: const Icon(Icons.person_outline),
-            counterText: '',
+  Widget _buildSectionHeading(String key) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 10),
+        child: Text(
+          T.get(key),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(T.get('cancel'))),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(T.get('save')),
-          ),
-        ],
-      ),
-    );
-    if (saved != true) return;
-    final name = controller.text.trim();
-    if (name.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(T.get('usernameEmpty'))),
-        );
-      }
-      return;
-    }
-    try {
-      if (AccountService.user == null) {
-        await GuestService.setUsername(name);
-      } else {
-        await AccountService.updateDisplayName(name);
-      }
-      if (mounted) setState(() {});
-    } catch (_) {
-      if (mounted) _showAccountError();
-    }
-  }
-
-  bool _signingOut = false;
-
-  void _showAccountError() => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(T.get('authUnavailable'))),
       );
-
-  Future<void> _signOut() async {
-    if (_signingOut) return;
-    final member = AccountService.user != null;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(T.get('signOutConfirmTitle')),
-        content:
-            Text(T.get(member ? 'authSignOutHelp' : 'signOutConfirmContent')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(T.get('cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(T.get('signOutConfirm')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _signingOut = true);
-    try {
-      if (member) {
-        await AccountService.signOut();
-      } else {
-        await GuestService.signOut();
-      }
-      if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const SplashScreen()),
-        (_) => false,
-      );
-    } catch (_) {
-      if (mounted) _showAccountError();
-    } finally {
-      if (mounted) setState(() => _signingOut = false);
-    }
-  }
-
-  Widget _buildAccountCard() {
-    final member = AccountService.user;
-    final name = GuestService.workspaceName ?? '';
-    final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Text(initial,
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        ),
-        title: Text(name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: member != null
-            ? Text(member.email ?? '', overflow: TextOverflow.ellipsis)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(T.get('guestMode'),
-                      style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  InkWell(
-                    onTap: () {
-                      Clipboard.setData(
-                          ClipboardData(text: GuestService.guestId));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(T.get('guestIdCopied'))),
-                      );
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                              '${T.get('guestIdLabel')}${GuestService.guestId}',
-                              style: const TextStyle(
-                                  color: Colors.grey, fontSize: 11)),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.copy, size: 12, color: Colors.grey),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-        trailing: IconButton(
-          icon: const Icon(Icons.edit_outlined),
-          tooltip: T.get('changeUsername'),
-          onPressed: _changeUsername,
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1403,154 +1260,163 @@ class _SettingsScreenState extends State<SettingsScreen> {
       valueListenable: languageNotifier,
       builder: (context, currentLang, child) {
         return Scaffold(
-          appBar: AppBar(title: Text(T.get('settings'))),
+          appBar: AppBar(
+            title: Text(T.get('settings')),
+            centerTitle: false,
+          ),
           body: _loadingSettings
               ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
               : ListView(
                   padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
+                    left: 20,
+                    right: 20,
                     top: 16,
                     bottom: MediaQuery.of(context).padding.bottom + 24,
                   ),
                   children: [
-                    Text(T.get('account'),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    _buildAccountCard(),
-                    if (AccountService.user == null)
-                      TextButton.icon(
-                        onPressed: _signingOut
-                            ? null
-                            : () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AccountScreen(),
-                                  ),
-                                ),
-                        icon: const Icon(Icons.person_outline),
-                        label: Text(T.get('authSignInOrRegister')),
-                      ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _signingOut ? null : _signOut,
-                      icon: const Icon(Icons.logout),
-                      label: Text(T.get('signOut')),
+                    Text(
+                      T.get('settingsIntro'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                     ),
-                    const SizedBox(height: 16),
+                    _buildSectionHeading('account'),
                     Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 8,
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFF0A665E),
+                          foregroundColor: Colors.white,
+                          child: Icon(
+                            AccountService.user == null
+                                ? Icons.person_outline
+                                : Icons.verified_user_outlined,
+                          ),
+                        ),
+                        title: Text(T.get('accountManagement')),
+                        subtitle: Text(
+                          '${GuestService.workspaceName ?? GuestService.guestId} · '
+                          '${AccountService.user?.email ?? T.get('guestMode')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AccountManagementScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    _buildSectionHeading('settingsDataTools'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
                           ListTile(
                             leading: const Icon(Icons.category_outlined),
                             title: Text(T.get('manageCategories')),
-                            trailing:
-                                const Icon(Icons.arrow_forward_ios, size: 16),
+                            trailing: const Icon(Icons.chevron_right),
                             onTap: _openManageCategoriesScreen,
                           ),
-                          const Divider(height: 1),
+                          const Divider(height: 1, indent: 56),
                           ListTile(
                             leading: const Icon(Icons.payment_outlined),
                             title: Text(T.get('managePayments')),
-                            trailing:
-                                const Icon(Icons.arrow_forward_ios, size: 16),
+                            trailing: const Icon(Icons.chevron_right),
                             onTap: _openManagePaymentsScreen,
                           ),
-                          const Divider(height: 1),
+                          const Divider(height: 1, indent: 56),
                           ListTile(
-                              leading: const Icon(Icons.delete_outline),
-                              title: Text(T.get('trash')),
-                              trailing:
-                                  const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: _openTrash),
-                          const Divider(height: 1),
+                            leading: const Icon(Icons.delete_outline),
+                            title: Text(T.get('trash')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _openTrash,
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    _buildSectionHeading('settingsDisplay'),
                     Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      child: ListTile(
-                        leading: const Icon(Icons.palette_outlined),
-                        title: Text(T.get('theme')),
-                        trailing: ValueListenableBuilder<String>(
-                          valueListenable: themeNotifier,
-                          builder: (context, currentTheme, _) {
-                            return DropdownButton<String>(
-                              value: currentTheme,
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.palette_outlined),
+                            title: Text(T.get('theme')),
+                            trailing: ValueListenableBuilder<String>(
+                              valueListenable: themeNotifier,
+                              builder: (context, currentTheme, _) {
+                                return DropdownButton<String>(
+                                  value: currentTheme,
+                                  underline: const SizedBox(),
+                                  items: [
+                                    DropdownMenuItem(
+                                        value: 'light',
+                                        child: Text(T.get('lightMode'))),
+                                    DropdownMenuItem(
+                                        value: 'dark',
+                                        child: Text(T.get('darkMode'))),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val != null) {
+                                      themeNotifier.value = val;
+                                      final prefs =
+                                          await SharedPreferences.getInstance();
+                                      await prefs.setString(
+                                          'app_theme_mode', val);
+                                    }
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          ListTile(
+                            leading: const Icon(Icons.language),
+                            title: Text(T.get('language')),
+                            trailing: DropdownButton<String>(
+                              value: currentLang,
                               underline: const SizedBox(),
                               items: [
                                 DropdownMenuItem(
-                                    value: 'light',
-                                    child: Text(T.get('lightMode'))),
+                                    value: 'th',
+                                    child: Text(T.get('thaiLanguage'))),
                                 DropdownMenuItem(
-                                    value: 'dark',
-                                    child: Text(T.get('darkMode'))),
+                                    value: 'en',
+                                    child: Text(T.get('englishLanguage'))),
                               ],
-                              onChanged: (val) async {
-                                if (val != null) {
-                                  themeNotifier.value = val;
-                                  final prefs =
-                                      await SharedPreferences.getInstance();
-                                  await prefs.setString('app_theme_mode', val);
-                                }
+                              onChanged: (val) {
+                                if (val != null) languageNotifier.value = val;
                               },
-                            );
-                          },
-                        ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    _buildSectionHeading('about'),
                     Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      child: ListTile(
-                        leading: const Icon(Icons.language),
-                        title: Text(T.get('language')),
-                        trailing: DropdownButton<String>(
-                          value: currentLang,
-                          underline: const SizedBox(),
-                          items: [
-                            DropdownMenuItem(
-                                value: 'th',
-                                child: Text(T.get('thaiLanguage'))),
-                            DropdownMenuItem(
-                                value: 'en',
-                                child: Text(T.get('englishLanguage'))),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) languageNotifier.value = val;
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
                       child: Padding(
-                        padding: const EdgeInsets.all(16.0),
+                        padding: const EdgeInsets.all(18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(T.get('about'),
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text(
+                              T
+                                  .get('app_version')
+                                  .replaceAll('{version}', appBuildName ?? '—'),
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                             const SizedBox(height: 8),
                             Text(
-                                T.get('app_version').replaceAll(
-                                    '{version}', appBuildName ?? '—'),
-                                style: const TextStyle(color: Colors.grey)),
-                            const SizedBox(height: 4),
-                            Text(T.get('about_desc'),
-                                style: const TextStyle(fontSize: 13)),
+                              T.get('about_desc'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ],
                         ),
                       ),

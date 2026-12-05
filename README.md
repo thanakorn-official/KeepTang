@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/branding/readme_banner.svg" width="100%" alt="KeepTang — เก็บตัง" />
+  <table align="center"><tr><td bgcolor="#0A665E" align="center"><img src="./assets/Logo.png" width="180" alt="KeepTang — เก็บตัง" /></td></tr></table>
   <p><strong>บันทึกรายรับ รายจ่าย และการโอนเงินในที่เดียว</strong></p>
   <p>ดูยอดคงเหลือ แยกบัญชีตามที่ใช้จริง และเพิ่มรายการจากสลิปได้</p>
   <p>
@@ -74,7 +74,7 @@ KeepTang/
 │   ├── widgets/        ส่วนประกอบหน้าจอที่ใช้ซ้ำ
 │   └── utils/          ภาษาและธีม
 ├── android/            ส่วน Android และโมเดล OCR
-├── assets/branding/    โลโก้และภาพแบรนด์
+├── assets/Logo.png    โลโก้แอป
 ├── screenshot/         ภาพหน้าจอตัวอย่าง
 ├── test/               ชุดทดสอบ
 ├── firestore.rules     กฎการเข้าถึงข้อมูล

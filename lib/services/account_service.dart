@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'member_data_service.dart';
+
 class AccountService {
   AccountService._();
 
@@ -63,10 +65,66 @@ class AccountService {
     _user = FirebaseAuth.instance.currentUser;
   }
 
+  static Future<void> changeEmail(String email, String password) async {
+    final user = _currentEmailUser();
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: user.email!, password: password),
+    );
+    await user.verifyBeforeUpdateEmail(email.trim());
+  }
+
+  static Future<void> deleteCurrentAccount(String password) async {
+    final user = _currentEmailUser();
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: user.email!, password: password),
+    );
+    await MemberDataService.deleteForUser(user.uid);
+
+    final preferences = await SharedPreferences.getInstance();
+    final accountPrefix = 'member:${user.uid}:';
+    for (final key in preferences.getKeys()) {
+      if (key.startsWith(accountPrefix)) {
+        await preferences.remove(key);
+      }
+    }
+
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      throw AccountDeletionAfterDataRemovalException(error);
+    }
+    _user = null;
+  }
+
+  static User _currentEmailUser() {
+    final user = FirebaseAuth.instance.currentUser ?? _user;
+    if (user == null || user.email == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'A signed-in email account is required.',
+      );
+    }
+    final hasPasswordProvider =
+        user.providerData.any((provider) => provider.providerId == 'password');
+    if (!hasPasswordProvider) {
+      throw FirebaseAuthException(
+        code: 'unsupported-provider',
+        message: 'This account cannot be reauthenticated with a password.',
+      );
+    }
+    return user;
+  }
+
   static Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_preferAccountKey, true);
     await FirebaseAuth.instance.signOut();
     _user = null;
   }
+}
+
+class AccountDeletionAfterDataRemovalException implements Exception {
+  const AccountDeletionAfterDataRemovalException(this.authError);
+
+  final FirebaseAuthException authError;
 }
