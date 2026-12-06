@@ -9,7 +9,6 @@ import '../main.dart';
 import '../services/account_service.dart';
 import '../services/guest_service.dart';
 import 'account_management_screen.dart';
-import 'guest_upgrade_screen.dart';
 import '../onboarding/payment_accounts_screen.dart';
 import '../onboarding/slip_settings_screen.dart';
 import '../utils/l10n.dart';
@@ -1353,19 +1352,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   builder: (_) => const SlipSettingsScreen()),
                             ),
                           ),
-                          if (AccountService.user == null &&
-                              GuestService.hasActiveGuest) ...[
-                            const Divider(height: 1, indent: 56),
-                            ListTile(
-                              leading: const Icon(Icons.upgrade),
-                              title: ScrambleText(T.get('obSettingsUpgrade')),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                    builder: (_) => const GuestUpgradeScreen()),
-                              ),
-                            ),
-                          ],
                           const Divider(height: 1, indent: 56),
                           ListTile(
                             leading: const Icon(Icons.delete_outline),

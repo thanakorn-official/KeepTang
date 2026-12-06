@@ -1086,6 +1086,77 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _accountSwipeDistance = 0;
   }
 
+  /// Every account with its colour and balance under the main-page chart;
+  /// tapping one highlights its slice.
+  Widget _buildAccountLegend(List<TransactionModel> transactions) {
+    final colors = Theme.of(context).colorScheme;
+    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
+    final net = <String, double>{
+      for (final name in _paymentIcons.keys) name: 0.0,
+    };
+    for (final tx in transactions) {
+      net[tx.paymentMethod] = (net[tx.paymentMethod] ?? 0) +
+          (tx.isExpense ? -tx.amount : tx.amount);
+    }
+    final unspecified = _paymentIcons.keys.first;
+    final names = [
+      for (final name in net.keys)
+        if (name != unspecified || net[name] != 0) name,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final name in names)
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => setState(() => _selectedChartCategory =
+                    _selectedChartCategory == name ? null : name),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _paymentColorOf(name).withValues(
+                        alpha: _selectedChartCategory == name ? .22 : .09),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: _paymentColorOf(name).withValues(
+                            alpha: _selectedChartCategory == name ? .9 : .3)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(_paymentIconOf(name),
+                        size: 15, color: _paymentColorOf(name)),
+                    const SizedBox(width: 6),
+                    Text(name,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 6),
+                    Text(
+                      NumberFormat.currency(
+                              locale: locale, symbol: '฿', decimalDigits: 2)
+                          .format(net[name]),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: (net[name] ?? 0) < 0
+                              ? colors.error
+                              : colors.onSurfaceVariant),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAccountOverview({
     required String? paymentScope,
     required List<TransactionModel> accountTransactions,
@@ -1125,7 +1196,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           key: ValueKey<String>('overview-${paymentScope ?? 'all'}'),
           children: [
             const SizedBox(height: 24),
-            _buildPieChart(chartTransactions, selectedNet: selectedNet),
+            _buildPieChart(chartTransactions,
+                selectedNet: selectedNet, byAccount: paymentScope == null),
+            if (paymentScope == null) _buildAccountLegend(accountTransactions),
             if (accountTransactions.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(32.0),
@@ -1710,9 +1783,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
-  void _showTransferSheet(BuildContext context) =>
-      _showAddTransactionSheet(context, kind: TxKind.transfer);
 
   Widget _buildSummaryItem(String title, double amount, Color color) {
     return Column(
@@ -3565,11 +3635,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildPieChart(
     List<TransactionModel> transactions, {
     required double selectedNet,
+    bool byAccount = false,
   }) {
+    // The main page charts every account; a single account charts its
+    // categories.
+    Color colorOf(String key) =>
+        byAccount ? _paymentColorOf(key) : _colorOf(key);
+    IconData iconOf(String key) =>
+        byAccount ? _paymentIconOf(key) : _iconOf(key);
     final Map<String, double> categoryTotals = {};
     for (final tx in transactions) {
-      categoryTotals[tx.category] =
-          (categoryTotals[tx.category] ?? 0.0) + tx.amount;
+      final key = byAccount ? tx.paymentMethod : tx.category;
+      categoryTotals[key] = (categoryTotals[key] ?? 0.0) + tx.amount;
     }
     final totalSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
     final selectedCategory = categoryTotals.containsKey(_selectedChartCategory)
@@ -3586,7 +3663,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final isSelected = entry.key == selectedCategory;
       final isDimmed = selectedCategory != null && !isSelected;
       return PieChartSectionData(
-        color: _colorOf(entry.key).withValues(alpha: isDimmed ? 0.2 : 1),
+        color: colorOf(entry.key).withValues(alpha: isDimmed ? 0.2 : 1),
         value: entry.value,
         title: '',
         radius: isSelected ? 72 : 65,
@@ -3596,7 +3673,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(_iconOf(entry.key), color: Colors.white, size: 18),
+                  Icon(iconOf(entry.key), color: Colors.white, size: 18),
                   const SizedBox(height: 2),
                   Text('${percentage.toStringAsFixed(0)}%',
                       style: const TextStyle(
@@ -3654,8 +3731,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_iconOf(selectedCategory),
-                      size: 16, color: _colorOf(selectedCategory)),
+                  Icon(iconOf(selectedCategory),
+                      size: 16, color: colorOf(selectedCategory)),
                   const SizedBox(height: 2),
                   Text(
                     selectedCategory,
@@ -3741,7 +3818,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       key: ValueKey<String>(
                         _selectedTransactionIds.isNotEmpty
                             ? 'selected-net'
-                            : 'category-${selectedCategory ?? 'all'}',
+                            : '${byAccount ? 'account' : 'category'}-${selectedCategory ?? 'all'}',
                       ),
                       width: 104,
                       child: centerContent,
@@ -4505,11 +4582,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: AppBar(
                   title: ScrambleText(T.get('appTitle')),
                   actions: [
-                    IconButton(
-                      icon: const Icon(Icons.swap_horiz),
-                      tooltip: T.get('transferBetweenAccounts'),
-                      onPressed: () => _showTransferSheet(context),
-                    ),
                     IconButton(
                       icon: const Icon(Icons.settings),
                       tooltip: T.get('settings'),

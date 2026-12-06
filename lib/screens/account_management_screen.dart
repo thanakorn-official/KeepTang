@@ -7,6 +7,7 @@ import '../services/account_service.dart';
 import '../services/guest_service.dart';
 import '../utils/l10n.dart';
 import 'account_screen.dart';
+import 'guest_upgrade_screen.dart';
 import 'splash_screen.dart';
 import '../widgets/scramble_text.dart';
 
@@ -576,6 +577,18 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
+            if (GuestService.hasActiveGuest) ...[
+              ListTile(
+                enabled: !_busy,
+                leading: const Icon(Icons.upgrade),
+                title: ScrambleText(T.get('obSettingsUpgrade')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const GuestUpgradeScreen()),
+                ),
+              ),
+              const Divider(height: 1, indent: 56),
+            ],
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.person_add_alt_1_outlined),
