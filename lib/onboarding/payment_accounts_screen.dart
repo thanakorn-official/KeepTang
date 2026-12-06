@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/payment_account.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
+import '../utils/account_style.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
 import 'onboarding_state.dart';
@@ -17,11 +18,7 @@ import '../widgets/sheet_widgets.dart';
 /// Account names are locked after creation because transactions reference
 /// them by name.
 class PaymentAccountsScreen extends StatefulWidget {
-  const PaymentAccountsScreen({super.key, this.onManageLegacy});
-
-  /// Opens the older editor for account names, icons, colours and order,
-  /// shown as a shortcut at the bottom of this page.
-  final VoidCallback? onManageLegacy;
+  const PaymentAccountsScreen({super.key});
 
   @override
   State<PaymentAccountsScreen> createState() => _PaymentAccountsScreenState();
@@ -30,6 +27,9 @@ class PaymentAccountsScreen extends StatefulWidget {
 class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   List<PaymentAccount> _accounts = [];
   List<BalanceAdjustment> _ledger = [];
+  Map<String, int> _icons = {};
+  Map<String, int> _colors = {};
+  List<String> _legacyNames = [];
   bool _loading = true;
   String? _error;
 
@@ -42,10 +42,15 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   Future<void> _load() async {
     final accounts = await PaymentAccountStore.load();
     final ledger = await PaymentAccountStore.loadLedger();
+    final styles = await PaymentAccountStore.loadStyles();
+    final legacy = await PaymentAccountStore.loadLegacyOnlyNames();
     if (mounted) {
       setState(() {
         _accounts = accounts;
         _ledger = ledger;
+        _icons = styles.icons;
+        _colors = styles.colors;
+        _legacyNames = legacy;
         _loading = false;
       });
     }
@@ -94,6 +99,57 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         referenceAt: DateTime.now(),
       ),
     ]);
+    await PaymentAccountStore.saveStyle(d.name,
+        iconCode: d.iconCode, colorValue: d.colorValue);
+    await _load();
+  }
+
+  /// An old payment name becomes a real account of the same name, so the
+  /// transactions already recorded under it stay attached.
+  Future<void> _adopt(String name) async {
+    final d = await showPaymentSheet(
+      context,
+      initial: PaymentDraft(
+        id: PaymentAccountStore.newId('acc'),
+        type: PaymentAccountType.bank,
+        name: name,
+        balanceSatang: 0,
+      ),
+      validator: _validate,
+      lockName: true,
+    );
+    if (d == null) return;
+    await _save([
+      ..._accounts,
+      PaymentAccount(
+        id: d.id,
+        ownerScope: GuestService.workspaceScope,
+        type: d.type,
+        name: d.name,
+        bankName: d.bankName,
+        referenceBalanceSatang: d.balanceSatang,
+        referenceAt: DateTime.now(),
+      ),
+    ]);
+    await PaymentAccountStore.saveStyle(d.name,
+        iconCode: d.iconCode, colorValue: d.colorValue);
+    await _load();
+  }
+
+  /// Moves an account within its group; the dashboard follows this order.
+  Future<void> _reorder(
+      PaymentAccountType type, int oldIndex, int newIndex) async {
+    final group = [
+      for (final a in _accounts)
+        if (a.type == type) a
+    ];
+    final moved = group.removeAt(oldIndex);
+    group.insert(newIndex > oldIndex ? newIndex - 1 : newIndex, moved);
+    final next = <PaymentAccount>[];
+    for (final t in PaymentAccountType.values) {
+      next.addAll(t == type ? group : _accounts.where((a) => a.type == t));
+    }
+    await _save(next);
   }
 
   Future<void> _edit(PaymentAccount a) async {
@@ -104,12 +160,16 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           type: a.type,
           name: a.name,
           bankName: a.bankName,
-          balanceSatang: a.referenceBalanceSatang),
+          balanceSatang: a.referenceBalanceSatang,
+          iconCode: _icons[a.name],
+          colorValue: _colors[a.name]),
       validator: _validate,
       lockName: true,
       lockBalance: true,
     );
     if (d == null) return;
+    await PaymentAccountStore.saveStyle(a.name,
+        iconCode: d.iconCode, colorValue: d.colorValue);
     await _save([
       for (final x in _accounts)
         x.id == a.id
@@ -286,7 +346,9 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   }
 
   Widget _accountTile(PaymentAccount a) {
-    final tint = accountColor(a.type, a.bankName);
+    final custom = _colors[a.name];
+    final tint =
+        custom == null ? accountColor(a.type, a.bankName) : Color(custom);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -294,6 +356,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           type: a.type,
           name: a.name,
           bank: a.bankName,
+          colorOverride: custom == null ? null : Color(custom),
+          iconOverride: accountIconFromCode(_icons[a.name]),
           balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
           onTap: () => _adjust(a),
         ),
@@ -367,23 +431,61 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Center(child: ScrambleText(T.get('obNoAccounts'))),
                   )
-                else
+                else ...[
                   _summary(scheme),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(T.get('obReorderHint'),
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ],
                 for (final t in PaymentAccountType.values)
                   if (_accounts.any((a) => a.type == t)) ...[
                     _groupHeader(t, [
                       for (final a in _accounts)
                         if (a.type == t) a
                     ]),
-                    for (final a in _accounts)
-                      if (a.type == t) _accountTile(a),
+                    ReorderableListView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      onReorderItem: (o, n) => _reorder(t, o, n),
+                      children: [
+                        for (final (i, a) in [
+                          for (final a in _accounts)
+                            if (a.type == t) a
+                        ].indexed)
+                          ReorderableDelayedDragStartListener(
+                            key: ValueKey(a.id),
+                            index: i,
+                            child: _accountTile(a),
+                          ),
+                      ],
+                    ),
                   ],
-                if (widget.onManageLegacy != null)
-                  OutlinedButton.icon(
-                    onPressed: widget.onManageLegacy,
-                    icon: const Icon(Icons.palette_outlined),
-                    label: ScrambleText(T.get('obManageNamesColors')),
+                if (_legacyNames.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+                    child: ScrambleText(T.get('obLegacyNames'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 15)),
                   ),
+                  for (final name in _legacyNames)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                            child: Icon(Icons.payments_outlined)),
+                        title: Text(name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(T.get('obLegacyHint'),
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: const Icon(Icons.add_circle_outline),
+                        onTap: () => _adopt(name),
+                      ),
+                    ),
+                ],
               ],
             ),
     );

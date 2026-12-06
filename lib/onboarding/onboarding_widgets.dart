@@ -429,8 +429,13 @@ class AccountCard extends StatelessWidget {
     this.onTap,
     this.onDelete,
     this.badge,
+    this.colorOverride,
+    this.iconOverride,
   });
 
+  /// Custom colour / icon chosen for this account.
+  final Color? colorOverride;
+  final IconData? iconOverride;
   final PaymentAccountType type;
   final String name;
   final String? bank;
@@ -441,7 +446,7 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = accountColor(type, bank);
+    final base = colorOverride ?? accountColor(type, bank);
     final hsl = HSLColor.fromColor(base);
     final dark =
         hsl.withLightness((hsl.lightness - .16).clamp(0.0, 1.0)).toColor();
@@ -480,7 +485,8 @@ class AccountCard extends StatelessWidget {
                       color: Colors.white.withValues(alpha: .2),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(iconForAccountType(type), color: Colors.white),
+                    child: Icon(iconOverride ?? iconForAccountType(type),
+                        color: Colors.white),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

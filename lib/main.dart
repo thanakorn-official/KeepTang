@@ -12,6 +12,9 @@ import 'widgets/theme_transition.dart';
 
 final ValueNotifier<String> themeNotifier = ValueNotifier<String>('light');
 
+/// Index into [AppThemes.accents].
+final ValueNotifier<int> accentNotifier = ValueNotifier<int>(0);
+
 final ValueNotifier<String> languageNotifier = ValueNotifier<String>('th');
 
 Future<void> main() async {
@@ -32,6 +35,13 @@ Future<void> main() async {
 
   final savedTheme = prefs.getString('app_theme_mode') ?? 'light';
   themeNotifier.value = savedTheme == 'dark' ? 'dark' : 'light';
+
+  accentNotifier.value = (prefs.getInt('app_accent_index') ?? 0)
+      .clamp(0, AppThemes.accents.length - 1);
+  accentNotifier.addListener(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('app_accent_index', accentNotifier.value);
+  });
 
   languageNotifier.addListener(() async {
     Intl.defaultLocale = languageNotifier.value;
@@ -64,25 +74,27 @@ class KeepTangApp extends StatelessWidget {
         return ValueListenableBuilder<String>(
           valueListenable: themeNotifier,
           builder: (context, currentThemeKey, _) {
-            return MaterialApp(
-              title: currentLang == 'th' ? 'เก็บตัง' : 'KeepTang',
-              debugShowCheckedModeBanner: false,
-              themeAnimationDuration: const Duration(milliseconds: 360),
-              themeAnimationCurve: Curves.easeInOutCubic,
-              locale: Locale(currentLang),
-              supportedLocales: const [
-                Locale('th'),
-                Locale('en'),
-              ],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              builder: (context, child) => ThemeTransition.wrap(child),
-              theme: AppThemes.getTheme(currentThemeKey),
-              home: const SplashScreen(),
-            );
+            return ValueListenableBuilder<int>(
+                valueListenable: accentNotifier,
+                builder: (context, accent, _) => MaterialApp(
+                      title: currentLang == 'th' ? 'เก็บตัง' : 'KeepTang',
+                      debugShowCheckedModeBanner: false,
+                      themeAnimationDuration: const Duration(milliseconds: 360),
+                      themeAnimationCurve: Curves.easeInOutCubic,
+                      locale: Locale(currentLang),
+                      supportedLocales: const [
+                        Locale('th'),
+                        Locale('en'),
+                      ],
+                      localizationsDelegates: const [
+                        GlobalMaterialLocalizations.delegate,
+                        GlobalWidgetsLocalizations.delegate,
+                        GlobalCupertinoLocalizations.delegate,
+                      ],
+                      builder: (context, child) => ThemeTransition.wrap(child),
+                      theme: AppThemes.getTheme(currentThemeKey, accent),
+                      home: const SplashScreen(),
+                    ));
           },
         );
       },

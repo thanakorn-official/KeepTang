@@ -125,8 +125,8 @@ class SlipPartyExtractor {
       r'|^จากวอลเล็ท|ทรูมันนี่|อาหาร|^\d|^\(',
       caseSensitive: false);
 
-  static final _kbankRef =
-      RegExp(r'(?<![A-Za-z0-9])0\d{8,9}[A-Za-z][A-Za-z0-9]{9,10}(?![A-Za-z0-9])');
+  static final _kbankRef = RegExp(
+      r'(?<![A-Za-z0-9])0\d{8,9}[A-Za-z][A-Za-z0-9]{9,10}(?![A-Za-z0-9])');
 
   static String _cleanName(String line) => line
       // Digits and symbols are logo / masking noise glued to the name.

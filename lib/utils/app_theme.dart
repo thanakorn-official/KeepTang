@@ -1,9 +1,22 @@
 import 'package:flutter/material.dart';
 
 class AppThemes {
-  static ThemeData get lightTheme {
-    const primary = Color(0xFF007AFF);
-    const secondary = Color(0xFF5856D6);
+  /// Accent colours offered in settings. Index 0 is the original blue.
+  static const accents = <Color>[
+    Color(0xFF007AFF),
+    Color(0xFF0A665E),
+    Color(0xFF2E9B4F),
+    Color(0xFFFF8A00),
+    Color(0xFFE91E63),
+    Color(0xFF7C4DFF),
+    Color(0xFFD32F2F),
+    Color(0xFF00A7C4),
+  ];
+
+  static ThemeData lightTheme([int accent = 0]) {
+    final primary = accents[accent.clamp(0, accents.length - 1)];
+    final secondary =
+        accent == 0 ? const Color(0xFF5856D6) : _shiftHue(primary, 40);
 
     final scheme = ColorScheme.fromSeed(
       seedColor: primary,
@@ -27,9 +40,12 @@ class AppThemes {
     );
   }
 
-  static ThemeData get darkTheme {
-    const primary = Color(0xFF0A84FF);
-    const secondary = Color(0xFF5E5CE6);
+  static ThemeData darkTheme([int accent = 0]) {
+    final base = accents[accent.clamp(0, accents.length - 1)];
+    // Dark surfaces need a lighter accent to keep the same contrast.
+    final primary = accent == 0 ? const Color(0xFF0A84FF) : _lighten(base, .08);
+    final secondary =
+        accent == 0 ? const Color(0xFF5E5CE6) : _shiftHue(primary, 40);
 
     final scheme = ColorScheme.fromSeed(
       seedColor: primary,
@@ -53,8 +69,20 @@ class AppThemes {
     );
   }
 
-  static ThemeData getTheme(String themeKey) {
-    return themeKey == 'dark' ? darkTheme : lightTheme;
+  static Color _shiftHue(Color c, double degrees) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withHue((hsl.hue + degrees) % 360).toColor();
+  }
+
+  static Color _lighten(Color c, double amount) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl
+        .withLightness((hsl.lightness + amount).clamp(0.0, 1.0))
+        .toColor();
+  }
+
+  static ThemeData getTheme(String themeKey, [int accent = 0]) {
+    return themeKey == 'dark' ? darkTheme(accent) : lightTheme(accent);
   }
 
   static ThemeData _build({

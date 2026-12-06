@@ -14,6 +14,9 @@ import '../onboarding/slip_settings_screen.dart';
 import '../utils/l10n.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/sheet_widgets.dart';
+import '../widgets/theme_transition.dart';
+import '../utils/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -40,12 +43,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'อื่นๆ'
   ];
 
-  List<String> _payments = [];
-
   Map<String, int> _categoryIconCodes = {};
-  Map<String, int> _paymentIconCodes = {};
   Map<String, int> _categoryColorValues = {};
-  Map<String, int> _paymentColorValues = {};
 
   final List<Color> _availableColors = [
     Colors.orange,
@@ -81,21 +80,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Icons.build,
     Icons.card_giftcard,
     Icons.category,
-  ];
-
-  final List<IconData> _selectablePaymentIcons = [
-    Icons.payments_outlined,
-    Icons.account_balance_wallet_outlined,
-    Icons.account_balance_wallet,
-    Icons.wallet,
-    Icons.credit_card,
-    Icons.account_balance,
-    Icons.qr_code_scanner,
-    Icons.contactless,
-    Icons.currency_exchange,
-    Icons.monetization_on,
-    Icons.card_membership,
-    Icons.store,
   ];
 
   final CollectionReference _transactionsCollection =
@@ -371,26 +355,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _updateTransactionsPayment(
-      String oldPayment, String newPayment) async {
-    final querySnapshot = await _transactionsCollection
-        .where('paymentMethod', isEqualTo: oldPayment)
-        .get();
-
-    if (querySnapshot.docs.isNotEmpty) {
-      final batch = FirebaseFirestore.instance.batch();
-      for (var doc in querySnapshot.docs) {
-        batch.update(doc.reference, {'paymentMethod': newPayment});
-      }
-      await batch.commit();
-    }
-  }
-
   @override
   void initState() {
     super.initState();
     _categories.insert(0, _unspecified);
-    _payments.insert(0, _unspecified);
     _loadData();
   }
 
@@ -458,46 +426,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  IconData _getPaymentIcon(String pay) {
-    if (_paymentIconCodes.containsKey(pay)) {
-      final codePoint = _paymentIconCodes[pay];
-      return _selectablePaymentIcons.firstWhere(
-        (icon) => icon.codePoint == codePoint,
-        orElse: () => Icons.payment,
-      );
-    }
-    switch (pay) {
-      case 'cash':
-        return Icons.payments_outlined;
-      case 'promptpay':
-        return Icons.account_balance_wallet_outlined;
-      case 'truemoney':
-        return Icons.account_balance_wallet;
-      case 'paotang':
-        return Icons.wallet;
-      default:
-        return Icons.payment;
-    }
-  }
-
-  Color _getPaymentColor(String pay) {
-    if (_paymentColorValues.containsKey(pay)) {
-      return Color(_paymentColorValues[pay]!);
-    }
-    switch (pay) {
-      case 'cash':
-        return Colors.green;
-      case 'promptpay':
-        return Colors.blue;
-      case 'truemoney':
-        return Colors.orange;
-      case 'paotang':
-        return Colors.lightBlue;
-      default:
-        return Colors.blueGrey;
-    }
-  }
-
   Future<void> _loadData() async {
     try {
       await _purgeExpiredTrash();
@@ -532,36 +460,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _categoryColorValues = decoded.map((k, v) => MapEntry(k, v as int));
         });
       }
-
-      final customPayments = prefs
-          .getString(GuestService.workspacePreferenceKey('app_payments_list'));
-      if (customPayments != null) {
-        final List<dynamic> decoded = jsonDecode(customPayments);
-        setState(() {
-          _payments = decoded.map((e) => e.toString()).toList();
-          if (!_payments.contains(_unspecified)) {
-            _payments.insert(0, _unspecified);
-          }
-        });
-      }
-
-      final payIconsStr = prefs.getString(
-          GuestService.workspacePreferenceKey('app_payment_icon_codes'));
-      if (payIconsStr != null) {
-        final Map<String, dynamic> decoded = jsonDecode(payIconsStr);
-        setState(() {
-          _paymentIconCodes = decoded.map((k, v) => MapEntry(k, v as int));
-        });
-      }
-
-      final payColorsStr = prefs.getString(
-          GuestService.workspacePreferenceKey('app_payment_color_values'));
-      if (payColorsStr != null) {
-        final Map<String, dynamic> decoded = jsonDecode(payColorsStr);
-        setState(() {
-          _paymentColorValues = decoded.map((k, v) => MapEntry(k, v as int));
-        });
-      }
     } finally {
       if (mounted) setState(() => _loadingSettings = false);
     }
@@ -587,23 +485,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icons);
       await prefs.setString(
           GuestService.workspacePreferenceKey('app_category_color_values'),
-          colors);
-      await GuestService.saveCustomSettings();
-    });
-  }
-
-  Future<void> _savePayments() {
-    final payments = jsonEncode(_payments.toList());
-    final icons = jsonEncode(Map<String, int>.from(_paymentIconCodes));
-    final colors = jsonEncode(Map<String, int>.from(_paymentColorValues));
-    return _queueSettingsSave(() async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          GuestService.workspacePreferenceKey('app_payments_list'), payments);
-      await prefs.setString(
-          GuestService.workspacePreferenceKey('app_payment_icon_codes'), icons);
-      await prefs.setString(
-          GuestService.workspacePreferenceKey('app_payment_color_values'),
           colors);
       await GuestService.saveCustomSettings();
     });
@@ -751,151 +632,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showPaymentDialog(StateSetter setModalState, {String? oldPayment}) {
-    final isEditing = oldPayment != null;
-    final initialPaymentLabel = isEditing ? oldPayment : '';
-    final controller = TextEditingController(text: initialPaymentLabel);
-    IconData selectedIcon =
-        isEditing ? _getPaymentIcon(oldPayment) : _selectablePaymentIcons.first;
-    Color selectedColor =
-        isEditing ? _getPaymentColor(oldPayment) : _availableColors.first;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(isEditing ? T.get('editItem') : T.get('addPayment')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: controller,
-                    decoration: InputDecoration(
-                      labelText: T.get('paymentName'),
-                      hintText: T.get('accountNameHint'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ScrambleText(T.get('selectIcon'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _selectablePaymentIcons.map((icon) {
-                      final isSelected =
-                          selectedIcon.codePoint == icon.codePoint;
-                      return GestureDetector(
-                        onTap: () => setDialogState(() => selectedIcon = icon),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .secondaryContainer
-                                : Colors.transparent,
-                            border: Border.all(
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.secondary
-                                    : Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(icon,
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Colors.grey),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  ScrambleText(T.get('pickColor'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _availableColors.map((color) {
-                      final isSelected =
-                          selectedColor.toARGB32() == color.toARGB32();
-                      return GestureDetector(
-                        onTap: () =>
-                            setDialogState(() => selectedColor = color),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(color: Colors.white, width: 3)
-                                : null,
-                            boxShadow: [
-                              if (isSelected)
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    blurRadius: 4,
-                                    spreadRadius: 1)
-                            ],
-                          ),
-                          child: isSelected
-                              ? const Icon(Icons.check,
-                                  color: Colors.white, size: 18)
-                              : null,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: ScrambleText(T.get('cancel'))),
-              ElevatedButton(
-                onPressed: () async {
-                  final inputText = controller.text.trim();
-                  final text = inputText;
-                  if (text.isNotEmpty) {
-                    setState(() {
-                      if (isEditing) {
-                        final index = _payments.indexOf(oldPayment);
-                        if (index != -1) _payments[index] = text;
-                        if (oldPayment != text) {
-                          _paymentIconCodes.remove(oldPayment);
-                          _paymentColorValues.remove(oldPayment);
-                          _updateTransactionsPayment(oldPayment, text);
-                        }
-                      } else if (!_payments.contains(text)) {
-                        _payments.add(text);
-                      }
-                      _paymentIconCodes[text] = selectedIcon.codePoint;
-                      _paymentColorValues[text] = selectedColor.toARGB32();
-                    });
-                    await _savePayments();
-                    setModalState(() {});
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: ScrambleText(T.get('save')),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
   Future<bool?> _confirmDeleteCategory(String category) {
     return showDialog<bool>(
       context: context,
@@ -904,29 +640,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: ScrambleText(T.get('deleteConfirmTitle')),
         content: ScrambleText(
             T.get('deleteNamedConfirmContent').replaceAll('{name}', category)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: ScrambleText(T.get('cancel'))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: ScrambleText(T.get('delete')),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool?> _confirmDeletePayment(String payment) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: ScrambleText(T.get('deleteConfirmTitle')),
-        content: ScrambleText(
-            T.get('deleteNamedConfirmContent').replaceAll('{name}', payment)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1094,157 +807,135 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _openManagePaymentsScreen() {
-    final selected = <String>{};
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => StatefulBuilder(
-          builder: (context, setModalState) {
-            return Scaffold(
-              appBar: AppBar(
-                title: ScrambleText(T.get('managePayments')),
-                actions: [
-                  IconButton(
-                    tooltip: T.get('addPayment'),
-                    onPressed: () => _showPaymentDialog(setModalState),
-                    icon: const Icon(Icons.add),
+  Widget _oneLine(String text) =>
+      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+  Future<void> _chooseTheme() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: ValueListenableBuilder<String>(
+              valueListenable: themeNotifier,
+              builder: (context, mode, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SheetHeader(
+                    icon: Icons.palette_outlined,
+                    title: T.get('theme'),
+                    subtitle: T.get('chooseTheme'),
+                  ),
+                  Row(children: [
+                    for (final key in const ['light', 'dark']) ...[
+                      Expanded(
+                        child: _ThemeModeTile(
+                          dark: key == 'dark',
+                          label:
+                              T.get(key == 'dark' ? 'darkMode' : 'lightMode'),
+                          selected: mode == key,
+                          onTap: () {
+                            if (mode == key) return;
+                            ThemeTransition.run(
+                                sheetContext, () => themeNotifier.value = key);
+                          },
+                        ),
+                      ),
+                      if (key == 'light') const SizedBox(width: 12),
+                    ],
+                  ]),
+                  const SizedBox(height: 20),
+                  Text(T.get('appColor'),
+                      style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 10),
+                  ValueListenableBuilder<int>(
+                    valueListenable: accentNotifier,
+                    builder: (context, accent, _) => Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: [
+                        for (var i = 0; i < AppThemes.accents.length; i++)
+                          Semantics(
+                            button: true,
+                            selected: accent == i,
+                            label: T.get('accent$i'),
+                            child: GestureDetector(
+                              onTap: () => accentNotifier.value = i,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: AppThemes.accents[i],
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: accent == i
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                        : Colors.transparent,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: accent == i
+                                    ? const Icon(Icons.check_rounded,
+                                        color: Colors.white)
+                                    : null,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              body: ReorderableListView.builder(
-                buildDefaultDragHandles: false,
-                onReorderItem: (oldIndex, newIndex) async {
-                  setState(() {
-                    final payment = _payments.removeAt(oldIndex);
-                    _payments.insert(newIndex, payment);
-                  });
-                  await _savePayments();
-                  setModalState(() {});
-                },
-                padding: EdgeInsets.only(
-                  left: 16,
-                  right: 16,
-                  top: 16,
-                  bottom: MediaQuery.of(context).padding.bottom + 16,
-                ),
-                itemCount: _payments.length,
-                itemBuilder: (context, index) {
-                  final pay = _payments[index];
-                  final payColor = _getPaymentColor(pay);
-                  return Dismissible(
-                    key: ValueKey(pay),
-                    direction: DismissDirection.endToStart,
-                    confirmDismiss: (direction) async {
-                      if (pay == _unspecified) return false;
-                      return await _confirmDeletePayment(pay);
-                    },
-                    onDismissed: (direction) async {
-                      setState(() {
-                        _payments.remove(pay);
-                        _paymentIconCodes.remove(pay);
-                        _paymentColorValues.remove(pay);
-                      });
-                      await _savePayments();
-                      await _updateTransactionsPayment(pay, _unspecified);
-                      setModalState(() {});
-                    },
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 20),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.delete, color: Colors.white),
-                          const SizedBox(width: 8),
-                          ScrambleText(T.get('delete'),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    child: Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      child: ListTile(
-                        title: Text(pay,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        trailing: ReorderableDelayedDragStartListener(
-                          index: index,
-                          child: const Icon(Icons.drag_handle),
-                        ),
-                        leading: pay == _unspecified
-                            ? const CircleAvatar(
-                                child: Icon(Icons.lock_outline))
-                            : selected.contains(pay)
-                                ? const CircleAvatar(child: Icon(Icons.check))
-                                : CircleAvatar(
-                                    backgroundColor:
-                                        payColor.withValues(alpha: 0.2),
-                                    child: Icon(_getPaymentIcon(pay),
-                                        color: payColor)),
-                        onLongPress: pay == _unspecified
-                            ? null
-                            : () => setModalState(() => selected.add(pay)),
-                        onTap: pay == _unspecified
-                            ? null
-                            : selected.isNotEmpty
-                                ? () => setModalState(() =>
-                                    selected.contains(pay)
-                                        ? selected.remove(pay)
-                                        : selected.add(pay))
-                                : () => _showPaymentDialog(setModalState,
-                                    oldPayment: pay),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              bottomNavigationBar: selected.isEmpty
-                  ? null
-                  : SafeArea(
-                      child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(children: [
-                            Expanded(
-                                child: Text(
-                                    '${selected.length} ${T.get('selectedTransactions')}')),
-                            TextButton(
-                                onPressed: () => setModalState(selected.clear),
-                                child: ScrambleText(T.get('cancel'))),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                                onPressed: () async {
-                                  final remove = selected.toList();
-                                  for (final pay in remove) {
-                                    await _updateTransactionsPayment(
-                                        pay, _unspecified);
-                                    _payments.remove(pay);
-                                    _paymentIconCodes.remove(pay);
-                                    _paymentColorValues.remove(pay);
-                                  }
-                                  selected.clear();
-                                  await _savePayments();
-                                  setModalState(() {});
-                                },
-                                icon: const Icon(Icons.delete_outline),
-                                label: ScrambleText(T.get('delete'))),
-                          ])),
-                    ),
-            );
-          },
+            ),
+          ),
         ),
-      ),
-    );
-  }
+      );
+
+  Future<void> _chooseLanguage() => showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: ValueListenableBuilder<String>(
+              valueListenable: languageNotifier,
+              builder: (context, lang, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SheetHeader(
+                    icon: Icons.language,
+                    title: T.get('language'),
+                    subtitle: T.get('chooseLanguage'),
+                  ),
+                  for (final code in const ['th', 'en'])
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        child: Text(code.toUpperCase(),
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                      title: Text(T.get(
+                          code == 'th' ? 'thaiLanguage' : 'englishLanguage')),
+                      trailing: lang == code
+                          ? Icon(Icons.check_circle_rounded,
+                              color: Theme.of(context).colorScheme.primary)
+                          : null,
+                      onTap: () {
+                        languageNotifier.value = code;
+                        Navigator.pop(sheetContext);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _buildSectionHeading(String key) => Padding(
         padding: const EdgeInsets.only(top: 24, bottom: 10),
@@ -1303,12 +994,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         title: ScrambleText(T.get('accountManagement')),
-                        subtitle: Text(
-                          '${GuestService.workspaceName ?? GuestService.guestId} · '
-                          '${AccountService.user?.email ?? T.get('guestMode')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        subtitle: _oneLine(
+                            '${GuestService.workspaceName ?? GuestService.guestId} · '
+                            '${AccountService.user?.email ?? T.get('guestMode')}'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
@@ -1325,6 +1013,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ListTile(
                             leading: const Icon(Icons.category_outlined),
                             title: ScrambleText(T.get('manageCategories')),
+                            subtitle: _oneLine(T.get('setDescCategories')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _openManageCategoriesScreen,
                           ),
@@ -1332,13 +1021,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ListTile(
                             leading: const Icon(Icons.account_balance_outlined),
                             title: ScrambleText(T.get('managePayments')),
-                            subtitle: ScrambleText(T.get('obSettingsAccounts')),
+                            subtitle: _oneLine(T.get('setDescAccounts')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                  builder: (_) => PaymentAccountsScreen(
-                                      onManageLegacy:
-                                          _openManagePaymentsScreen)),
+                                  builder: (_) =>
+                                      const PaymentAccountsScreen()),
                             ),
                           ),
                           const Divider(height: 1, indent: 56),
@@ -1346,6 +1034,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             leading:
                                 const Icon(Icons.document_scanner_outlined),
                             title: ScrambleText(T.get('obSettingsSlips')),
+                            subtitle: _oneLine(T.get('setDescSlips')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
@@ -1356,6 +1045,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ListTile(
                             leading: const Icon(Icons.delete_outline),
                             title: ScrambleText(T.get('trash')),
+                            subtitle: _oneLine(T.get('setDescTrash')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _openTrash,
                           ),
@@ -1370,54 +1060,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ListTile(
                             leading: const Icon(Icons.palette_outlined),
                             title: ScrambleText(T.get('theme')),
-                            trailing: ValueListenableBuilder<String>(
+                            subtitle: ValueListenableBuilder<String>(
                               valueListenable: themeNotifier,
-                              builder: (context, currentTheme, _) {
-                                return DropdownButton<String>(
-                                  value: currentTheme,
-                                  underline: const SizedBox(),
-                                  items: [
-                                    DropdownMenuItem(
-                                        value: 'light',
-                                        child:
-                                            ScrambleText(T.get('lightMode'))),
-                                    DropdownMenuItem(
-                                        value: 'dark',
-                                        child: ScrambleText(T.get('darkMode'))),
-                                  ],
-                                  onChanged: (val) async {
-                                    if (val != null) {
-                                      themeNotifier.value = val;
-                                      final prefs =
-                                          await SharedPreferences.getInstance();
-                                      await prefs.setString(
-                                          'app_theme_mode', val);
-                                    }
-                                  },
-                                );
-                              },
+                              builder: (context, mode, _) =>
+                                  ValueListenableBuilder<int>(
+                                valueListenable: accentNotifier,
+                                builder: (context, accent, _) => _oneLine(
+                                    '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
+                              ),
                             ),
+                            trailing: ValueListenableBuilder<int>(
+                              valueListenable: accentNotifier,
+                              builder: (context, accent, _) => CircleAvatar(
+                                radius: 11,
+                                backgroundColor: AppThemes.accents[accent],
+                              ),
+                            ),
+                            onTap: _chooseTheme,
                           ),
                           const Divider(height: 1, indent: 56),
                           ListTile(
                             leading: const Icon(Icons.language),
                             title: ScrambleText(T.get('language')),
-                            trailing: DropdownButton<String>(
-                              value: currentLang,
-                              underline: const SizedBox(),
-                              items: [
-                                DropdownMenuItem(
-                                    value: 'th',
-                                    child: ScrambleText(T.get('thaiLanguage'))),
-                                DropdownMenuItem(
-                                    value: 'en',
-                                    child:
-                                        ScrambleText(T.get('englishLanguage'))),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) languageNotifier.value = val;
-                              },
-                            ),
+                            subtitle: _oneLine(T.get(currentLang == 'th'
+                                ? 'thaiLanguage'
+                                : 'englishLanguage')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _chooseLanguage,
                           ),
                         ],
                       ),
@@ -1448,6 +1117,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
         );
       },
+    );
+  }
+}
+
+class _ThemeModeTile extends StatelessWidget {
+  const _ThemeModeTile({
+    required this.dark,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool dark;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bg = dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+    final card = dark ? const Color(0xFF2C2C2E) : Colors.white;
+    final ink = dark ? Colors.white : Colors.black87;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+          child: Column(children: [
+            Container(
+              height: 64,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                      width: 34,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          color: ink.withValues(alpha: .7),
+                          borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                          color: card, borderRadius: BorderRadius.circular(6)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                  size: 16, color: selected ? scheme.primary : null),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(
+                      fontWeight:
+                          selected ? FontWeight.w800 : FontWeight.w600)),
+            ]),
+          ]),
+        ),
+      ),
     );
   }
 }

@@ -33,6 +33,8 @@ class PaymentDraft {
     required this.balanceSatang,
     this.bankName,
     this.createdFromSlip = false,
+    this.iconCode,
+    this.colorValue,
   });
   final String id;
   final bool createdFromSlip;
@@ -40,6 +42,10 @@ class PaymentDraft {
   String name;
   String? bankName;
   int balanceSatang;
+
+  /// Custom icon (code point) and colour (ARGB); null keeps the defaults.
+  int? iconCode;
+  int? colorValue;
 }
 
 /// Pure presentation-independent controller for the onboarding flow.

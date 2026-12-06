@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/payment_account.dart';
 import '../../services/payment_account_store.dart';
+import '../../utils/account_style.dart';
 import '../../utils/l10n.dart';
 import '../../utils/money.dart';
 import '../onboarding_state.dart';
@@ -67,6 +68,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           : Money.format(widget.initial!.balanceSatang).replaceAll(',', ''));
   String? _error;
   late bool _nameTouched = widget.initial != null;
+  late int? _iconCode = widget.initial?.iconCode;
+  late int? _colorValue = widget.initial?.colorValue;
 
   @override
   void dispose() {
@@ -112,6 +115,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             : _bank.text.trim(),
         balanceSatang: Money.parse(_balance.text)!,
         createdFromSlip: widget.initial?.createdFromSlip ?? false,
+        iconCode: _iconCode,
+        colorValue: _colorValue,
       ),
     );
   }
@@ -191,6 +196,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   : _name.text.trim(),
               bank: (bankText ?? '').isEmpty ? null : bankText,
               balanceText: Money.format(satang, withSymbol: true),
+              colorOverride: _colorValue == null ? null : Color(_colorValue!),
+              iconOverride: accountIconFromCode(_iconCode),
             ),
             Row(children: [
               for (final t in PaymentAccountType.values) ...[
@@ -242,6 +249,70 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                       error: balanceError, helper: T.get('obBalanceHelp'))
                   .copyWith(prefixText: '${Money.symbol} '),
             ),
+            const SizedBox(height: 8),
+            ScrambleText(T.get('pickColor'),
+                style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final c in accountColorChoices)
+                Semantics(
+                  button: true,
+                  selected: _colorValue == c.toARGB32(),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _colorValue =
+                        _colorValue == c.toARGB32() ? null : c.toARGB32()),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: _colorValue == c.toARGB32()
+                            ? Border.all(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                width: 3)
+                            : null,
+                      ),
+                      child: _colorValue == c.toARGB32()
+                          ? const Icon(Icons.check,
+                              color: Colors.white, size: 18)
+                          : null,
+                    ),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 14),
+            ScrambleText(T.get('selectIcon'),
+                style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final icon in accountIconChoices)
+                Semantics(
+                  button: true,
+                  selected: _iconCode == icon.codePoint,
+                  child: GestureDetector(
+                    onTap: () => setState(() => _iconCode =
+                        _iconCode == icon.codePoint ? null : icon.codePoint),
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: _iconCode == icon.codePoint
+                            ? Theme.of(context).colorScheme.secondaryContainer
+                            : Colors.transparent,
+                        border: Border.all(
+                            color: _iconCode == icon.codePoint
+                                ? Theme.of(context).colorScheme.secondary
+                                : Theme.of(context).colorScheme.outlineVariant),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon,
+                          color: _iconCode == icon.codePoint
+                              ? Theme.of(context).colorScheme.secondary
+                              : Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+            ]),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,

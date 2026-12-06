@@ -138,10 +138,75 @@ class PaymentAccountStore {
       ..removeAll(after.map((a) => a.name));
     names.removeWhere(removed.contains);
     names.removeWhere((n) => n == reservedName);
-    for (final a in after) {
-      if (!names.contains(a.name)) names.add(a.name);
-    }
+    // Accounts come first in their own order (that is the order the
+    // dashboard lists them); names that only exist in the old list follow.
+    final ordered = <String>[for (final a in after) a.name];
+    names = [...ordered, ...names.where((n) => !ordered.contains(n))];
     names.add(reservedName);
     await prefs.setString(key, jsonEncode(names));
+  }
+
+  static const _iconsKey = 'app_payment_icon_codes';
+  static const _colorsKey = 'app_payment_color_values';
+
+  /// Names of the older payment list that have no account behind them.
+  static Future<List<String>> loadLegacyOnlyNames() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw =
+        prefs.getString(GuestService.workspacePreferenceKey(_paymentsListKey));
+    if (raw == null) return [];
+    try {
+      final accounts = (await load(prefs)).map((a) => a.name).toSet();
+      return [
+        for (final n in (jsonDecode(raw) as List).map((e) => '$e'))
+          if (n != reservedName && !accounts.contains(n)) n,
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<Map<String, int>> _loadIntMap(
+      SharedPreferences prefs, String key) async {
+    final raw = prefs.getString(GuestService.workspacePreferenceKey(key));
+    if (raw == null) return {};
+    try {
+      return {
+        for (final e in (jsonDecode(raw) as Map).entries)
+          if (e.value is int) '${e.key}': e.value as int,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Custom icon code and colour per account name (what the dashboard uses).
+  static Future<({Map<String, int> icons, Map<String, int> colors})>
+      loadStyles() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (
+      icons: await _loadIntMap(prefs, _iconsKey),
+      colors: await _loadIntMap(prefs, _colorsKey),
+    );
+  }
+
+  /// Saves (or, with nulls, clears) the custom icon and colour of [name].
+  static Future<void> saveStyle(
+    String name, {
+    int? iconCode,
+    int? colorValue,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final entry in {_iconsKey: iconCode, _colorsKey: colorValue}.entries) {
+      final map = await _loadIntMap(prefs, entry.key);
+      if (entry.value == null) {
+        map.remove(name);
+      } else {
+        map[name] = entry.value!;
+      }
+      await prefs.setString(
+          GuestService.workspacePreferenceKey(entry.key), jsonEncode(map));
+    }
+    await GuestService.saveCustomSettings();
   }
 }
