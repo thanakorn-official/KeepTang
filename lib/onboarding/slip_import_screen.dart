@@ -1,0 +1,1372 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:photo_manager/photo_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/payment_account.dart';
+import '../models/transaction_model.dart';
+import '../services/duplicate_detector.dart';
+import '../services/guest_service.dart';
+import '../services/onboarding_service.dart';
+import '../services/payment_account_store.dart';
+import '../services/slip_import_planner.dart';
+import '../services/slip_reader_service.dart';
+import '../utils/l10n.dart';
+import '../utils/money.dart';
+import '../widgets/pen_writing_loader.dart';
+import 'onboarding_config.dart';
+import 'onboarding_state.dart';
+import 'slip_preview.dart';
+import 'steps/payment_sheet.dart';
+import 'onboarding_widgets.dart';
+import 'slip_permission_panel.dart';
+import '../widgets/scramble_text.dart';
+import '../widgets/sheet_widgets.dart';
+
+class _Item {
+  _Item(this.plan, this.name, this.imagePath, this.rawText)
+      : reference = (plan.referenceNumber ?? '').replaceAll('…', '').trim(),
+        kind = plan.kind,
+        amountSatang = plan.amountSatang,
+        at = plan.at,
+        title = plan.title,
+        from = plan.fromAccount,
+        to = plan.toAccount,
+        newFrom = plan.newFromAccount,
+        newTo = plan.newToAccount,
+        selected = plan.status == SlipStatus.ready;
+  final SlipImportCandidate plan;
+  final String name;
+  final String imagePath;
+  final String rawText;
+
+  /// Bank transaction/reference number; saved with the transaction.
+  String reference;
+  SlipKind kind;
+  int? amountSatang;
+  DateTime at;
+  String title;
+  String? category;
+  PaymentAccount? from;
+  PaymentAccount? to;
+  NewAccountProposal? newFrom;
+  NewAccountProposal? newTo;
+  bool selected;
+  bool edited = false;
+
+  bool get skipped =>
+      plan.status == SlipStatus.duplicate || plan.status == SlipStatus.notSlip;
+}
+
+/// Which photos to scan for slips.
+enum ScanRange { today, week, month, thisMonth, custom, all }
+
+/// Upper bound per scan so "all time" cannot run for hours; the user can
+/// scan again for older photos by narrowing the period.
+
+/// Setup data handed to the import screen while onboarding is still running,
+/// before any Guest/Account exists. Nothing is read from or written to the
+/// workspace in this mode; the confirmed result is returned instead.
+class StagedSetup {
+  const StagedSetup({
+    required this.accounts,
+    required this.categories,
+    required this.kinds,
+    this.priorProbes = const [],
+  });
+  final List<PaymentAccount> accounts;
+  final List<String> categories;
+  final Map<String, CategoryKind> kinds;
+  final List<DuplicateProbe> priorProbes;
+}
+
+/// Result of a staged import, applied to [OnboardingState.stageImport].
+class StagedImportResult {
+  const StagedImportResult({
+    required this.transactions,
+    required this.slips,
+    required this.newAccounts,
+    required this.probes,
+  });
+  final List<StagedTransaction> transactions;
+  final List<StagedSlipPreview> slips;
+  final List<PaymentDraft> newAccounts;
+  final List<DuplicateProbe> probes;
+}
+
+/// Progress of a background read, shown as a small badge by the host.
+class SlipScanProgress {
+  const SlipScanProgress({
+    this.reading = false,
+    this.done = 0,
+    this.total = 0,
+    this.hasResults = false,
+  });
+  final bool reading;
+  final int done;
+  final int total;
+
+  /// Slips were read that the user has not confirmed yet.
+  final bool hasResults;
+  double? get fraction => total == 0 ? null : done / total;
+}
+
+/// Gallery import (and optional scan of recent photos): OCR -> preview ->
+/// explicit confirmation. Nothing is saved until the user confirms.
+class SlipImportScreen extends StatefulWidget {
+  const SlipImportScreen({
+    super.key,
+    this.autoScanEnabled = false,
+    this.staged,
+    this.progress,
+    this.onNext,
+    this.onClose,
+    this.onResult,
+  });
+  final bool autoScanEnabled;
+
+  /// Hosted inside the onboarding flow (not as its own route): the host gets
+  /// progress here, "Next" lets the user move on while reading continues,
+  /// [onClose] leaves the screen and [onResult] receives the confirmed slips.
+  final ValueNotifier<SlipScanProgress>? progress;
+  final VoidCallback? onNext;
+  final VoidCallback? onClose;
+  final void Function(StagedImportResult)? onResult;
+
+  /// Set while onboarding: results are returned, not saved.
+  final StagedSetup? staged;
+
+  @override
+  State<SlipImportScreen> createState() => _SlipImportScreenState();
+}
+
+class _SlipImportScreenState extends State<SlipImportScreen> {
+  final _items = <_Item>[];
+
+  /// Accounts the user created by hand from a slip (saved on confirm).
+  final List<PaymentAccount> _manualAccounts = [];
+  List<PaymentAccount> _accounts = [];
+  final List<DuplicateProbe> _existing = [];
+  Map<String, CategoryKind> _kinds = {};
+  List<String> _categories = [];
+  bool _loading = true;
+  bool _loadFailed = false;
+  bool _reading = false;
+  bool _saving = false;
+  String? _error;
+  int _failed = 0;
+  int _done = 0;
+  bool _cancelRead = false;
+  ScanRange _range = ScanRange.week;
+  DateTimeRange? _customRange;
+  String? _scanNote;
+  int _total = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _pub() => widget.progress?.value = SlipScanProgress(
+        reading: _reading,
+        done: _done,
+        total: _total,
+        hasResults: _items.any((i) => !i.skipped),
+      );
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+      _error = null;
+    });
+    final staged = widget.staged;
+    if (staged != null) {
+      _accounts = [...staged.accounts];
+      _kinds = staged.kinds;
+      _categories = [...staged.categories, PaymentAccountStore.reservedName];
+      _existing
+        ..clear()
+        ..addAll(staged.priorProbes);
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _accounts = await PaymentAccountStore.load(prefs);
+      _kinds = await OnboardingService.loadKinds();
+      final raw = prefs.getString(
+          GuestService.workspacePreferenceKey('app_categories_list'));
+      _categories = raw == null
+          ? [PaymentAccountStore.reservedName]
+          : (jsonDecode(raw) as List).map((e) => '$e').toList();
+      // Duplicate checking needs the existing transactions; without them we
+      // refuse to import rather than risk double-recording money.
+      final snap = await GuestService.activeDocument
+          .collection('transactions')
+          .orderBy('date', descending: true)
+          .limit(3000)
+          .get()
+          .timeout(const Duration(seconds: 15));
+      _existing.clear();
+      for (final d in snap.docs) {
+        final data = d.data();
+        if (data['amount'] is! num || data['date'] is! String) continue;
+        _existing.add(DuplicateProbe(
+          amountSatang: Money.fromBaht(data['amount'] as num),
+          at: DateTime.tryParse(data['date'] as String) ?? DateTime(1970),
+          referenceNumber:
+              (data['referenceNumber'] ?? data['transactionNo'])?.toString(),
+          accountName: data['paymentMethod']?.toString(),
+          counterparty: data['title']?.toString(),
+        ));
+      }
+    } catch (_) {
+      _loadFailed = true;
+      _error = 'obSaveFailed';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  String _defaultCategory(SlipKind kind) {
+    final want =
+        kind == SlipKind.income ? CategoryKind.income : CategoryKind.expense;
+    for (final c in _categories) {
+      if (_kinds[c] == want) return c;
+    }
+    return PaymentAccountStore.reservedName;
+  }
+
+  Future<void> _processPaths(List<(String, DateTime?)> files) =>
+      _process(files.length, (i) async => files[i]);
+
+  /// Reads [total] images one by one ([at] resolves the i-th file lazily so
+  /// large photo ranges never sit in memory), with progress and cancel.
+  Future<void> _process(
+    int total,
+    Future<(String, DateTime?)?> Function(int i) at,
+  ) async {
+    setState(() {
+      _reading = true;
+      _cancelRead = false;
+      _failed = 0;
+      _done = 0;
+      _total = total;
+      _error = null;
+    });
+    _pub();
+    for (var i = 0; i < total; i++) {
+      if (!mounted) return;
+      if (_cancelRead) break;
+      final f = await at(i);
+      if (f == null) {
+        if (mounted) setState(() => _done++);
+        _pub();
+        continue;
+      }
+      final read = await SlipReaderService.read(f.$1);
+      if (mounted) setState(() => _done++);
+      _pub();
+      if (read == null) {
+        _failed++;
+        continue;
+      }
+      final plan = SlipImportPlanner.plan(
+        ocr: read.ocr,
+        rawText: read.rawText,
+        accounts: _accounts,
+        existing: _existing,
+        fallbackAt: f.$2 ?? DateTime.now(),
+      );
+      final name = f.$1.split(RegExp(r'[\\/]')).last;
+      if (plan.status == SlipStatus.notSlip) {
+        _items.add(_Item(plan, name, f.$1, read.rawText));
+        continue;
+      }
+      // Later files in this batch are checked against earlier ones too.
+      if (plan.amountSatang != null && plan.status != SlipStatus.duplicate) {
+        _existing.add(DuplicateProbe(
+          amountSatang: plan.amountSatang!,
+          at: plan.at,
+          hasTime: !plan.reviewReasons.contains(ReviewReason.missingTime),
+          referenceNumber: plan.referenceNumber,
+          accountName: (plan.fromAccount ?? plan.toAccount)?.name,
+          counterparty:
+              plan.kind == SlipKind.income ? plan.sender : plan.recipient,
+        ));
+      }
+      final item = _Item(plan, name, f.$1, read.rawText)
+        ..category = _defaultCategory(plan.kind);
+      _items.add(item);
+      if (mounted) setState(() {});
+    }
+    if (mounted) setState(() => _reading = false);
+    _pub();
+  }
+
+  Future<void> _pickGallery() async {
+    final picked = await ImagePicker().pickMultiImage(limit: 20);
+    if (picked.isEmpty) return;
+    await _processPaths([for (final x in picked) (x.path, null)]);
+  }
+
+  DateTimeRange? _rangeBounds() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return switch (_range) {
+      ScanRange.today => DateTimeRange(start: today, end: now),
+      ScanRange.week =>
+        DateTimeRange(start: today.subtract(const Duration(days: 6)), end: now),
+      ScanRange.month => DateTimeRange(
+          start: today.subtract(const Duration(days: 29)), end: now),
+      ScanRange.thisMonth =>
+        DateTimeRange(start: DateTime(now.year, now.month), end: now),
+      ScanRange.custom => _customRange == null
+          ? null
+          : DateTimeRange(
+              start: _customRange!.start,
+              end: _customRange!.end
+                  .add(const Duration(hours: 23, minutes: 59, seconds: 59)),
+            ),
+      ScanRange.all => null,
+    };
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2010),
+      lastDate: now,
+      initialDateRange: _customRange,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _customRange = picked;
+        _range = ScanRange.custom;
+      });
+    }
+  }
+
+  /// Scans photos taken in the chosen period (or all of them). Photo access
+  /// is asked for only here, after the user pressed "Scan"; without it
+  /// nothing is read.
+  Future<void> _scanPhotos() async {
+    if (_range == ScanRange.custom && _customRange == null) {
+      await _pickCustomRange();
+      if (_customRange == null) return;
+    }
+    var ps = await PhotoManager.getPermissionState(
+        requestOption: slipPermissionOption);
+    if (!ps.hasAccess) {
+      ps = await PhotoManager.requestPermissionExtend(
+          requestOption: slipPermissionOption);
+    }
+    if (!ps.hasAccess) {
+      if (mounted) setState(() => _error = 'obPermDenied');
+      return;
+    }
+    final bounds = _rangeBounds();
+    final paths = await PhotoManager.getAssetPathList(
+      type: RequestType.image,
+      onlyAll: true,
+      filterOption: FilterOptionGroup(
+        createTimeCond: bounds == null
+            ? DateTimeCond.def()
+            : DateTimeCond(min: bounds.start, max: bounds.end),
+        orders: const [
+          OrderOption(type: OrderOptionType.createDate, asc: false)
+        ],
+      ),
+    );
+    if (paths.isEmpty) {
+      if (mounted) setState(() => _scanNote = T.get('obScanNone'));
+      return;
+    }
+    final count = await paths.first.assetCountAsync;
+    // Every photo in the range is looked at, page by page. Slips are
+    // portrait screenshots or saved images, so landscape photos are skipped
+    // before the (slow) text recognition.
+    final tall = <AssetEntity>[];
+    const page = 500;
+    for (var start = 0; start < count; start += page) {
+      final chunk = await paths.first
+          .getAssetListRange(start: start, end: math.min(start + page, count));
+      for (final a in chunk) {
+        if (a.height > a.width) tall.add(a);
+      }
+    }
+    if (mounted) setState(() => _scanNote = null);
+    if (tall.isEmpty) {
+      if (mounted) setState(() => _scanNote = T.get('obScanNone'));
+      return;
+    }
+    await _process(tall.length, (i) async {
+      final f = await tall[i].file;
+      return f == null ? null : (f.path, tall[i].createDateTime);
+    });
+  }
+
+  // ---- editing -------------------------------------------------------
+
+  Future<void> _edit(_Item item) async {
+    final amount = TextEditingController(
+        text: item.amountSatang == null
+            ? ''
+            : Money.format(item.amountSatang!).replaceAll(',', ''));
+    final title = TextEditingController(text: item.title);
+    final reference = TextEditingController(text: item.reference);
+    var kind = item.kind;
+    var at = item.at;
+    var category = item.category ?? _defaultCategory(kind);
+    PaymentAccount? from = item.from;
+    PaymentAccount? to = item.to;
+    var keepNewFrom = item.newFrom != null && from == null;
+    var keepNewTo = item.newTo != null && to == null;
+    String? err;
+
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+        Widget accountPicker(
+            String label,
+            PaymentAccount? value,
+            NewAccountProposal? proposal,
+            bool keepNew,
+            void Function(PaymentAccount?, bool) set) {
+          return DropdownButtonFormField<String>(
+            key: ValueKey('$label|${value?.id}|$keepNew|${_accounts.length}'),
+            initialValue: value?.id ?? (keepNew ? '__new__' : '__none__'),
+            decoration: obDecoration(label),
+            items: [
+              const DropdownMenuItem(
+                  value: '__none__',
+                  child: Text(PaymentAccountStore.reservedName)),
+              for (final a in _accounts)
+                DropdownMenuItem(value: a.id, child: Text(a.name)),
+              if (proposal != null)
+                DropdownMenuItem(
+                    value: '__new__',
+                    child: Text(
+                        '${T.get('obImportNewAccount')}: ${proposal.bankName}')),
+              DropdownMenuItem(
+                  value: '__create__',
+                  child: Row(children: [
+                    const Icon(Icons.add_circle_outline, size: 18),
+                    const SizedBox(width: 8),
+                    Text(T.get('obCreateAccountHere')),
+                  ])),
+            ],
+            onChanged: (v) async {
+              if (v == '__create__') {
+                final made = await _createAccountInline(ctx);
+                setLocal(() {
+                  if (made != null) set(made, false);
+                });
+                return;
+              }
+              setLocal(() {
+                if (v == '__new__') {
+                  set(null, true);
+                } else if (v == '__none__' || v == null) {
+                  set(null, false);
+                } else {
+                  set(_accounts.firstWhere((a) => a.id == v), false);
+                }
+              });
+            },
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              24, 0, 24, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetHeader(
+                  icon: Icons.edit_note_rounded,
+                  title: T.get('obEdit'),
+                ),
+                SegmentedButton<SlipKind>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                        value: SlipKind.expense,
+                        label: ScrambleText(T.get('expense'))),
+                    ButtonSegment(
+                        value: SlipKind.income,
+                        label: ScrambleText(T.get('income'))),
+                    ButtonSegment(
+                        value: SlipKind.transfer,
+                        label: ScrambleText(T.get('transfer'))),
+                  ],
+                  selected: {kind},
+                  onSelectionChanged: (s) => setLocal(() {
+                    kind = s.first;
+                    if (kind != SlipKind.transfer) {
+                      category = _defaultCategory(kind);
+                    }
+                  }),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amount,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: obDecoration(T.get('amountLabel'), error: err)
+                      .copyWith(prefixText: '${Money.symbol} '),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event),
+                  label: Text(DateFormat('d MMM y HH:mm').format(at)),
+                  onPressed: () async {
+                    final d = await showDatePicker(
+                        context: ctx,
+                        initialDate: at,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now().add(const Duration(days: 1)));
+                    if (d == null || !ctx.mounted) return;
+                    final t = await showTimePicker(
+                        context: ctx, initialTime: TimeOfDay.fromDateTime(at));
+                    setLocal(() => at = DateTime(d.year, d.month, d.day,
+                        t?.hour ?? at.hour, t?.minute ?? at.minute));
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (kind != SlipKind.income)
+                  accountPicker(T.get('obFromAccount'), from,
+                      item.plan.newFromAccount, keepNewFrom, (a, n) {
+                    from = a;
+                    keepNewFrom = n;
+                  }),
+                if (kind == SlipKind.transfer) const SizedBox(height: 12),
+                if (kind != SlipKind.expense)
+                  accountPicker(T.get('obToAccount'), to,
+                      item.plan.newToAccount, keepNewTo, (a, n) {
+                    to = a;
+                    keepNewTo = n;
+                  }),
+                if (kind != SlipKind.transfer) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        _categories.contains(category) ? category : null,
+                    decoration: obDecoration(T.get('categoryLabel')),
+                    items: [
+                      for (final c in _categories)
+                        DropdownMenuItem(value: c, child: Text(c)),
+                    ],
+                    onChanged: (v) => setLocal(() => category = v ?? category),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                    controller: title,
+                    decoration: obDecoration(T.get('titleLabel'))),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reference,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: obDecoration(T.get('transactionReference'))
+                      .copyWith(prefixIcon: const Icon(Icons.tag)),
+                ),
+                if (item.rawText.trim().isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => showDialog<void>(
+                        context: ctx,
+                        builder: (d) => AlertDialog(
+                          title: Text(T.get('obRawText')),
+                          content: SingleChildScrollView(
+                              child: SelectableText(item.rawText)),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(d),
+                                child: Text(T.get('obClose'))),
+                          ],
+                        ),
+                      ),
+                      icon: const Icon(Icons.text_snippet_outlined, size: 18),
+                      label: Text(T.get('obRawText')),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () {
+                    final satang = Money.parse(amount.text);
+                    if (satang == null || satang == 0) {
+                      setLocal(() => err = T.get('obBalanceInvalid'));
+                      return;
+                    }
+                    if (kind == SlipKind.transfer &&
+                        from != null &&
+                        from?.id == to?.id) {
+                      setLocal(() => err = T.get('obReasonAccount'));
+                      return;
+                    }
+                    Navigator.pop(ctx, true);
+                  },
+                  child: ScrambleText(T.get('save')),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+    if (ok == true && mounted) {
+      setState(() {
+        item
+          ..kind = kind
+          ..amountSatang = Money.parse(amount.text)
+          ..at = at
+          ..title = title.text.trim()
+          ..reference = reference.text.trim()
+          ..category = category
+          ..from = from
+          ..to = to
+          ..newFrom = keepNewFrom ? item.plan.newFromAccount : null
+          ..newTo = keepNewTo ? item.plan.newToAccount : null
+          ..edited = true
+          ..selected = true;
+      });
+    }
+    amount.dispose();
+    title.dispose();
+    reference.dispose();
+  }
+
+  // ---- saving --------------------------------------------------------
+
+  /// Creates an account right from the slip editor, with the same sheet the
+  /// Payment accounts page uses. It is available to every slip at once and
+  /// saved when the import is confirmed.
+  Future<PaymentAccount?> _createAccountInline(BuildContext ctx) async {
+    final draft = await showPaymentSheet(
+      ctx,
+      validator: ({
+        required String name,
+        required String balanceText,
+        required PaymentAccountType type,
+        String? editingId,
+      }) {
+        final n = name.trim();
+        if (n.isEmpty) return 'obPaymentNameEmpty';
+        if (n.runes.length > 30) return 'obPaymentNameLong';
+        if (n == PaymentAccountStore.reservedName) {
+          return 'obPaymentNameReserved';
+        }
+        if (_accounts.any((a) => a.name.toLowerCase() == n.toLowerCase())) {
+          return 'obPaymentNameDuplicate';
+        }
+        if (Money.parse(balanceText) == null) return 'obBalanceInvalid';
+        return null;
+      },
+    );
+    if (draft == null) return null;
+    final account = PaymentAccount(
+      id: draft.id,
+      ownerScope: GuestService.workspaceScope,
+      type: draft.type,
+      name: draft.name,
+      bankName: draft.bankName,
+      referenceBalanceSatang: draft.balanceSatang,
+      referenceAt: DateTime.now(),
+      createdFromSlip: true,
+    );
+    if (mounted) {
+      setState(() {
+        _accounts = [..._accounts, account];
+        _manualAccounts.add(account);
+      });
+    }
+    return account;
+  }
+
+  Future<PaymentAccount?> _askNewAccount(
+      NewAccountProposal p, List<PaymentAccount> taken) async {
+    var name = p.bankName;
+    if (taken.any((a) => a.name.toLowerCase() == name.toLowerCase()) &&
+        (p.accountSuffix ?? '').isNotEmpty) {
+      name = '${p.bankName} ${p.accountSuffix}';
+    }
+    final nameC = TextEditingController(text: name);
+    final balC = TextEditingController(text: '0');
+    String? err;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: ScrambleText(T.get('obNewAccountTitle')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ScrambleText(T.get('obNewAccountDesc')),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: nameC,
+                    maxLength: 30,
+                    decoration: obDecoration(T.get('obAccountName'))),
+                TextField(
+                  controller: balC,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: obDecoration(T.get('obBalanceLabel'), error: err),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: ScrambleText(T.get('obCancel'))),
+            FilledButton(
+              onPressed: () {
+                final n = nameC.text.trim();
+                if (n.isEmpty ||
+                    n == PaymentAccountStore.reservedName ||
+                    taken.any((a) => a.name.toLowerCase() == n.toLowerCase())) {
+                  setLocal(() => err = T.get('obPaymentNameDuplicate'));
+                } else if (Money.parse(balC.text) == null) {
+                  setLocal(() => err = T.get('obBalanceInvalid'));
+                } else {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: ScrambleText(T.get('obConfirm')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final account = ok == true
+        ? PaymentAccount(
+            id: PaymentAccountStore.newId('acc'),
+            ownerScope: GuestService.workspaceScope,
+            type: p.type,
+            name: nameC.text.trim(),
+            bankName: p.bankName,
+            accountSuffix: p.accountSuffix,
+            referenceBalanceSatang: Money.parse(balC.text)!,
+            referenceAt: DateTime.now(),
+            createdFromSlip: true,
+          )
+        : null;
+    nameC.dispose();
+    balC.dispose();
+    return account;
+  }
+
+  Future<void> _confirm() async {
+    final chosen = _items
+        .where((i) => i.selected && !i.skipped && i.amountSatang != null)
+        .toList();
+    if (chosen.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    try {
+      // 1. Create proposed accounts (user reviews name + balance first).
+      final created = <String, PaymentAccount>{};
+      var all = [..._accounts];
+      for (final item in chosen) {
+        for (final p
+            in [item.newFrom, item.newTo].whereType<NewAccountProposal>()) {
+          final key = '${p.bankName}|${p.accountSuffix ?? ''}';
+          if (created.containsKey(key)) continue;
+          final account = await _askNewAccount(p, all);
+          if (account == null) return; // user cancelled: save nothing
+          created[key] = account;
+          all = [...all, account];
+        }
+      }
+      if (created.isNotEmpty || _manualAccounts.isNotEmpty) {
+        if (widget.staged == null) {
+          all = [
+            ...all,
+            for (final m in _manualAccounts)
+              if (!all.any((a) => a.id == m.id)) m,
+          ];
+          await PaymentAccountStore.saveAccounts(all);
+        }
+        _accounts = all;
+      }
+      final manualUsed = [
+        for (final m in _manualAccounts)
+          if (chosen.any((i) => i.from?.id == m.id || i.to?.id == m.id)) m,
+      ];
+      String nameOf(PaymentAccount? existing, NewAccountProposal? p) {
+        if (existing != null) return existing.name;
+        if (p != null) {
+          return created['${p.bankName}|${p.accountSuffix ?? ''}']!.name;
+        }
+        return PaymentAccountStore.reservedName;
+      }
+
+      // 2. Build the transactions. Ids are fixed up-front so a retried save
+      // overwrites instead of duplicating.
+      final docs = <StagedTransaction>[];
+      for (final item in chosen) {
+        final amount = Money.toBaht(item.amountSatang!);
+        final ref = {
+          ...TransactionModel.referenceFields(item.reference),
+          if (item.plan.issuerBank != null) 'slipBank': item.plan.issuerBank,
+        };
+        if (item.kind == SlipKind.transfer) {
+          final fromName = nameOf(item.from, item.newFrom);
+          final toName = nameOf(item.to, item.newTo);
+          final transferId = PaymentAccountStore.newId('tr');
+          docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
+            'title': item.title.isEmpty
+                ? '${T.get('transferredOut')} $toName'
+                : item.title,
+            'amount': amount,
+            'date': item.at.toIso8601String(),
+            'isExpense': 1,
+            'category': 'transfer',
+            'paymentMethod': fromName,
+            'transferId': transferId,
+            ...ref,
+          }));
+          // Only the outgoing leg carries the bank reference, so a re-import
+          // matches exactly one existing transaction.
+          docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
+            'title': item.title.isEmpty
+                ? '${T.get('transferredIn')} $fromName'
+                : item.title,
+            'amount': amount,
+            'date': item.at.toIso8601String(),
+            'isExpense': 0,
+            'category': 'transfer',
+            'paymentMethod': toName,
+            'transferId': transferId,
+            ...ref,
+          }));
+        } else {
+          final expense = item.kind == SlipKind.expense;
+          docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
+            'title':
+                item.title.isEmpty ? T.get('slipTransactionTitle') : item.title,
+            'amount': amount,
+            'date': item.at.toIso8601String(),
+            'isExpense': expense ? 1 : 0,
+            'category': item.category ?? _defaultCategory(item.kind),
+            'paymentMethod': expense
+                ? nameOf(item.from, item.newFrom)
+                : nameOf(item.to, item.newTo),
+            ...ref,
+          }));
+        }
+      }
+
+      if (widget.staged != null) {
+        // Onboarding: hand the confirmed result back; it is written once the
+        // Guest/Account exists.
+        if (!mounted) return;
+        final result = StagedImportResult(
+          transactions: docs,
+          slips: [
+            for (final i in chosen)
+              StagedSlipPreview(
+                imagePath: i.imagePath,
+                amountSatang: i.amountSatang!,
+                bank: i.plan.issuerBank,
+              ),
+          ],
+          newAccounts: [
+            for (final a in [...created.values, ...manualUsed])
+              PaymentDraft(
+                id: a.id,
+                type: a.type,
+                name: a.name,
+                bankName: a.bankName,
+                balanceSatang: a.referenceBalanceSatang,
+                createdFromSlip: true,
+              ),
+          ],
+          probes: [
+            for (final i in chosen)
+              DuplicateProbe(
+                amountSatang: i.amountSatang!,
+                at: i.at,
+                referenceNumber: i.reference.isEmpty ? null : i.reference,
+                accountName: (i.from ?? i.to)?.name,
+                counterparty: i.kind == SlipKind.income
+                    ? i.plan.sender
+                    : i.plan.recipient,
+              ),
+          ],
+        );
+        if (widget.onResult != null) {
+          widget.onResult!(result);
+        } else {
+          Navigator.pop(context, result);
+        }
+        return;
+      }
+
+      final col = GuestService.activeDocument.collection('transactions');
+      final batch = FirebaseFirestore.instance.batch();
+      for (final d in docs) {
+        batch.set(col.doc(d.id), d.data);
+      }
+      await batch.commit().timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      final dup =
+          _items.where((i) => i.plan.status == SlipStatus.duplicate).length;
+      final ignored =
+          _items.where((i) => i.plan.status == SlipStatus.notSlip).length;
+      final left =
+          _items.where((i) => !i.skipped && !chosen.contains(i)).length;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: ScrambleText(T.get('obImportSummary')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${T.get('obImportSaved')}: ${chosen.length}'),
+              Text('${T.get('obImportSkippedDup')}: $dup'),
+              Text('${T.get('obImportIgnored')}: $ignored'),
+              Text('${T.get('obImportLeft')}: $left'),
+              if (created.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final a in created.values)
+                  Text('${T.get('obImportNewAccount')}: ${a.name}'),
+              ],
+            ],
+          ),
+          actions: [
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: ScrambleText(T.get('obClose')))
+          ],
+        ),
+      );
+      if (mounted) Navigator.pop(context, chosen.length);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'obSaveFailed');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  // ---- UI ------------------------------------------------------------
+
+  String _accountText(PaymentAccount? a, NewAccountProposal? p) =>
+      a?.name ??
+      (p != null
+          ? '${T.get('obImportNewAccount')} (${p.bankName})'
+          : PaymentAccountStore.reservedName);
+
+  Widget _card(_Item item) {
+    final scheme = Theme.of(context).colorScheme;
+    final p = item.plan;
+    final (label, color) = switch (p.status) {
+      SlipStatus.duplicate => (T.get('obImportDuplicate'), scheme.outline),
+      SlipStatus.notSlip => (T.get('obImportNotSlip'), scheme.outline),
+      SlipStatus.needsReview when !item.edited => (
+          T.get('obImportNeedsReview'),
+          Colors.orange.shade800
+        ),
+      _ => (T.get('obImportReady'), scheme.primary),
+    };
+    final reasons = item.edited ? const <ReviewReason>{} : p.reviewReasons;
+    final kindKey = item.kind == SlipKind.transfer
+        ? 'obTxTransfer'
+        : item.kind == SlipKind.income
+            ? 'income'
+            : 'expense';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 10, top: 4),
+                child: SlipThumb(
+                    path: item.imagePath, bank: p.issuerBank, size: 52),
+              ),
+              if (!item.skipped)
+                Checkbox(
+                  value: item.selected,
+                  onChanged: item.amountSatang == null
+                      ? null
+                      : (v) => setState(() => item.selected = v ?? false),
+                ),
+              Expanded(
+                child: Text(
+                  item.amountSatang == null
+                      ? '—'
+                      : Money.format(item.amountSatang!, withSymbol: true),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Chip(
+                label:
+                    Text(label, style: TextStyle(color: color, fontSize: 12)),
+                side: BorderSide(color: color),
+                visualDensity: VisualDensity.compact,
+              ),
+            ]),
+            if (item.reference.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                    '${T.get('transactionReferenceShort')} ${item.reference}',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+            if (p.issuerBank != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 2),
+                child: Row(children: [
+                  Icon(Icons.account_balance,
+                      size: 15,
+                      color:
+                          accountColor(PaymentAccountType.bank, p.issuerBank)),
+                  const SizedBox(width: 4),
+                  Text('${T.get('obSlipBank')}: ${p.issuerBank}',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: accountColor(
+                              PaymentAccountType.bank, p.issuerBank))),
+                ]),
+              ),
+            Text(
+                '${T.get(kindKey)} · ${DateFormat('d MMM y HH:mm').format(item.at)}'),
+            if (!item.skipped) ...[
+              if (item.kind != SlipKind.income)
+                Text(
+                    '${T.get('obFromAccount')}: ${_accountText(item.from, item.newFrom)}'),
+              if (item.kind != SlipKind.expense)
+                Text(
+                    '${T.get('obToAccount')}: ${_accountText(item.to, item.newTo)}'),
+              if ((p.sender ?? '').isNotEmpty)
+                Text('${T.get('obSender')}: ${p.sender}'),
+              if ((p.recipient ?? '').isNotEmpty)
+                Text('${T.get('obRecipient')}: ${p.recipient}'),
+            ],
+            for (final r in reasons)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  Icon(Icons.warning_amber_rounded,
+                      size: 16, color: Colors.orange.shade800),
+                  const SizedBox(width: 6),
+                  Expanded(
+                      child: ScrambleText(
+                          T.get(switch (r) {
+                            ReviewReason.missingAmount =>
+                              'obReasonMissingAmount',
+                            ReviewReason.missingTime => 'obReasonMissingTime',
+                            ReviewReason.noReference => 'obReasonNoReference',
+                            ReviewReason.directionUnknown =>
+                              'obReasonDirection',
+                            ReviewReason.accountUnknown => 'obReasonAccount',
+                            ReviewReason.possibleDuplicate =>
+                              'obReasonPossibleDuplicate',
+                          }),
+                          style: const TextStyle(fontSize: 12))),
+                ]),
+              ),
+            if (!item.skipped)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _edit(item),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: ScrambleText(T.get('obEdit')),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Read slips grouped into one folder per bank/app, biggest first;
+  /// skipped items and non-slips share the last folder.
+  List<Widget> _folders() {
+    const skippedKey = ' skipped';
+    const otherKey = ' other';
+    final groups = <String, List<_Item>>{};
+    for (final item in _items) {
+      final key =
+          item.skipped ? skippedKey : (item.plan.issuerBank ?? otherKey);
+      groups.putIfAbsent(key, () => []).add(item);
+    }
+    final keys = groups.keys.toList()
+      ..sort((a, b) {
+        if (a == skippedKey) return 1;
+        if (b == skippedKey) return -1;
+        return groups[b]!.length.compareTo(groups[a]!.length);
+      });
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (final key in keys)
+        Card(
+          clipBehavior: Clip.antiAlias,
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: PageStorageKey('folder-$key'),
+              initiallyExpanded: key != skippedKey && groups[key]!.length <= 10,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+              leading: CircleAvatar(
+                backgroundColor: key == skippedKey || key == otherKey
+                    ? scheme.surfaceContainerHighest
+                    : accountColor(PaymentAccountType.bank, key)
+                        .withValues(alpha: .18),
+                child: Icon(
+                  key == skippedKey
+                      ? Icons.block
+                      : key == otherKey
+                          ? Icons.folder_outlined
+                          : Icons.folder_open_rounded,
+                  color: key == skippedKey || key == otherKey
+                      ? scheme.onSurfaceVariant
+                      : accountColor(PaymentAccountType.bank, key),
+                ),
+              ),
+              title: Text(
+                key == skippedKey
+                    ? T.get('obFolderSkipped')
+                    : key == otherKey
+                        ? T.get('obFolderOther')
+                        : key,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${groups[key]!.length} ${T.get('obFolderCount')}'
+                '${key == skippedKey ? '' : ' · ${Money.format(groups[key]!.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              children: [for (final item in groups[key]!) _card(item)],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Widget _loaderWithCancel(Widget loader) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          loader,
+          if (widget.onNext != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: widget.onNext,
+              icon: const Icon(Icons.arrow_forward),
+              label: Text(T.get('obNext')),
+            ),
+          ],
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed:
+                _cancelRead ? null : () => setState(() => _cancelRead = true),
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: Text(T.get('obStopReading')),
+          ),
+        ],
+      );
+
+  String _rangeLabel(ScanRange r) => switch (r) {
+        ScanRange.today => T.get('obRangeToday'),
+        ScanRange.week => T.get('obRange7'),
+        ScanRange.month => T.get('obRange30'),
+        ScanRange.thisMonth => T.get('obRangeMonth'),
+        ScanRange.custom => _customRange == null
+            ? T.get('obRangeCustom')
+            : '${DateFormat('d MMM').format(_customRange!.start)} – ${DateFormat('d MMM').format(_customRange!.end)}',
+        ScanRange.all => T.get('obRangeAll'),
+      };
+
+  Widget _scanCard(bool busy) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.document_scanner_outlined, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(T.get('obScanTitle'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text(T.get('obScanHint'),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final r in ScanRange.values)
+                  ChoiceChip(
+                    label: Text(_rangeLabel(r)),
+                    selected: _range == r,
+                    onSelected: busy
+                        ? null
+                        : (_) {
+                            if (r == ScanRange.custom) {
+                              _pickCustomRange();
+                            } else {
+                              setState(() => _range = r);
+                            }
+                          },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: busy ? null : _scanPhotos,
+                icon: const Icon(Icons.search),
+                label: Text(T.get('obScanStart')),
+              ),
+            ),
+            if (_scanNote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_scanNote!, style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectable = _items
+        .where((i) => i.selected && !i.skipped && i.amountSatang != null)
+        .length;
+    final busy = _reading || _saving || _loadFailed;
+    return Scaffold(
+      appBar: AppBar(
+        title: ScrambleText(T.get('obImportTitle')),
+        leading: widget.onClose == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: widget.onClose,
+              ),
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _reading
+                ? Center(
+                    child: _loaderWithCancel(PenWritingLoader(
+                      label: T.get('obReadingSlips'),
+                      progress: _total == 0 ? null : _done / _total,
+                      detail: '$_done / $_total',
+                    )),
+                  )
+                : Column(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: busy ? null : _pickGallery,
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: ScrambleText(T.get('obGalleryImport')),
+                            ),
+                            const SizedBox(height: 12),
+                            _scanCard(busy),
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Row(children: [
+                                    Expanded(
+                                        child: ScrambleText(T.get(_error!),
+                                            style: TextStyle(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error))),
+                                    if (_loadFailed)
+                                      TextButton(
+                                          onPressed: _load,
+                                          child:
+                                              ScrambleText(T.get('obRetry'))),
+                                  ]),
+                                ),
+                              ),
+                            if (!SlipReaderService.supported)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child:
+                                    ScrambleText(T.get('slipOcrUnsupported')),
+                              ),
+                            if (_items.isEmpty && !_reading)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 32),
+                                child: Center(
+                                    child: ScrambleText(T.get('obImportNone'))),
+                              ),
+                            if (_failed > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child:
+                                    Text('${T.get('slipOcrFailed')}: $_failed'),
+                              ),
+                            const SizedBox(height: 8),
+                            ..._folders(),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            onPressed:
+                                selectable == 0 || _saving ? null : _confirm,
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2.5))
+                                : Text(
+                                    '${T.get('obImportSave')} ($selectable)'),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,88 @@
+import 'package:flutter/foundation.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+
+import 'slip_ocr_parser.dart';
+import 'thai_slip_ocr.dart';
+
+class SlipReadResult {
+  const SlipReadResult(this.ocr, this.rawText);
+  final SlipOcrResult ocr;
+
+  /// Raw OCR text (kept in memory only; never logged).
+  final String rawText;
+}
+
+/// Image -> text -> [SlipOcrResult]. Shared by the dashboard and onboarding.
+/// ML Kit and the Thai recognizer exist on Android/iOS only.
+class SlipReaderService {
+  SlipReaderService._();
+
+  static bool get supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  static Future<String> recognizeText(
+      TextRecognizer recognizer, String imagePath) async {
+    final recognized =
+        await recognizer.processImage(InputImage.fromFilePath(imagePath));
+    return recognized.text;
+  }
+
+  static Future<SlipOcrResult?> readThai(String imagePath) async {
+    try {
+      final readings = await ThaiSlipOcr.recognize(imagePath);
+      if (readings == null || readings.isEmpty) return null;
+      return readings.map(SlipOcrParser.parse).reduce(SlipOcrParser.merge);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<SlipOcrResult> enrichWithThai(
+      SlipOcrResult latin, String imagePath) async {
+    if (latin.title != null &&
+        latin.referenceConfidence >= 4 &&
+        !latin.hasTruncatedReference &&
+        latin.amount != null &&
+        latin.date != null &&
+        latin.hasTime) {
+      return latin;
+    }
+    final thai = await readThai(imagePath);
+    return thai == null ? latin : SlipOcrParser.merge(thai, latin);
+  }
+
+  /// Reads one image. Returns null if OCR is unsupported or fails.
+  static Future<SlipReadResult?> read(String imagePath) async {
+    if (!supported) return null;
+    final recognizer = TextRecognizer();
+    try {
+      final text = await recognizeText(recognizer, imagePath);
+      final latin = SlipOcrParser.parse(text);
+      // The Latin recognizer garbles Thai letters, so the Thai reader is the
+      // primary source whenever it exists: both the parsed fields and the
+      // raw text (names, banks) come from it. The Latin text only fills in
+      // what the Thai pass missed.
+      List<String>? thaiTexts;
+      try {
+        thaiTexts = await ThaiSlipOcr.recognize(imagePath);
+      } catch (_) {}
+      if (thaiTexts != null && thaiTexts.isNotEmpty) {
+        final thai =
+            thaiTexts.map(SlipOcrParser.parse).reduce(SlipOcrParser.merge);
+        return SlipReadResult(
+            SlipOcrParser.merge(thai, latin), thaiTexts.first);
+      }
+      final enriched = await enrichWithThai(latin, imagePath);
+      return SlipReadResult(enriched, text);
+    } catch (_) {
+      final thai = await readThai(imagePath);
+      return thai == null ? null : SlipReadResult(thai, '');
+    } finally {
+      try {
+        await recognizer.close();
+      } catch (_) {}
+    }
+  }
+}

@@ -7,6 +7,7 @@ class AccountService {
   AccountService._();
 
   static const _preferAccountKey = 'prefer_email_account';
+  static const _pendingNewAccountKey = 'onboarding_pending_new_account_uid';
   static User? _user;
 
   static User? get user => _user;
@@ -47,6 +48,51 @@ class AccountService {
       password: password,
     );
     _user = credential.user;
+    // Remember that this account was created by the setup flow, so quitting
+    // before setup finishes can remove it again.
+    if (_user != null) {
+      await (await SharedPreferences.getInstance())
+          .setString(_pendingNewAccountKey, _user!.uid);
+    }
+  }
+
+  /// True when the signed-in account was registered by an onboarding run
+  /// that has not finished yet.
+  static Future<bool> isPendingNewAccount() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? _user?.uid;
+      if (uid == null) return false;
+      return (await SharedPreferences.getInstance())
+              .getString(_pendingNewAccountKey) ==
+          uid;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> confirmNewAccount() async =>
+      (await SharedPreferences.getInstance()).remove(_pendingNewAccountKey);
+
+  /// Removes an account that was created during setup but never finished:
+  /// its Firestore data, local scoped preferences and the Auth user itself.
+  /// Throws if the Auth user could not be deleted (the caller keeps state).
+  static Future<void> discardPendingNewAccount() async {
+    final user = FirebaseAuth.instance.currentUser ?? _user;
+    if (user == null || !await isPendingNewAccount()) return;
+    try {
+      await MemberDataService.deleteForUser(user.uid);
+    } catch (_) {
+      // Nothing may have been written yet; the Auth user is what matters.
+    }
+    await user.delete();
+    final preferences = await SharedPreferences.getInstance();
+    final prefix = 'member:${user.uid}:';
+    for (final key in preferences.getKeys().toList()) {
+      if (key.startsWith(prefix)) await preferences.remove(key);
+    }
+    await preferences.remove(_pendingNewAccountKey);
+    await preferences.remove(_preferAccountKey);
+    _user = null;
   }
 
   static Future<void> sendPasswordReset(String email, String language) async {

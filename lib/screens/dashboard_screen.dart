@@ -1,3 +1,4 @@
+import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -15,12 +16,14 @@ import '../models/transaction_model.dart';
 import '../main.dart';
 import '../services/guest_service.dart';
 import '../services/slip_inbox_service.dart';
+import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
-import '../services/thai_slip_ocr.dart';
 import '../utils/l10n.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/skeleton_loader.dart';
 import 'settings_screen.dart';
+import '../widgets/scramble_text.dart';
+import '../widgets/sheet_widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.initialSnapshot});
@@ -343,7 +346,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _showSlipInboxError() {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(T.get('slipInboxFailed'))),
+      SnackBar(content: ScrambleText(T.get('slipInboxFailed'))),
     );
   }
 
@@ -505,7 +508,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (sheetContext.mounted) {
                   setSheetState(() => isProcessing = false);
                   ScaffoldMessenger.of(sheetContext).showSnackBar(
-                    SnackBar(content: Text(T.get('slipInboxFailed'))),
+                    SnackBar(content: ScrambleText(T.get('slipInboxFailed'))),
                   );
                 }
               }
@@ -524,7 +527,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 debugPrint('Could not take slip photo: $error');
                 if (sheetContext.mounted) {
                   ScaffoldMessenger.of(sheetContext).showSnackBar(
-                    SnackBar(content: Text(T.get('slipInboxFailed'))),
+                    SnackBar(content: ScrambleText(T.get('slipInboxFailed'))),
                   );
                 }
               }
@@ -547,7 +550,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   context: sheetContext,
                   builder: (dialogContext) => StatefulBuilder(
                     builder: (context, setDialogState) => AlertDialog(
-                      title: Text(T.get('edit')),
+                      title: ScrambleText(T.get('edit')),
                       content: SingleChildScrollView(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -657,13 +660,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               spacing: 8,
                               children: [
                                 ChoiceChip(
-                                  label: Text(T.get('expense')),
+                                  label: ScrambleText(T.get('expense')),
                                   selected: isExpense,
                                   onSelected: (_) =>
                                       setDialogState(() => isExpense = true),
                                 ),
                                 ChoiceChip(
-                                  label: Text(T.get('income')),
+                                  label: ScrambleText(T.get('income')),
                                   selected: !isExpense,
                                   onSelected: (_) =>
                                       setDialogState(() => isExpense = false),
@@ -676,7 +679,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: Text(T.get('cancel')),
+                          child: ScrambleText(T.get('cancel')),
                         ),
                         FilledButton(
                           onPressed: () {
@@ -689,7 +692,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 amount > 1000000000) {
                               ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(
-                                  content: Text(T.get('slipInboxIncomplete')),
+                                  content: ScrambleText(
+                                      T.get('slipInboxIncomplete')),
                                 ),
                               );
                               return;
@@ -710,7 +714,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             );
                           },
-                          child: Text(T.get('save')),
+                          child: ScrambleText(T.get('save')),
                         ),
                       ],
                     ),
@@ -729,7 +733,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 debugPrint('Could not edit slip draft: $error');
                 if (sheetContext.mounted) {
                   ScaffoldMessenger.of(sheetContext).showSnackBar(
-                    SnackBar(content: Text(T.get('saveError'))),
+                    SnackBar(content: ScrambleText(T.get('saveError'))),
                   );
                 }
               }
@@ -751,7 +755,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 debugPrint('Could not delete slip draft: $error');
                 if (sheetContext.mounted) {
                   ScaffoldMessenger.of(sheetContext).showSnackBar(
-                    SnackBar(content: Text(T.get('saveError'))),
+                    SnackBar(content: ScrambleText(T.get('saveError'))),
                   );
                 }
               }
@@ -768,7 +772,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   draft.amount! <= 0 ||
                   draft.amount! > 1000000000)) {
                 ScaffoldMessenger.of(sheetContext).showSnackBar(
-                  SnackBar(content: Text(T.get('slipInboxIncomplete'))),
+                  SnackBar(content: ScrambleText(T.get('slipInboxIncomplete'))),
                 );
                 return;
               }
@@ -816,7 +820,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 debugPrint('Could not save selected slips: $error');
                 if (sheetContext.mounted) {
                   ScaffoldMessenger.of(sheetContext).showSnackBar(
-                    SnackBar(content: Text(T.get('saveError'))),
+                    SnackBar(content: ScrambleText(T.get('saveError'))),
                   );
                 }
               } finally {
@@ -836,7 +840,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Column(
                       children: [
-                        Text(
+                        ScrambleText(
                           T.get('slipInboxTitle'),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
@@ -849,7 +853,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ? null
                                     : chooseGalleryImages,
                                 icon: const Icon(Icons.photo_library_outlined),
-                                label: Text(T.get('chooseMultipleSlips')),
+                                label:
+                                    ScrambleText(T.get('chooseMultipleSlips')),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -866,7 +871,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           TextButton.icon(
                             onPressed: isProcessing ? null : scanRecentImages,
                             icon: const Icon(Icons.manage_search_rounded),
-                            label: Text(T.get('slipGalleryScanRecent')),
+                            label: ScrambleText(T.get('slipGalleryScanRecent')),
                           ),
                         if (isProcessing) ...[
                           const LinearProgressIndicator(),
@@ -877,11 +882,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         if (!canScanSlips)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(T.get('slipOcrUnsupported')),
+                            child: ScrambleText(T.get('slipOcrUnsupported')),
                           ),
                         if (_slipDrafts.isEmpty && !isProcessing)
                           Expanded(
-                            child: Center(child: Text(T.get('slipInboxEmpty'))),
+                            child: Center(
+                                child: ScrambleText(T.get('slipInboxEmpty'))),
                           )
                         else
                           Expanded(
@@ -915,7 +921,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                       selected: value ?? false,
                                                     );
                                                     try {
-                                                      await _slipInbox.saveDrafts(
+                                                      await _slipInbox
+                                                          .saveDrafts(
                                                               updatedDrafts);
                                                       if (sheetContext
                                                           .mounted) {
@@ -934,7 +941,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                                 sheetContext)
                                                             .showSnackBar(
                                                           SnackBar(
-                                                            content: Text(
+                                                            content:
+                                                                ScrambleText(
                                                               T.get(
                                                                   'saveError'),
                                                             ),
@@ -1110,7 +1118,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             if (accountTransactions.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(32.0),
-                child: Text(T.get('noData'),
+                child: ScrambleText(T.get('noData'),
                     style: const TextStyle(color: Colors.grey)),
               ),
             _buildSummaryRow(income, expense, balance),
@@ -1416,7 +1424,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return AlertDialog(
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(T.get('addCategory')),
+            title: ScrambleText(T.get('addCategory')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1430,7 +1438,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('selectIcon'),
+                  ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -1463,7 +1471,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('pickColor'),
+                  ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -1507,7 +1515,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(T.get('cancel'))),
+                  child: ScrambleText(T.get('cancel'))),
               ElevatedButton(
                 onPressed: () async {
                   final text = controller.text.trim();
@@ -1537,7 +1545,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   }
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: Text(T.get('save')),
+                child: ScrambleText(T.get('save')),
               ),
             ],
           );
@@ -1559,7 +1567,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return AlertDialog(
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(T.get('addPayment')),
+            title: ScrambleText(T.get('addPayment')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1574,7 +1582,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('selectIcon'),
+                  ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -1609,7 +1617,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('pickColor'),
+                  ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -1653,7 +1661,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(T.get('cancel'))),
+                  child: ScrambleText(T.get('cancel'))),
               ElevatedButton(
                 onPressed: () async {
                   final text = controller.text.trim();
@@ -1683,7 +1691,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   }
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: Text(T.get('save')),
+                child: ScrambleText(T.get('save')),
               ),
             ],
           );
@@ -1692,150 +1700,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showTransferSheet(BuildContext context) {
-    final amountController = TextEditingController();
-    final noteController = TextEditingController();
-
-    String fromPayment = _paymentIcons.keys.first;
-    String toPayment = _paymentIcons.keys.length > 1
-        ? _paymentIcons.keys.elementAt(1)
-        : _paymentIcons.keys.first;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom +
-                    MediaQuery.of(ctx).padding.bottom +
-                    16,
-                left: 16,
-                right: 16,
-                top: 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(T.get('transferBetweenAccounts'),
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 16),
-                    TextField(
-                        controller: amountController,
-                        decoration: InputDecoration(
-                            labelText: T.get('amountLabel'),
-                            border: const OutlineInputBorder()),
-                        keyboardType: TextInputType.number),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: fromPayment,
-                      decoration: InputDecoration(
-                          labelText: T.get('fromAccount'),
-                          border: const OutlineInputBorder()),
-                      items: _paymentIcons.keys.map((method) {
-                        return DropdownMenuItem(
-                          value: method,
-                          child: Row(
-                            children: [
-                              Icon(_paymentIconOf(method),
-                                  color: _paymentColorOf(method), size: 20),
-                              const SizedBox(width: 8),
-                              Text(method),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (val) =>
-                          setModalState(() => fromPayment = val!),
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<String>(
-                      initialValue: toPayment,
-                      decoration: InputDecoration(
-                          labelText: T.get('toAccount'),
-                          border: const OutlineInputBorder()),
-                      items: _paymentIcons.keys.map((method) {
-                        return DropdownMenuItem(
-                          value: method,
-                          child: Row(
-                            children: [
-                              Icon(_paymentIconOf(method),
-                                  color: _paymentColorOf(method), size: 20),
-                              const SizedBox(width: 8),
-                              Text(method),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (val) => setModalState(() => toPayment = val!),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                        controller: noteController,
-                        decoration: InputDecoration(
-                            labelText: T.get('optionalNote'),
-                            border: const OutlineInputBorder())),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white),
-                        onPressed: () {
-                          if (amountController.text.isEmpty ||
-                              fromPayment == toPayment) {
-                            return;
-                          }
-
-                          _transactionsCollection.add({
-                            'title': noteController.text.isNotEmpty
-                                ? noteController.text
-                                : '${T.get('transferredOut')} $toPayment',
-                            'amount':
-                                double.tryParse(amountController.text) ?? 0.0,
-                            'date': DateTime.now().toIso8601String(),
-                            'isExpense': 1,
-                            'category': 'transfer',
-                            'paymentMethod': fromPayment,
-                          });
-
-                          _transactionsCollection.add({
-                            'title': noteController.text.isNotEmpty
-                                ? noteController.text
-                                : '${T.get('transferredIn')} $fromPayment',
-                            'amount':
-                                double.tryParse(amountController.text) ?? 0.0,
-                            'date': DateTime.now().toIso8601String(),
-                            'isExpense': 0,
-                            'category': 'transfer',
-                            'paymentMethod': toPayment,
-                          });
-
-                          Navigator.pop(ctx);
-                        },
-                        child: Text(T.get('confirmTransfer'),
-                            style: const TextStyle(fontSize: 16)),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+  void _showTransferSheet(BuildContext context) =>
+      _showAddTransactionSheet(context, kind: TxKind.transfer);
 
   Widget _buildSummaryItem(String title, double amount, Color color) {
     return Column(
@@ -1904,8 +1770,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontWeight: FontWeight.w600,
               ),
               items: items
-                  .map((val) =>
-                      DropdownMenuItem(value: val, child: Text(T.get(val))))
+                  .map((val) => DropdownMenuItem(
+                      value: val, child: ScrambleText(T.get(val))))
                   .toList(),
               onChanged: onChanged,
             ),
@@ -2056,10 +1922,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setPanelState) {
           final colors = Theme.of(sheetContext).colorScheme;
@@ -2138,8 +2000,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               : Set<String>.from(items.keys));
                           onFilterActiveChanged(true);
                         },
-                        child:
-                            Text(T.get(allSelected ? 'clearAll' : 'selectAll')),
+                        child: ScrambleText(
+                            T.get(allSelected ? 'clearAll' : 'selectAll')),
                       ),
                     ],
                   ),
@@ -2245,7 +2107,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(T.get(showAll ? 'showLess' : 'showAll')),
+                            ScrambleText(
+                                T.get(showAll ? 'showLess' : 'showAll')),
                             const SizedBox(width: 4),
                             Icon(
                               showAll
@@ -2272,7 +2135,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(T.get('filters'),
+                          child: ScrambleText(T.get('filters'),
                               style:
                                   Theme.of(sheetContext).textTheme.titleLarge),
                         ),
@@ -2370,7 +2233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 Navigator.pop(sheetContext);
                               },
                               icon: const Icon(Icons.restart_alt),
-                              label: Text(T.get('clearFilters')),
+                              label: ScrambleText(T.get('clearFilters')),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -2388,7 +2251,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 });
                                 Navigator.pop(sheetContext);
                               },
-                              child: Text(T.get('apply')),
+                              child: ScrambleText(T.get('apply')),
                             ),
                           ),
                         ],
@@ -2467,7 +2330,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               const Icon(Icons.swap_horiz, color: Colors.blueGrey, size: 20),
               const SizedBox(width: 8),
-              Text(T.get('transfer')),
+              ScrambleText(T.get('transfer')),
             ],
           ),
         ),
@@ -2637,7 +2500,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
 
           return AlertDialog(
-            title: Text(T.get('edit')),
+            title: ScrambleText(T.get('edit')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2695,7 +2558,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         onPressed:
                             isReadingSlip || isSaving ? null : readSlipDetails,
                         icon: const Icon(Icons.document_scanner_outlined),
-                        label: Text(T.get('readSlipDateTimeAndReference')),
+                        label:
+                            ScrambleText(T.get('readSlipDateTimeAndReference')),
                       ),
                     ),
                   if (slipMessage != null)
@@ -2717,7 +2581,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(T.get('cancel'))),
+                  child: ScrambleText(T.get('cancel'))),
               ElevatedButton(
                 onPressed: isReadingSlip || isSaving
                     ? null
@@ -2751,11 +2615,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (!ctx.mounted) return;
                           setStateDialog(() => isSaving = false);
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text(T.get('saveError'))),
+                            SnackBar(content: ScrambleText(T.get('saveError'))),
                           );
                         }
                       },
-                child: Text(T.get('save')),
+                child: ScrambleText(T.get('save')),
               ),
             ],
           );
@@ -2872,7 +2736,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showLabel)
-          Text(
+          ScrambleText(
             T.get('transactionDateTime'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -3026,18 +2890,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.delete_sweep_outlined),
-        title: Text(T.get('deleteConfirmTitle')),
+        title: ScrambleText(T.get('deleteConfirmTitle')),
         content: Text(T
             .get('deleteSelectedConfirmContent')
             .replaceAll('{count}', ids.length.toString())),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(T.get('cancel'))),
+              child: ScrambleText(T.get('cancel'))),
           FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, true),
               icon: const Icon(Icons.delete_outline),
-              label: Text(T.get('moveToTrash'))),
+              label: ScrambleText(T.get('moveToTrash'))),
         ],
       ),
     );
@@ -3065,7 +2929,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(T.get('saveError'))));
+          .showSnackBar(SnackBar(content: ScrambleText(T.get('saveError'))));
     }
   }
 
@@ -3088,10 +2952,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -3107,16 +2967,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                    child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                            color: Theme.of(sheetContext)
-                                .colorScheme
-                                .outlineVariant,
-                            borderRadius: BorderRadius.circular(4)))),
-                const SizedBox(height: 18),
                 Row(children: [
                   CircleAvatar(
                       backgroundColor:
@@ -3128,7 +2978,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text(T.get('editSelected'),
+                        ScrambleText(T.get('editSelected'),
                             style: Theme.of(sheetContext)
                                 .textTheme
                                 .titleLarge
@@ -3151,7 +3001,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Icons.event_available_outlined,
                             color: Theme.of(sheetContext).colorScheme.primary,
                           ),
-                          title: Text(
+                          title: ScrambleText(
                             T.get('changeDateTime'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
@@ -3193,7 +3043,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             secondary: Icon(Icons.category_outlined,
                                 color:
                                     Theme.of(sheetContext).colorScheme.primary),
-                            title: Text(T.get('changeCategory'),
+                            title: ScrambleText(T.get('changeCategory'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
                             value: changeCategory,
@@ -3226,7 +3076,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 color: Theme.of(sheetContext)
                                     .colorScheme
                                     .tertiary),
-                            title: Text(T.get('changePayment'),
+                            title: ScrambleText(T.get('changePayment'),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
                             value: changePayment,
@@ -3252,7 +3102,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: OutlinedButton.icon(
                           onPressed: () => Navigator.pop(sheetContext),
                           icon: const Icon(Icons.close),
-                          label: Text(T.get('cancel')))),
+                          label: ScrambleText(T.get('cancel')))),
                   const SizedBox(width: 12),
                   Expanded(
                       child: FilledButton.icon(
@@ -3300,13 +3150,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             } catch (_) {
                               if (sheetContext.mounted) {
                                 ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                  SnackBar(content: Text(T.get('saveError'))),
+                                  SnackBar(
+                                      content:
+                                          ScrambleText(T.get('saveError'))),
                                 );
                               }
                             }
                           },
                     icon: const Icon(Icons.check_rounded),
-                    label: Text(T.get('save')),
+                    label: ScrambleText(T.get('save')),
                   )),
                 ]),
               ],
@@ -3325,19 +3177,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<XFile?> _chooseSlipImage(BuildContext context) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      showDragHandle: true,
       builder: (sourceContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: SheetBody(
           children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(T.get('takeSlipPhoto')),
+            SheetHeader(
+              icon: Icons.receipt_long_outlined,
+              title: T.get('slipTransactionTitle'),
+            ),
+            SheetChoice(
+              icon: Icons.photo_camera_outlined,
+              title: T.get('takeSlipPhoto'),
+              color: Colors.teal,
               onTap: () => Navigator.pop(sourceContext, ImageSource.camera),
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(T.get('chooseSlipImage')),
+            SheetChoice(
+              icon: Icons.photo_library_outlined,
+              title: T.get('chooseSlipImage'),
+              color: Colors.indigo,
               onTap: () => Navigator.pop(sourceContext, ImageSource.gallery),
             ),
           ],
@@ -3368,32 +3224,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _enrichSlipWithThaiText(latinResult, image.path);
   }
 
-  Future<SlipOcrResult?> _readThaiSlip(String imagePath) async {
-    try {
-      final readings = await ThaiSlipOcr.recognize(imagePath);
-      if (readings == null || readings.isEmpty) return null;
-      return readings.map(SlipOcrParser.parse).reduce(SlipOcrParser.merge);
-    } catch (error) {
-      debugPrint('Could not read Thai slip text: $error');
-      return null;
-    }
-  }
+  Future<SlipOcrResult?> _readThaiSlip(String imagePath) =>
+      SlipReaderService.readThai(imagePath);
 
   Future<SlipOcrResult> _enrichSlipWithThaiText(
     SlipOcrResult latin,
     String imagePath,
-  ) async {
-    if (latin.title != null &&
-        latin.referenceConfidence >= 4 &&
-        !latin.hasTruncatedReference &&
-        latin.amount != null &&
-        latin.date != null &&
-        latin.hasTime) {
-      return latin;
-    }
-    final thai = await _readThaiSlip(imagePath);
-    return thai == null ? latin : SlipOcrParser.merge(thai, latin);
-  }
+  ) =>
+      SlipReaderService.enrichWithThai(latin, imagePath);
 
   DateTime _dateTimeFromSlip(
     SlipOcrResult result,
@@ -3432,305 +3270,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return messages.isEmpty ? T.get('slipOcrReview') : messages.join('\n');
   }
 
-  void _showAddTransactionSheet(BuildContext context) {
-    final titleField = GlobalKey<FormFieldState<String>>();
-    final amountField = GlobalKey<FormFieldState<String>>();
-    final referenceField = GlobalKey<FormFieldState<String>>();
-    String? suggestedTitle;
-    String? suggestedReference;
-    bool isExpense = true;
-    bool isReadingSlip = false;
-    bool isSaving = false;
-    bool dateEdited = false;
-    bool timeEdited = false;
-    final initialDate = DateTime.now();
-    DateTime transactionDate = initialDate;
-    Uint8List? slipImageBytes;
-    String? slipMessage;
-    String selectedCategory = _categoryIcons.keys.first;
-    String selectedPaymentMethod = _paymentIcons.keys.first;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            Future<void> readSlip() async {
-              final previousMessage = slipMessage;
-              setModalState(() {
-                isReadingSlip = true;
-                slipMessage = T.get('slipOcrProcessing');
-              });
-              try {
-                final image = await _chooseSlipImage(ctx);
-                if (image == null || !ctx.mounted) {
-                  if (ctx.mounted) {
-                    setModalState(() {
-                      isReadingSlip = false;
-                      slipMessage = previousMessage;
-                    });
-                  }
-                  return;
-                }
-
-                final result = await _readSlipImage(image);
-                final imageBytes = await image.readAsBytes();
-                if (!ctx.mounted) return;
-                final currentTitle = titleField.currentState?.value ?? '';
-                if (currentTitle.trim().isEmpty ||
-                    currentTitle == suggestedTitle) {
-                  suggestedTitle = result.title;
-                  titleField.currentState?.didChange(suggestedTitle ?? '');
-                }
-                final currentReference =
-                    referenceField.currentState?.value ?? '';
-                if (currentReference.trim().isEmpty ||
-                    currentReference == suggestedReference) {
-                  suggestedReference = result.referenceNumber;
-                  referenceField.currentState
-                      ?.didChange(suggestedReference ?? '');
-                }
-                if (result.amount case final amount?) {
-                  amountField.currentState
-                      ?.didChange(amount.toStringAsFixed(2));
-                }
-                setModalState(() {
-                  slipImageBytes = imageBytes;
-                  transactionDate = _dateTimeFromSlip(
-                    result,
-                    transactionDate,
-                    fallback: initialDate,
-                    keepDate: dateEdited,
-                    keepTime: timeEdited,
-                  );
-                  slipMessage = _slipReviewMessage(result);
-                  isReadingSlip = false;
-                });
-              } catch (error) {
-                debugPrint('Could not read selected slip: $error');
-                if (!ctx.mounted) return;
-                setModalState(() {
-                  isReadingSlip = false;
-                  slipMessage = T.get('slipOcrFailed');
-                });
-              }
-            }
-
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom +
-                    MediaQuery.of(ctx).padding.bottom +
-                    16,
-                left: 16,
-                right: 16,
-                top: 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      T.get('addTransaction'),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (_supportsSlipOcr) ...[
-                      TextButton.icon(
-                        label: Text(T.get('scanSlip')),
-                        onPressed: isReadingSlip || isSaving ? null : readSlip,
-                        icon: isReadingSlip
-                            ? const SkeletonPulse(
-                                child: SkeletonBlock(
-                                  width: 18,
-                                  height: 18,
-                                  radius: 9,
-                                ),
-                              )
-                            : const Icon(Icons.document_scanner_outlined),
-                      ),
-                      if (slipMessage != null) ...[
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            slipMessage!,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  color: slipMessage!.startsWith(
-                                              T.get('slipOcrNoAmount')) ||
-                                          slipMessage!.startsWith(
-                                              T.get('slipOcrFailed'))
-                                      ? Theme.of(context).colorScheme.error
-                                      : Theme.of(context).colorScheme.primary,
-                                ),
-                          ),
-                        ),
-                      ],
-                      if (slipImageBytes != null) ...[
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.memory(
-                            slipImageBytes!,
-                            cacheWidth: 600,
-                            height: 120,
-                            width: double.infinity,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                    ],
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          T.get('typeLabel'),
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        ChoiceChip(
-                          label: Text(T.get('expense')),
-                          selected: isExpense,
-                          onSelected: (_) =>
-                              setModalState(() => isExpense = true),
-                        ),
-                        ChoiceChip(
-                          label: Text(T.get('income')),
-                          selected: !isExpense,
-                          onSelected: (_) =>
-                              setModalState(() => isExpense = false),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      key: titleField,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: T.get('titleLabel'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      key: amountField,
-                      enabled: !isReadingSlip && !isSaving,
-                      decoration: InputDecoration(
-                        labelText: T.get('amountLabel'),
-                        border: const OutlineInputBorder(),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    _buildDateTimeControls(
-                      pickerContext: context,
-                      value: transactionDate,
-                      enabled: !isReadingSlip && !isSaving,
-                      onDateEdited: () => dateEdited = true,
-                      onTimeEdited: () => timeEdited = true,
-                      onChanged: (value) =>
-                          setModalState(() => transactionDate = value),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildCategoryField(
-                      selected: selectedCategory,
-                      outlined: true,
-                      setModalState: setModalState,
-                      onChanged: (val) =>
-                          setModalState(() => selectedCategory = val!),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildPaymentField(
-                      selected: selectedPaymentMethod,
-                      outlined: true,
-                      setModalState: setModalState,
-                      onChanged: (val) =>
-                          setModalState(() => selectedPaymentMethod = val!),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildReferenceNumberField(
-                      referenceField,
-                      enabled: !isReadingSlip && !isSaving,
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white),
-                        onPressed: isReadingSlip || isSaving
-                            ? null
-                            : () async {
-                                final trimmedTitle =
-                                    titleField.currentState?.value?.trim() ??
-                                        '';
-                                if (trimmedTitle.isEmpty) return;
-                                final amountText =
-                                    amountField.currentState?.value ?? '';
-                                final amount = double.tryParse(
-                                  amountText.replaceAll(',', ''),
-                                );
-                                if (amount == null ||
-                                    !amount.isFinite ||
-                                    amount <= 0) {
-                                  return;
-                                }
-                                final referenceNumber =
-                                    referenceField.currentState?.value ?? '';
-                                setModalState(() => isSaving = true);
-                                try {
-                                  await _transactionsCollection.add({
-                                    'title': trimmedTitle,
-                                    'amount': amount,
-                                    'date': transactionDate.toIso8601String(),
-                                    'isExpense': isExpense ? 1 : 0,
-                                    'category': selectedCategory,
-                                    'paymentMethod': selectedPaymentMethod,
-                                    ...TransactionModel.referenceFields(
-                                      referenceNumber,
-                                    ),
-                                  });
-                                  if (!ctx.mounted) return;
-                                  if (ModalRoute.of(ctx)?.isCurrent == true) {
-                                    Navigator.pop(ctx);
-                                  } else {
-                                    setModalState(() => isSaving = false);
-                                  }
-                                } catch (_) {
-                                  if (!ctx.mounted) return;
-                                  setModalState(() => isSaving = false);
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(content: Text(T.get('saveError'))),
-                                  );
-                                }
-                              },
-                        child: Text(T.get('save'),
-                            style: const TextStyle(fontSize: 16)),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
+  /// One sheet for expense, income and transfer (see add_transaction_sheet).
+  void _showAddTransactionSheet(BuildContext context,
+      {TxKind kind = TxKind.expense}) {
+    showAddTransactionSheet(
+      context,
+      initialKind: kind,
+      categories: [
+        for (final name in _categoryIcons.keys)
+          SheetOption(name, _iconOf(name), _colorOf(name)),
+      ],
+      payments: [
+        for (final name in _paymentIcons.keys)
+          SheetOption(name, _paymentIconOf(name), _paymentColorOf(name)),
+      ],
+      readSlip: !_supportsSlipOcr
+          ? null
+          : (request) async {
+              final image = await _chooseSlipImage(context);
+              if (image == null) return null;
+              final result = await _readSlipImage(image);
+              final bytes = await image.readAsBytes();
+              final message = _slipReviewMessage(result);
+              return SlipPrefill(
+                title: result.title,
+                amount: result.amount,
+                reference: result.referenceNumber,
+                imageBytes: bytes,
+                date: _dateTimeFromSlip(
+                  result,
+                  request.current,
+                  fallback: request.initial,
+                  keepDate: request.dateEdited,
+                  keepTime: request.timeEdited,
                 ),
-              ),
-            );
-          },
-        );
+                message: message,
+                isError: message.startsWith(T.get('slipOcrNoAmount')) ||
+                    message.startsWith(T.get('slipOcrFailed')),
+              );
+            },
+      onSave: (tx) async {
+        final ref = TransactionModel.referenceFields(tx.reference);
+        if (tx.kind == TxKind.transfer) {
+          final from = tx.payment ?? '';
+          final to = tx.toPayment ?? '';
+          final transferId = 'tr_${DateTime.now().microsecondsSinceEpoch}';
+          await _transactionsCollection.add({
+            'title': tx.title.isNotEmpty
+                ? tx.title
+                : '${T.get('transferredOut')} $to',
+            'amount': tx.amount,
+            'date': tx.date.toIso8601String(),
+            'isExpense': 1,
+            'category': 'transfer',
+            'paymentMethod': from,
+            'transferId': transferId,
+            ...ref,
+          });
+          await _transactionsCollection.add({
+            'title': tx.title.isNotEmpty
+                ? tx.title
+                : '${T.get('transferredIn')} $from',
+            'amount': tx.amount,
+            'date': tx.date.toIso8601String(),
+            'isExpense': 0,
+            'category': 'transfer',
+            'paymentMethod': to,
+            'transferId': transferId,
+            ...ref,
+          });
+          return;
+        }
+        await _transactionsCollection.add({
+          'title': tx.title,
+          'amount': tx.amount,
+          'date': tx.date.toIso8601String(),
+          'isExpense': tx.kind == TxKind.expense ? 1 : 0,
+          'category': tx.category,
+          'paymentMethod': tx.payment,
+          ...ref,
+        });
       },
     );
   }
@@ -3962,7 +3581,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              ScrambleText(
                 T.get('selectedNet'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -4174,7 +3793,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _cachedPendingDeleteKey = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(T.get('saveError'))),
+        SnackBar(content: ScrambleText(T.get('saveError'))),
       );
     } finally {
       _finalizingDeleteIds.remove(tx.id);
@@ -4241,7 +3860,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               TextButton(
                 onPressed: _undoPendingDeletion,
-                child: Text(T.get('undo')),
+                child: ScrambleText(T.get('undo')),
               ),
             ],
           ),
@@ -4260,7 +3879,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(T.get('saveError'))),
+        SnackBar(content: ScrambleText(T.get('saveError'))),
       );
     }
   }
@@ -4306,7 +3925,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: colors.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
-            Text(T.get(isHidden ? 'showOnDashboard' : 'hideFromDashboard'),
+            ScrambleText(
+                T.get(isHidden ? 'showOnDashboard' : 'hideFromDashboard'),
                 style: TextStyle(
                     color: colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600)),
@@ -4322,7 +3942,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             const Icon(Icons.delete, color: Colors.white),
             const SizedBox(width: 8),
-            Text(T.get('delete'),
+            ScrambleText(T.get('delete'),
                 style: const TextStyle(
                     color: Colors.white, fontWeight: FontWeight.bold)),
           ],
@@ -4340,16 +3960,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return await showDialog<bool>(
               context: context,
               builder: (dialogContext) => AlertDialog(
-                title: Text(T.get('deleteConfirmTitle')),
-                content: Text(T.get('deleteConfirmContent')),
+                title: ScrambleText(T.get('deleteConfirmTitle')),
+                content: ScrambleText(T.get('deleteConfirmContent')),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
-                    child: Text(T.get('cancel')),
+                    child: ScrambleText(T.get('cancel')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(dialogContext, true),
-                    child: Text(T.get('delete')),
+                    child: ScrambleText(T.get('delete')),
                   ),
                 ],
               ),
@@ -4604,7 +4224,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(T.get('history'),
+                    ScrambleText(T.get('history'),
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.bold)),
                   ],
@@ -4677,7 +4297,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Icon(Icons.account_balance_wallet_outlined,
                               size: 20, color: colors.primary),
                           const SizedBox(width: 10),
-                          Text(T.get('primaryPayment')),
+                          ScrambleText(T.get('primaryPayment')),
                           const SizedBox(width: 8),
                           Text(
                             '· ${T.get('allAccounts')}',
@@ -4764,7 +4384,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  ScrambleText(
                     T.get('currentBalance'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: colors.onSurfaceVariant,
@@ -4815,7 +4435,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onPointerCancel: (_) => _focusedCategoryAtPointerDown = null,
           child: Scaffold(
             appBar: AppBar(
-              title: Text(T.get('appTitle')),
+              title: ScrambleText(T.get('appTitle')),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.swap_horiz),
@@ -4856,7 +4476,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               _buildUserProfileHeader(currentBalance: null),
                               paymentSelector,
                               Expanded(
-                                child: Center(child: Text(T.get('loadError'))),
+                                child: Center(
+                                    child: ScrambleText(T.get('loadError'))),
                               ),
                             ],
                           );
@@ -4870,7 +4491,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   child: AppLogo(size: 76),
                                 ),
                                 const SizedBox(height: 16),
-                                Text(
+                                ScrambleText(
                                   T.get('loading'),
                                   style: TextStyle(
                                     color: Theme.of(context)

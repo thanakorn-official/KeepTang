@@ -117,3 +117,6 @@ ui-debug.log
 !/screenshot/AddTransaction.png
 !/screenshot/SlipAdd.png
 !/screenshot/Search.png
+
+# Real bank slips used to tune the slip reader: private, never commit.
+assets/slip/

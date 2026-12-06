@@ -144,6 +144,26 @@ class AppThemes {
         ),
       ),
 
+      // Every modal bottom sheet shares one look: soft rounded top, a
+      // visible drag handle, a dimmed backdrop and a comfortable max width
+      // on tablets and desktop.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: dialog,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: dialog,
+        modalBarrierColor: Colors.black.withValues(alpha: 0.42),
+        elevation: 0,
+        modalElevation: 0,
+        showDragHandle: true,
+        dragHandleColor: scheme.outlineVariant,
+        dragHandleSize: const Size(44, 5),
+        clipBehavior: Clip.antiAlias,
+        constraints: const BoxConstraints(maxWidth: 640),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,

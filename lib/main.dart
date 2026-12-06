@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
 import 'utils/app_theme.dart';
+import 'widgets/theme_transition.dart';
 
 final ValueNotifier<String> themeNotifier = ValueNotifier<String>('light');
 
@@ -71,6 +72,7 @@ class KeepTangApp extends StatelessWidget {
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
               ],
+              builder: (context, child) => ThemeTransition.wrap(child),
               theme: AppThemes.getTheme(currentThemeKey),
               home: const SplashScreen(),
             );

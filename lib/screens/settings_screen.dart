@@ -9,8 +9,12 @@ import '../main.dart';
 import '../services/account_service.dart';
 import '../services/guest_service.dart';
 import 'account_management_screen.dart';
+import 'guest_upgrade_screen.dart';
+import '../onboarding/payment_accounts_screen.dart';
+import '../onboarding/slip_settings_screen.dart';
 import '../utils/l10n.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/scramble_text.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -127,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       MaterialPageRoute(
         builder: (context) => Scaffold(
           appBar: AppBar(
-            title: Text(T.get('trash')),
+            title: ScrambleText(T.get('trash')),
             actions: [
               IconButton(
                 tooltip: T.get('emptyTrash'),
@@ -140,7 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     context: context,
                     builder: (dialogContext) => AlertDialog(
                       icon: const Icon(Icons.delete_forever_outlined),
-                      title: Text(T.get('emptyTrash')),
+                      title: ScrambleText(T.get('emptyTrash')),
                       content: Text(
                         T
                             .get('emptyTrashConfirmContent')
@@ -149,12 +153,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext, false),
-                          child: Text(T.get('cancel')),
+                          child: ScrambleText(T.get('cancel')),
                         ),
                         FilledButton.icon(
                           onPressed: () => Navigator.pop(dialogContext, true),
                           icon: const Icon(Icons.delete_forever_outlined),
-                          label: Text(T.get('emptyTrash')),
+                          label: ScrambleText(T.get('emptyTrash')),
                         ),
                       ],
                     ),
@@ -175,7 +179,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             stream: _transactionsCollection.snapshots(),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return Center(child: Text(T.get('loadError')));
+                return Center(child: ScrambleText(T.get('loadError')));
               }
               if (!snapshot.hasData) {
                 return const SkeletonPulse(child: SkeletonList());
@@ -189,7 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   return bDeleted.compareTo(aDeleted);
                 });
               if (docs.isEmpty) {
-                return Center(child: Text(T.get('trashEmpty')));
+                return Center(child: ScrambleText(T.get('trashEmpty')));
               }
 
               return ListView.builder(
@@ -303,7 +307,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       icon: const Icon(
                                         Icons.delete_forever_outlined,
                                       ),
-                                      title: Text(T.get('deleteConfirmTitle')),
+                                      title: ScrambleText(
+                                          T.get('deleteConfirmTitle')),
                                       content: Text(
                                         T
                                             .get('deleteNamedConfirmContent')
@@ -318,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         TextButton(
                                           onPressed: () => Navigator.pop(
                                               dialogContext, false),
-                                          child: Text(T.get('cancel')),
+                                          child: ScrambleText(T.get('cancel')),
                                         ),
                                         FilledButton.icon(
                                           onPressed: () => Navigator.pop(
@@ -326,8 +331,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           icon: const Icon(
                                             Icons.delete_forever_outlined,
                                           ),
-                                          label:
-                                              Text(T.get('deletePermanently')),
+                                          label: ScrambleText(
+                                              T.get('deletePermanently')),
                                         ),
                                       ],
                                     ),
@@ -636,7 +641,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('selectIcon'),
+                  ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -669,7 +674,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('pickColor'),
+                  ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -713,7 +718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(T.get('cancel'))),
+                  child: ScrambleText(T.get('cancel'))),
               ElevatedButton(
                 onPressed: () async {
                   final text = controller.text.trim();
@@ -738,7 +743,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   }
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: Text(T.get('save')),
+                child: ScrambleText(T.get('save')),
               ),
             ],
           );
@@ -778,7 +783,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('selectIcon'),
+                  ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -813,7 +818,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
-                  Text(T.get('pickColor'),
+                  ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
@@ -857,7 +862,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(T.get('cancel'))),
+                  child: ScrambleText(T.get('cancel'))),
               ElevatedButton(
                 onPressed: () async {
                   final inputText = controller.text.trim();
@@ -883,7 +888,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   }
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: Text(T.get('save')),
+                child: ScrambleText(T.get('save')),
               ),
             ],
           );
@@ -897,18 +902,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(T.get('deleteConfirmTitle')),
-        content: Text(
+        title: ScrambleText(T.get('deleteConfirmTitle')),
+        content: ScrambleText(
             T.get('deleteNamedConfirmContent').replaceAll('{name}', category)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(T.get('cancel'))),
+              child: ScrambleText(T.get('cancel'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(T.get('delete')),
+            child: ScrambleText(T.get('delete')),
           ),
         ],
       ),
@@ -920,18 +925,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(T.get('deleteConfirmTitle')),
-        content: Text(
+        title: ScrambleText(T.get('deleteConfirmTitle')),
+        content: ScrambleText(
             T.get('deleteNamedConfirmContent').replaceAll('{name}', payment)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(T.get('cancel'))),
+              child: ScrambleText(T.get('cancel'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(T.get('delete')),
+            child: ScrambleText(T.get('delete')),
           ),
         ],
       ),
@@ -947,7 +952,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           builder: (context, setModalState) {
             return Scaffold(
               appBar: AppBar(
-                title: Text(T.get('manageCategories')),
+                title: ScrambleText(T.get('manageCategories')),
                 actions: [
                   IconButton(
                     tooltip: T.get('addCategory'),
@@ -1006,7 +1011,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           const Icon(Icons.delete, color: Colors.white),
                           const SizedBox(width: 8),
-                          Text(T.get('delete'),
+                          ScrambleText(T.get('delete'),
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold)),
@@ -1063,7 +1068,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     '${selected.length} ${T.get('selectedTransactions')}')),
                             TextButton(
                                 onPressed: () => setModalState(selected.clear),
-                                child: Text(T.get('cancel'))),
+                                child: ScrambleText(T.get('cancel'))),
                             const SizedBox(width: 8),
                             FilledButton.icon(
                                 onPressed: () async {
@@ -1080,7 +1085,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   setModalState(() {});
                                 },
                                 icon: const Icon(Icons.delete_outline),
-                                label: Text(T.get('delete'))),
+                                label: ScrambleText(T.get('delete'))),
                           ])),
                     ),
             );
@@ -1099,7 +1104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           builder: (context, setModalState) {
             return Scaffold(
               appBar: AppBar(
-                title: Text(T.get('managePayments')),
+                title: ScrambleText(T.get('managePayments')),
                 actions: [
                   IconButton(
                     tooltip: T.get('addPayment'),
@@ -1158,7 +1163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           const Icon(Icons.delete, color: Colors.white),
                           const SizedBox(width: 8),
-                          Text(T.get('delete'),
+                          ScrambleText(T.get('delete'),
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold)),
@@ -1215,7 +1220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     '${selected.length} ${T.get('selectedTransactions')}')),
                             TextButton(
                                 onPressed: () => setModalState(selected.clear),
-                                child: Text(T.get('cancel'))),
+                                child: ScrambleText(T.get('cancel'))),
                             const SizedBox(width: 8),
                             FilledButton.icon(
                                 onPressed: () async {
@@ -1232,7 +1237,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   setModalState(() {});
                                 },
                                 icon: const Icon(Icons.delete_outline),
-                                label: Text(T.get('delete'))),
+                                label: ScrambleText(T.get('delete'))),
                           ])),
                     ),
             );
@@ -1244,7 +1249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildSectionHeading(String key) => Padding(
         padding: const EdgeInsets.only(top: 24, bottom: 10),
-        child: Text(
+        child: ScrambleText(
           T.get(key),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1261,7 +1266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, currentLang, child) {
         return Scaffold(
           appBar: AppBar(
-            title: Text(T.get('settings')),
+            title: ScrambleText(T.get('settings')),
             centerTitle: false,
           ),
           body: _loadingSettings
@@ -1274,7 +1279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     bottom: MediaQuery.of(context).padding.bottom + 24,
                   ),
                   children: [
-                    Text(
+                    ScrambleText(
                       T.get('settingsIntro'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color:
@@ -1298,7 +1303,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 : Icons.verified_user_outlined,
                           ),
                         ),
-                        title: Text(T.get('accountManagement')),
+                        title: ScrambleText(T.get('accountManagement')),
                         subtitle: Text(
                           '${GuestService.workspaceName ?? GuestService.guestId} · '
                           '${AccountService.user?.email ?? T.get('guestMode')}',
@@ -1320,21 +1325,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.category_outlined),
-                            title: Text(T.get('manageCategories')),
+                            title: ScrambleText(T.get('manageCategories')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _openManageCategoriesScreen,
                           ),
                           const Divider(height: 1, indent: 56),
                           ListTile(
                             leading: const Icon(Icons.payment_outlined),
-                            title: Text(T.get('managePayments')),
+                            title: ScrambleText(T.get('managePayments')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _openManagePaymentsScreen,
                           ),
                           const Divider(height: 1, indent: 56),
                           ListTile(
+                            leading: const Icon(Icons.account_balance_outlined),
+                            title: ScrambleText(T.get('obSettingsAccounts')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const PaymentAccountsScreen()),
+                            ),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          ListTile(
+                            leading:
+                                const Icon(Icons.document_scanner_outlined),
+                            title: ScrambleText(T.get('obSettingsSlips')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const SlipSettingsScreen()),
+                            ),
+                          ),
+                          if (AccountService.user == null &&
+                              GuestService.hasActiveGuest) ...[
+                            const Divider(height: 1, indent: 56),
+                            ListTile(
+                              leading: const Icon(Icons.upgrade),
+                              title: ScrambleText(T.get('obSettingsUpgrade')),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                    builder: (_) => const GuestUpgradeScreen()),
+                              ),
+                            ),
+                          ],
+                          const Divider(height: 1, indent: 56),
+                          ListTile(
                             leading: const Icon(Icons.delete_outline),
-                            title: Text(T.get('trash')),
+                            title: ScrambleText(T.get('trash')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _openTrash,
                           ),
@@ -1348,7 +1388,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.palette_outlined),
-                            title: Text(T.get('theme')),
+                            title: ScrambleText(T.get('theme')),
                             trailing: ValueListenableBuilder<String>(
                               valueListenable: themeNotifier,
                               builder: (context, currentTheme, _) {
@@ -1358,10 +1398,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   items: [
                                     DropdownMenuItem(
                                         value: 'light',
-                                        child: Text(T.get('lightMode'))),
+                                        child:
+                                            ScrambleText(T.get('lightMode'))),
                                     DropdownMenuItem(
                                         value: 'dark',
-                                        child: Text(T.get('darkMode'))),
+                                        child: ScrambleText(T.get('darkMode'))),
                                   ],
                                   onChanged: (val) async {
                                     if (val != null) {
@@ -1379,17 +1420,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const Divider(height: 1, indent: 56),
                           ListTile(
                             leading: const Icon(Icons.language),
-                            title: Text(T.get('language')),
+                            title: ScrambleText(T.get('language')),
                             trailing: DropdownButton<String>(
                               value: currentLang,
                               underline: const SizedBox(),
                               items: [
                                 DropdownMenuItem(
                                     value: 'th',
-                                    child: Text(T.get('thaiLanguage'))),
+                                    child: ScrambleText(T.get('thaiLanguage'))),
                                 DropdownMenuItem(
                                     value: 'en',
-                                    child: Text(T.get('englishLanguage'))),
+                                    child:
+                                        ScrambleText(T.get('englishLanguage'))),
                               ],
                               onChanged: (val) {
                                 if (val != null) languageNotifier.value = val;
@@ -1413,7 +1455,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             const SizedBox(height: 8),
-                            Text(
+                            ScrambleText(
                               T.get('about_desc'),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),

@@ -37,23 +37,24 @@ flutter:
   uses-material-design: true
   assets:
     - assets/Logo.png
+    - assets/LogoStone.png
 
 flutter_launcher_icons:
   android: "keeptang_receipt"
   ios: true
   image_path: "assets/LogoIcon.png"
-  adaptive_icon_background: "#0A665E"
-  adaptive_icon_foreground: "assets/Logo.png"
+  adaptive_icon_background: "#585C61"
+  adaptive_icon_foreground: "assets/LogoStone.png"
   adaptive_icon_monochrome: "assets/Logo.png"
   adaptive_icon_foreground_inset: 18
   remove_alpha_ios: true
-  background_color_ios: "#0A665E"
+  background_color_ios: "#585C61"
   min_sdk_android: 21
   web:
     generate: true
     image_path: "assets/LogoIcon.png"
-    background_color: "#0A665E"
-    theme_color: "#0A665E"
+    background_color: "#585C61"
+    theme_color: "#585C61"
   windows:
     generate: true
     image_path: "assets/LogoIcon.png"

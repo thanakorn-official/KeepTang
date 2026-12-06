@@ -99,8 +99,8 @@ class SlipOcrParser {
       r'(?:หมาย\s*เลข|เลข(?:\s*ท\s*ี\s*่?)?|ร\s*ห\s*ั?\s*ส)\s*';
   static const _thaiReferenceWord = r'อ\s*้?\s*า\s*ง\s*อ\s*ิ?\s*ง';
   static const _thaiTransactionScope =
-      r'(?:ของ\s*)?(?:(?:การ\s*)?(?:ทำ\s*)?รายการ(?:\s*โอน(?:\s*เงิน)?)?'
-      r'|(?:การ\s*)?โอน(?:\s*เงิน)?|(?:การ\s*ทำ\s*)?ธุรกรรม)';
+      r'(?:ของ\s*)?(?:(?:การ\s*)?(?:ทำ\s*)?ราย\s*การ(?:\s*โอน(?:\s*เงิน)?)?'
+      r'|(?:การ\s*)?โอน(?:\s*เงิน)?|(?:การ\s*ทำ\s*)?ธุร\s*กรรม|ส\s*ลิป)';
   static const _englishReferenceWord = r'ref(?:\s*er\s*ence)?';
   static const _englishIdWord = r'(?:number|n\s*o|id|code)';
   static const _englishTransactionWord =
@@ -164,7 +164,9 @@ class SlipOcrParser {
     r'|(?:successful|completed)\s+(?:transfer|payment)'
     r'|(?:bank\s+)?transfer\s+receipt)\b'
     r'|โอน\s*(?:เงิน\s*)?สำเร็จ|ชำระ\s*เงิน\s*สำเร็จ|(?:ทำ\s*)?รายการ\s*สำเร็จ'
-    r'|สลิป\s*โอน\s*เงิน|หลักฐาน\s*การ\s*โอน',
+    r'|สลิป\s*โอน\s*เงิน|หลักฐาน\s*การ\s*โอน'
+    r'|จ่าย\s*บิล\s*สำเร็จ|เติม\s*เงิน\s*สำเร็จ|เติม\s*เงิน\s*ผ่าน'
+    r'|ตรวจ\s*สอบ\s*สลิป|เลข\s*ที่\s*สลิป',
     caseSensitive: false,
   );
   static final _bankCue = RegExp(
@@ -174,7 +176,8 @@ class SlipOcrParser {
     caseSensitive: false,
   );
   static final _walletSlipCue = RegExp(
-    r'\b(?:true\s*money|paotang\s*pay|k\s*plus)\b|ทรู\s*มันนี่|เป๋า\s*ตัง',
+    r'\b(?:true\s*money|paotang(?:\s*pay)?|k\s*plus|dime|rabbit)\b'
+    r'|ทรู\s*มันนี่|เป๋า\s*ตัง|วอล\s*เล็ท',
     caseSensitive: false,
   );
   static final _transferPartiesCue = RegExp(
@@ -407,8 +410,23 @@ class SlipOcrParser {
     final lines = titleLines.map(_normalizeDigits).toList();
 
     final amount = _findAmount(lines);
-    final timestamp = _findTimestamp(_joinSplitDateLines(lines));
+    final order = _stockOrder(lines);
+    final timestamp =
+        order?.timestamp ?? _findTimestamp(_joinSplitDateLines(lines));
     final date = timestamp?.date;
+    if (order != null) {
+      return SlipOcrResult(
+        title: order.title,
+        amount: amount,
+        date: date,
+        hasTime: timestamp?.hasTime ?? false,
+        transactionNumber: order.reference,
+        referenceConfidence: order.reference == null ? 0 : 4,
+        timestampConfidence: timestamp?.confidence ?? 0,
+        hasSlipHint: true,
+        looksLikeTransferSlip: amount != null,
+      );
+    }
     final hasTransferConfirmation = lines.any(_transferSlipCue.hasMatch);
     final hasBankName = lines.any(_bankCue.hasMatch);
     final hasWalletName = lines.any(_walletSlipCue.hasMatch);
@@ -447,6 +465,51 @@ class SlipOcrParser {
               hasBankTransferDetails ||
               hasWalletDetails),
     );
+  }
+
+  static final _stockBuyCue = RegExp(r'(?:^|\s)ซื้อ\s+([A-Z][A-Z.]{0,5})\b');
+  static final _orderNumberCue = RegExp(r'เลข\s*ที่\s*คำ\s*สั่ง\s*[:：]?\s*');
+  static final _orderDateCue = RegExp(r'วัน\s*ที่\s*ส่ง\s*คำ\s*สั่ง');
+
+  /// A broker order confirmation (Dime! "ซื้อ VOO 49.92 THB"): the order
+  /// number is the reference (often wrapped onto two lines) and the order
+  /// time is printed under its label.
+  static ({
+    String title,
+    String? reference,
+    ({DateTime date, bool hasTime, int confidence})? timestamp
+  })? _stockOrder(List<String> lines) {
+    String? ticker;
+    for (final line in lines) {
+      ticker ??= _stockBuyCue.firstMatch(line)?.group(1);
+    }
+    if (ticker == null || !lines.any(_orderNumberCue.hasMatch)) return null;
+
+    String? reference;
+    for (var i = 0; i < lines.length; i++) {
+      final m = _orderNumberCue.firstMatch(lines[i]);
+      if (m == null) continue;
+      var value = lines[i].substring(m.end).replaceAll(' ', '');
+      if (i + 1 < lines.length &&
+          RegExp(r'^\d{3,}$').hasMatch(lines[i + 1].trim())) {
+        value += lines[i + 1].trim();
+      }
+      if (RegExp(r'^[A-Z0-9]{8,}$').hasMatch(value)) reference = value;
+      break;
+    }
+
+    ({DateTime date, bool hasTime, int confidence})? timestamp;
+    for (var i = 0; i < lines.length && timestamp == null; i++) {
+      if (!_orderDateCue.hasMatch(lines[i])) continue;
+      for (final candidate in lines.skip(i).take(3)) {
+        final found = _findTimestamp([candidate]);
+        if (found != null && found.hasTime) {
+          timestamp = found;
+          break;
+        }
+      }
+    }
+    return (title: 'ซื้อ $ticker', reference: reference, timestamp: timestamp);
   }
 
   static String? _findTitle(List<String> lines, {required bool isTransfer}) {
@@ -542,6 +605,9 @@ class SlipOcrParser {
           final thai = thaiDigits.indexOf(digit);
           return '${thai >= 0 ? thai : digit.codeUnitAt(0) - 0xFF10}';
         })
+        // Tesseract often returns "ำ" as nikhahit + sara aa.
+        .replaceAll('ํา', 'ำ')
+        .replaceAll('ํ า', 'ำ')
         .replaceAll('：', ':')
         .replaceAll('／', '/')
         .replaceAll('．', '.')

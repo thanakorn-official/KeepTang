@@ -8,6 +8,7 @@ import '../services/guest_service.dart';
 import '../utils/l10n.dart';
 import 'account_screen.dart';
 import 'splash_screen.dart';
+import '../widgets/scramble_text.dart';
 
 class AccountManagementScreen extends StatefulWidget {
   const AccountManagementScreen({super.key});
@@ -40,7 +41,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(T.get('changeUsername')),
+        title: ScrambleText(T.get('changeUsername')),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -54,11 +55,11 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(T.get('cancel')),
+            child: ScrambleText(T.get('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(T.get('save')),
+            child: ScrambleText(T.get('save')),
           ),
         ],
       ),
@@ -94,13 +95,13 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       final values = await showDialog<Map<String, String>>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(T.get('changeEmail')),
+          title: ScrambleText(T.get('changeEmail')),
           content: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(T.get('changeEmailHelp')),
+                ScrambleText(T.get('changeEmailHelp')),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: emailController,
@@ -131,7 +132,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text(T.get('cancel')),
+              child: ScrambleText(T.get('cancel')),
             ),
             FilledButton(
               onPressed: () {
@@ -141,7 +142,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   'password': passwordController.text,
                 });
               },
-              child: Text(T.get('save')),
+              child: ScrambleText(T.get('save')),
             ),
           ],
         ),
@@ -203,14 +204,14 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             color: Theme.of(dialogContext).colorScheme.error,
             size: 32,
           ),
-          title: Text(T.get('deleteAccountTitle')),
+          title: ScrambleText(T.get('deleteAccountTitle')),
           content: Form(
             key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(T.get('deleteAccountWarning')),
+                ScrambleText(T.get('deleteAccountWarning')),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: passwordController,
@@ -223,7 +224,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                       : T.get('authPasswordRequired'),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                ScrambleText(
                   T.get('reauthenticateHelp'),
                   style: Theme.of(dialogContext).textTheme.bodySmall,
                 ),
@@ -233,7 +234,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text(T.get('cancel')),
+              child: ScrambleText(T.get('cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -244,7 +245,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                 if (formKey.currentState?.validate() != true) return;
                 Navigator.pop(dialogContext, passwordController.text);
               },
-              child: Text(T.get('deleteAccountConfirm')),
+              child: ScrambleText(T.get('deleteAccountConfirm')),
             ),
           ],
         ),
@@ -283,14 +284,14 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
               color: Theme.of(dialogContext).colorScheme.error,
               size: 32,
             ),
-            title: Text(T.get('deleteGuestTitle')),
+            title: ScrambleText(T.get('deleteGuestTitle')),
             content: Form(
               key: formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(T.get('deleteGuestWarning')),
+                  ScrambleText(T.get('deleteGuestWarning')),
                   const SizedBox(height: 12),
                   SelectableText(
                     guestId,
@@ -316,7 +317,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: Text(T.get('cancel')),
+                child: ScrambleText(T.get('cancel')),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -329,7 +330,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                         Navigator.pop(dialogContext, controller.text);
                       }
                     : null,
-                child: Text(T.get('deleteAccountConfirm')),
+                child: ScrambleText(T.get('deleteAccountConfirm')),
               ),
             ],
           ),
@@ -370,18 +371,18 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(T.get('signOutConfirmTitle')),
-        content: Text(
+        title: ScrambleText(T.get('signOutConfirmTitle')),
+        content: ScrambleText(
           T.get(member ? 'authSignOutHelp' : 'signOutConfirmContent'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(T.get('cancel')),
+            child: ScrambleText(T.get('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(T.get('signOutConfirm')),
+            child: ScrambleText(T.get('signOutConfirm')),
           ),
         ],
       ),
@@ -410,7 +411,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
 
   Widget _heading(String key) => Padding(
         padding: const EdgeInsets.only(top: 24, bottom: 10),
-        child: Text(
+        child: ScrambleText(
           T.get(key),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -494,7 +495,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
               ),
               child: ListTile(
                 dense: true,
-                title: Text(
+                title: ScrambleText(
                   T.get('guestIdLabel'),
                   style: const TextStyle(color: Colors.white70),
                 ),
@@ -533,15 +534,15 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     const SizedBox(width: 10),
-                    Text(T.get('accountActionWorking')),
+                    ScrambleText(T.get('accountActionWorking')),
                   ],
                 ),
               ),
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.alternate_email_outlined),
-              title: Text(T.get('changeEmail')),
-              subtitle: Text(T.get('emailVerificationHelpShort')),
+              title: ScrambleText(T.get('changeEmail')),
+              subtitle: ScrambleText(T.get('emailVerificationHelpShort')),
               trailing: const Icon(Icons.chevron_right),
               onTap: _changeEmail,
             ),
@@ -549,7 +550,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.lock_reset_outlined),
-              title: Text(T.get('resetPasswordLink')),
+              title: ScrambleText(T.get('resetPasswordLink')),
               trailing: const Icon(Icons.chevron_right),
               onTap: _sendPasswordReset,
             ),
@@ -557,11 +558,11 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ListTile(
               enabled: !_busy,
               leading: Icon(Icons.delete_outline, color: colorsError),
-              title: Text(
+              title: ScrambleText(
                 T.get('deleteAccount'),
                 style: TextStyle(color: colorsError),
               ),
-              subtitle: Text(T.get('deleteAccountWarning')),
+              subtitle: ScrambleText(T.get('deleteAccountWarning')),
               trailing: const Icon(Icons.chevron_right),
               onTap: _deleteMember,
             ),
@@ -578,7 +579,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.person_add_alt_1_outlined),
-              title: Text(T.get('authSignInOrRegister')),
+              title: ScrambleText(T.get('authSignInOrRegister')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AccountScreen()),
@@ -588,11 +589,11 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ListTile(
               enabled: !_busy,
               leading: Icon(Icons.delete_outline, color: colorsError),
-              title: Text(
+              title: ScrambleText(
                 T.get('deleteGuestAccount'),
                 style: TextStyle(color: colorsError),
               ),
-              subtitle: Text(T.get('deleteGuestSubtitle')),
+              subtitle: ScrambleText(T.get('deleteGuestSubtitle')),
               trailing: const Icon(Icons.chevron_right),
               onTap: _deleteGuest,
             ),
@@ -610,7 +611,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.logout),
-          title: Text(T.get('signOut')),
+          title: ScrambleText(T.get('signOut')),
           trailing: const Icon(Icons.chevron_right),
           onTap: _signOut,
         ),
@@ -620,7 +621,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
         valueListenable: languageNotifier,
         builder: (context, _, __) => Scaffold(
-          appBar: AppBar(title: Text(T.get('accountManagement'))),
+          appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
           body: ListView(
             padding: EdgeInsets.fromLTRB(
               20,

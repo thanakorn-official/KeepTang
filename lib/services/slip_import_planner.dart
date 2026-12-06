@@ -1,0 +1,238 @@
+import '../models/payment_account.dart';
+import '../utils/money.dart';
+import 'duplicate_detector.dart';
+import 'slip_ocr_parser.dart';
+import 'slip_party_extractor.dart';
+
+enum SlipKind { income, expense, transfer }
+
+enum SlipStatus { notSlip, duplicate, needsReview, ready }
+
+enum ReviewReason {
+  missingAmount,
+  missingTime,
+  noReference,
+  directionUnknown,
+  accountUnknown,
+  possibleDuplicate,
+}
+
+/// An account that does not exist yet and would be created if the user
+/// confirms. Never a cash account.
+class NewAccountProposal {
+  const NewAccountProposal({
+    required this.bankName,
+    required this.type,
+    this.accountSuffix,
+  });
+  final String bankName;
+  final PaymentAccountType type;
+  final String? accountSuffix;
+}
+
+class SlipImportCandidate {
+  const SlipImportCandidate({
+    required this.status,
+    required this.kind,
+    required this.reviewReasons,
+    required this.at,
+    this.amountSatang,
+    this.referenceNumber,
+    this.title = '',
+    this.sender,
+    this.recipient,
+    this.fromAccount,
+    this.toAccount,
+    this.newFromAccount,
+    this.newToAccount,
+    this.duplicate,
+    this.issuerBank,
+  });
+
+  final SlipStatus status;
+  final SlipKind kind;
+  final Set<ReviewReason> reviewReasons;
+  final DateTime at;
+  final int? amountSatang;
+  final String? referenceNumber;
+  final String title;
+  final String? sender;
+  final String? recipient;
+
+  /// Existing accounts reused for this slip.
+  final PaymentAccount? fromAccount;
+  final PaymentAccount? toAccount;
+
+  /// Accounts that would be created on confirmation.
+  final NewAccountProposal? newFromAccount;
+  final NewAccountProposal? newToAccount;
+  final DuplicateResult? duplicate;
+
+  /// Bank the slip came from (display only; null when unreadable).
+  final String? issuerBank;
+}
+
+class SlipImportPlanner {
+  SlipImportPlanner._();
+
+  static const _walletBanks = {'TrueMoney', 'LINE Pay', 'ShopeePay'};
+
+  static PaymentAccount? _match(
+    List<PaymentAccount> accounts,
+    String? bank,
+    String? suffix,
+  ) {
+    if (bank == null) return null;
+    final sameBank = accounts
+        .where((a) =>
+            a.type != PaymentAccountType.cash &&
+            (a.bankName ?? '').toLowerCase() == bank.toLowerCase())
+        .toList();
+    if (suffix != null) {
+      final bySuffix = sameBank.where((a) => a.accountSuffix == suffix);
+      if (bySuffix.length == 1) return bySuffix.first;
+    }
+    // Reuse only when unambiguous; two accounts at one bank need review.
+    return sameBank.length == 1 ? sameBank.first : null;
+  }
+
+  static String _normName(String? name) => (name ?? '')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s.]+'), '')
+      .replaceFirst(RegExp(r'^(นาย|นางสาว|นาง|น\.ส|คุณ|mr|mrs|ms|miss)'), '');
+
+  static NewAccountProposal? _propose(String? bank, String? suffix) {
+    // PromptPay is a rail, not an account; cash is never inferred from slips.
+    if (bank == null || bank == 'PromptPay') return null;
+    return NewAccountProposal(
+      bankName: bank,
+      type: _walletBanks.contains(bank)
+          ? PaymentAccountType.eWallet
+          : PaymentAccountType.bank,
+      accountSuffix: suffix,
+    );
+  }
+
+  static SlipImportCandidate plan({
+    required SlipOcrResult ocr,
+    required String rawText,
+    required List<PaymentAccount> accounts,
+    required List<DuplicateProbe> existing,
+    required DateTime fallbackAt,
+  }) {
+    final at = ocr.date ?? fallbackAt;
+    final isSlip =
+        ocr.looksLikeTransferSlip || (ocr.hasSlipHint && ocr.amount != null);
+    final parties = SlipPartyExtractor.extract(rawText);
+    final amount = ocr.amount == null ? null : Money.fromBaht(ocr.amount!);
+
+    if (!isSlip) {
+      return SlipImportCandidate(
+        status: SlipStatus.notSlip,
+        kind: SlipKind.expense,
+        reviewReasons: const {},
+        at: at,
+      );
+    }
+
+    // Slips are produced by the sender's own bank app, so the issuer is the
+    // best evidence for the source account when the body names no bank.
+    final sourceBank = parties.sourceBank ??
+        (parties.incoming == true ? null : parties.issuerBank);
+    final from = _match(accounts, sourceBank, parties.senderAccountSuffix);
+    var to = _match(
+        accounts, parties.destinationBank, parties.recipientAccountSuffix);
+    final reasons = <ReviewReason>{};
+
+    // The recipient merely banking where the user also has an account does
+    // not make it the user's own account. Treat the recipient as "mine" only
+    // with real evidence: the account suffix matches, or the recipient has
+    // the sender's name.
+    bool ownRecipient(PaymentAccount? a) {
+      if (a == null) return false;
+      final suffix = parties.recipientAccountSuffix;
+      if (suffix != null && a.accountSuffix == suffix) return true;
+      final s = _normName(parties.sender);
+      final r = _normName(parties.recipient);
+      return s.isNotEmpty && s == r;
+    }
+
+    if (parties.incoming != true && !ownRecipient(to)) to = null;
+
+    SlipKind kind;
+    NewAccountProposal? newFrom;
+    NewAccountProposal? newTo;
+    if (from != null && to != null && from.id != to.id) {
+      kind = SlipKind.transfer;
+    } else if (from != null) {
+      kind = SlipKind.expense;
+    } else if (to != null) {
+      kind = SlipKind.income;
+    } else if (parties.incoming == true) {
+      kind = SlipKind.income;
+      newTo = _propose(parties.destinationBank, parties.recipientAccountSuffix);
+    } else if (sourceBank != null) {
+      kind = SlipKind.expense;
+      newFrom = _propose(sourceBank, parties.senderAccountSuffix);
+    } else {
+      kind = SlipKind.expense;
+      reasons.add(ReviewReason.directionUnknown);
+    }
+    if (from == null && to == null && newFrom == null && newTo == null) {
+      reasons.add(ReviewReason.accountUnknown);
+    }
+    if (amount == null) reasons.add(ReviewReason.missingAmount);
+    if (!ocr.hasTime) reasons.add(ReviewReason.missingTime);
+    if ((ocr.referenceNumber ?? '').trim().isEmpty ||
+        ocr.hasTruncatedReference) {
+      reasons.add(ReviewReason.noReference);
+    }
+
+    DuplicateResult? duplicate;
+    if (amount != null) {
+      duplicate = DuplicateDetector.check(
+        DuplicateProbe(
+          amountSatang: amount,
+          at: at,
+          hasTime: ocr.hasTime,
+          referenceNumber: ocr.referenceNumber,
+          accountName: (from ?? to)?.name,
+          counterparty:
+              kind == SlipKind.income ? parties.sender : parties.recipient,
+        ),
+        existing,
+      );
+      if (duplicate.verdict == DuplicateVerdict.ambiguous) {
+        reasons.add(ReviewReason.possibleDuplicate);
+      }
+    }
+
+    final status = duplicate?.verdict == DuplicateVerdict.duplicate
+        ? SlipStatus.duplicate
+        : reasons.isEmpty
+            ? SlipStatus.ready
+            : SlipStatus.needsReview;
+
+    return SlipImportCandidate(
+      status: status,
+      kind: kind,
+      reviewReasons: reasons,
+      at: at,
+      amountSatang: amount,
+      referenceNumber: ocr.referenceNumber,
+      title: ocr.title ?? '',
+      sender: parties.sender,
+      recipient: parties.recipient,
+      fromAccount: from,
+      toAccount: to,
+      newFromAccount: newFrom,
+      newToAccount: newTo,
+      duplicate: duplicate,
+      issuerBank: parties.issuerBank ??
+          parties.sourceBank ??
+          (parties.destinationBank == 'PromptPay'
+              ? null
+              : parties.destinationBank),
+    );
+  }
+}

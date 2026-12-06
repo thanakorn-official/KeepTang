@@ -1,0 +1,432 @@
+import 'package:flutter/material.dart';
+
+import '../models/payment_account.dart';
+import '../utils/l10n.dart';
+import '../widgets/pattern_background.dart';
+import '../widgets/scramble_text.dart';
+
+IconData iconForAccountType(PaymentAccountType type) => switch (type) {
+      PaymentAccountType.bank => Icons.account_balance,
+      PaymentAccountType.eWallet => Icons.account_balance_wallet,
+      PaymentAccountType.cash => Icons.payments_outlined,
+    };
+
+String labelForAccountType(PaymentAccountType type) => T.get(switch (type) {
+      PaymentAccountType.bank => 'obTypeBank',
+      PaymentAccountType.eWallet => 'obTypeWallet',
+      PaymentAccountType.cash => 'obTypeCash',
+    });
+
+/// Shared frame for every onboarding step: progress, title, scrollable body
+/// and a bottom action bar. Content is capped in width for tablets/web.
+class StepScaffold extends StatelessWidget {
+  const StepScaffold({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.stepNumber,
+    this.stepCount,
+    this.onBack,
+    this.primaryLabel,
+    this.onPrimary,
+    this.busy = false,
+    this.onSkip,
+    this.skipHint,
+    this.pattern = BgPattern.dots,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final int? stepNumber;
+  final int? stepCount;
+  final VoidCallback? onBack;
+  final String? primaryLabel;
+  final VoidCallback? onPrimary;
+  final bool busy;
+  final VoidCallback? onSkip;
+  final String? skipHint;
+  final BgPattern pattern;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PatternBackground(
+      pattern: pattern,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          automaticallyImplyLeading: false,
+          leading: onBack == null
+              ? null
+              : IconButton(
+                  tooltip: T.get('obBack'),
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: busy ? null : onBack,
+                ),
+          title: stepNumber == null
+              ? null
+              : Semantics(
+                  label:
+                      '${T.get('obStep')} $stepNumber ${T.get('obOf')} $stepCount',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: stepNumber! / stepCount!,
+                      minHeight: 8,
+                    ),
+                  ),
+                ),
+          actions: [
+            if (stepNumber != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
+                  child: Text('$stepNumber/$stepCount',
+                      style: theme.textTheme.labelLarge),
+                ),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                      children: [
+                        Text(title,
+                            style: theme.textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800)),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 8),
+                          Text(subtitle!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant)),
+                        ],
+                        const SizedBox(height: 20),
+                        child,
+                      ],
+                    ),
+                  ),
+                  if (primaryLabel != null || onSkip != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (primaryLabel != null)
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: busy ? null : onPrimary,
+                                child: busy
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2.5))
+                                    : Text(primaryLabel!),
+                              ),
+                            ),
+                          if (onSkip != null)
+                            TextButton(
+                              onPressed: busy ? null : onSkip,
+                              child: ScrambleText(T.get('obSkip')),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ChoiceCard extends StatelessWidget {
+  const ChoiceCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.selected,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String description;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 2 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: scheme.primary.withValues(alpha: .12),
+                  child: Icon(icon, color: scheme.primary),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(description,
+                          style: TextStyle(
+                              color: scheme.onSurfaceVariant, height: 1.3)),
+                    ],
+                  ),
+                ),
+                Icon(selected ? Icons.check_circle : Icons.circle_outlined,
+                    color: selected ? scheme.primary : scheme.outline),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a validation error text field row with consistent styling.
+InputDecoration obDecoration(String label, {String? error, String? helper}) =>
+    InputDecoration(
+      labelText: label,
+      errorText: error,
+      helperText: helper,
+      helperMaxLines: 3,
+      errorMaxLines: 3,
+      border: const OutlineInputBorder(),
+    );
+
+/// Brand colours for the banks/wallets the slip reader recognises.
+const _bankColors = <String, Color>{
+  'KBank': Color(0xFF138F2D),
+  'SCB': Color(0xFF4E2E7F),
+  'Krungthai': Color(0xFF1BA5E0),
+  'Bangkok Bank': Color(0xFF1E4598),
+  'Krungsri': Color(0xFFC99700),
+  'TTB': Color(0xFFEF6C00),
+  'GSB': Color(0xFFEB198D),
+  'TrueMoney': Color(0xFFFF7A00),
+  'PromptPay': Color(0xFF1D4F91),
+  'LINE Pay': Color(0xFF06A94D),
+  'ShopeePay': Color(0xFFEE4D2D),
+};
+
+/// Banks offered as one-tap choices when adding an account.
+const quickBanks = <String>[
+  'KBank',
+  'SCB',
+  'Krungthai',
+  'Bangkok Bank',
+  'Krungsri',
+  'TTB',
+  'GSB',
+  'TrueMoney',
+  'LINE Pay',
+  'ShopeePay',
+];
+
+Color accountColor(PaymentAccountType type, String? bank) {
+  final fromBank = bank == null ? null : _bankColors[bank];
+  if (fromBank != null) return fromBank;
+  return switch (type) {
+    PaymentAccountType.bank => const Color(0xFF1565C0),
+    PaymentAccountType.eWallet => const Color(0xFF6A1B9A),
+    PaymentAccountType.cash => const Color(0xFF2E7D32),
+  };
+}
+
+/// Wallet-style gradient card for one payment account.
+class AccountCard extends StatelessWidget {
+  const AccountCard({
+    super.key,
+    required this.type,
+    required this.name,
+    required this.balanceText,
+    this.bank,
+    this.onTap,
+    this.onDelete,
+    this.badge,
+  });
+
+  final PaymentAccountType type;
+  final String name;
+  final String? bank;
+  final String balanceText;
+  final VoidCallback? onTap;
+  final VoidCallback? onDelete;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = accountColor(type, bank);
+    final hsl = HSLColor.fromColor(base);
+    final dark =
+        hsl.withLightness((hsl.lightness - .16).clamp(0.0, 1.0)).toColor();
+    return Semantics(
+      button: onTap != null,
+      label: '$name, $balanceText',
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            colors: [base, dark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(
+                color: base.withValues(alpha: .28),
+                blurRadius: 14,
+                offset: const Offset(0, 6)),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(iconForAccountType(type), color: Colors.white),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(
+                          [labelForAccountType(type), if (bank != null) bank!]
+                              .join(' · '),
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: .8),
+                              fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(balanceText,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                  ),
+                  if (badge != null)
+                    Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .22),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(badge!,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 11)),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      tooltip: T.get('obDelete'),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: onDelete,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dashed "add" tile used under lists of cards.
+class AddCardTile extends StatelessWidget {
+  const AddCardTile({super.key, required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Ink(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: scheme.primary.withValues(alpha: .5), width: 1.5),
+            color: scheme.primary.withValues(alpha: .06),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_circle_outline, color: scheme.primary),
+              const SizedBox(width: 8),
+              Text(label,
+                  style: TextStyle(
+                      color: scheme.primary, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

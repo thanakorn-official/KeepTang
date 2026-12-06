@@ -146,9 +146,12 @@ class _TaxRow {
         customerName: 'ลูกค้าทั่วไป (ขายปลีก)',
         taxId: '',
         branch: '',
-        beforeVat: txs.fold(0.0, (runningTotal, tx) => runningTotal + tx.amount - tx.vatAmount),
-        vatAmount: txs.fold(0.0, (runningTotal, tx) => runningTotal + tx.vatAmount),
-        totalAmount: txs.fold(0.0, (runningTotal, tx) => runningTotal + tx.amount),
+        beforeVat: txs.fold(
+            0.0, (runningTotal, tx) => runningTotal + tx.amount - tx.vatAmount),
+        vatAmount:
+            txs.fold(0.0, (runningTotal, tx) => runningTotal + tx.vatAmount),
+        totalAmount:
+            txs.fold(0.0, (runningTotal, tx) => runningTotal + tx.amount),
       );
 
   final DateTime date;

@@ -8,11 +8,14 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/account_service.dart';
+import '../onboarding/onboarding_flow.dart';
 import '../services/guest_service.dart';
+import '../services/onboarding_service.dart';
 import '../services/slip_inbox_service.dart';
 import '../utils/l10n.dart';
 import 'account_screen.dart';
 import 'dashboard_screen.dart';
+import '../widgets/scramble_text.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -77,6 +80,12 @@ class _SplashScreenState extends State<SplashScreen> {
   double? _loadingBalance;
   bool _hasError = false;
   bool _openWorkspace = false;
+  bool _resumeOnboarding = false;
+  bool _signedOutAccountUser = false;
+
+  /// The balance donut is only a loading screen for a finished workspace;
+  /// new users and unfinished setups never see it.
+  bool _showDonut = false;
 
   @override
   void initState() {
@@ -93,9 +102,16 @@ class _SplashScreenState extends State<SplashScreen> {
       await minimumDisplayTime;
       if (!mounted) return;
 
-      final destination = _openWorkspace
-          ? DashboardScreen(initialSnapshot: initialSnapshot)
-          : const AccountScreen();
+      final Widget destination;
+      if (_resumeOnboarding) {
+        destination = const OnboardingFlow(resume: true);
+      } else if (_openWorkspace) {
+        destination = DashboardScreen(initialSnapshot: initialSnapshot);
+      } else if (_signedOutAccountUser) {
+        destination = const AccountScreen();
+      } else {
+        destination = const OnboardingFlow();
+      }
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
           pageBuilder: (context, animation, secondaryAnimation) => destination,
@@ -136,11 +152,20 @@ class _SplashScreenState extends State<SplashScreen> {
     final member = AccountService.user != null;
     _openWorkspace = member ||
         (GuestService.hasActiveGuest && !await AccountService.prefersAccount());
-    if (!_openWorkspace) return null;
+    if (!_openWorkspace) {
+      _signedOutAccountUser = await AccountService.prefersAccount();
+      return null;
+    }
 
     if (!member) await GuestService.finishPendingLegacyMigration();
     await GuestService.restoreCustomSettings();
+    if (!await OnboardingService.isCompleted()) {
+      // Identity exists but setup was never finished: resume onboarding.
+      _resumeOnboarding = true;
+      return null;
+    }
     await _loadSavedCategoryStyles();
+    if (mounted) setState(() => _showDonut = true);
 
     try {
       final snapshot = await GuestService.activeDocument
@@ -332,6 +357,7 @@ class _SplashScreenState extends State<SplashScreen> {
   void _retry() {
     setState(() {
       _hasError = false;
+      _showDonut = false;
       _loadingBalance = null;
       _loadingTotals.clear();
       _savedCategoryColors.clear();
@@ -356,7 +382,7 @@ class _SplashScreenState extends State<SplashScreen> {
           style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 3),
-        Text(
+        ScrambleText(
           T.get('balance'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -422,33 +448,35 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Center(
           child: GestureDetector(
             onTap: _hasError ? _retry : null,
-            child: Hero(
-              tag: 'keepTangDashboardPieChart',
-              flightShuttleBuilder: _buildPieChartFlightShuttle,
-              child: SizedBox.square(
-                dimension: 220,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 54,
-                        sections: sections,
+            child: !_showDonut
+                ? const SizedBox.square(dimension: 220)
+                : Hero(
+                    tag: 'keepTangDashboardPieChart',
+                    flightShuttleBuilder: _buildPieChartFlightShuttle,
+                    child: SizedBox.square(
+                      dimension: 220,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PieChart(
+                            PieChartData(
+                              sectionsSpace: 2,
+                              centerSpaceRadius: 54,
+                              sections: sections,
+                            ),
+                            duration: const Duration(milliseconds: 360),
+                            curve: Curves.easeInOutCubic,
+                          ),
+                          IgnorePointer(
+                            child: SizedBox(
+                              width: 104,
+                              child: _buildLoadingCenter(context),
+                            ),
+                          ),
+                        ],
                       ),
-                      duration: const Duration(milliseconds: 360),
-                      curve: Curves.easeInOutCubic,
                     ),
-                    IgnorePointer(
-                      child: SizedBox(
-                        width: 104,
-                        child: _buildLoadingCenter(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
           ),
         ),
       ),

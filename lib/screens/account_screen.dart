@@ -7,13 +7,26 @@ import '../services/account_service.dart';
 import '../services/guest_service.dart';
 import '../utils/l10n.dart';
 import '../widgets/app_logo.dart';
-import 'guest_setup_screen.dart';
+import '../onboarding/onboarding_flow.dart';
 import 'splash_screen.dart';
+import '../widgets/scramble_text.dart';
 
 enum _AccountForm { signIn, register, reset }
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({
+    super.key,
+    this.embedded = false,
+    this.onAuthenticated,
+  });
+
+  /// True when shown inside onboarding or the Guest upgrade flow: the
+  /// "continue as guest" option is hidden.
+  final bool embedded;
+
+  /// Called after a successful sign in / registration instead of opening the
+  /// app. Receives this screen's context.
+  final Future<void> Function(BuildContext context)? onAuthenticated;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -74,6 +87,11 @@ class _AccountScreenState extends State<AccountScreen> {
       }
       if (!mounted) return;
       TextInput.finishAutofillContext();
+      final callback = widget.onAuthenticated;
+      if (callback != null) {
+        await callback(context);
+        return;
+      }
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SplashScreen()),
         (_) => false,
@@ -111,7 +129,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (!mounted) return;
       final destination = GuestService.hasActiveGuest
           ? const SplashScreen()
-          : const GuestSetupScreen();
+          : const OnboardingFlow();
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => destination),
         (_) => false,
@@ -165,7 +183,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 8),
-                        Text(
+                        ScrambleText(
                           T.get(
                               resetting ? 'authResetHelp' : 'authAccountHelp'),
                           textAlign: TextAlign.center,
@@ -260,7 +278,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           const SizedBox(height: 12),
                           Semantics(
                             liveRegion: true,
-                            child: Text(
+                            child: ScrambleText(
                               T.get(_error ?? 'authResetSent'),
                               style: TextStyle(
                                 color: _error == null
@@ -287,24 +305,25 @@ class _AccountScreenState extends State<AccountScreen> {
                             onPressed: _busy
                                 ? null
                                 : () => _switchTo(_AccountForm.reset),
-                            child: Text(T.get('authForgotPassword')),
+                            child: ScrambleText(T.get('authForgotPassword')),
                           ),
                           OutlinedButton(
                             onPressed: _busy
                                 ? null
                                 : () => _switchTo(_AccountForm.register),
-                            child: Text(T.get('authRegister')),
+                            child: ScrambleText(T.get('authRegister')),
                           ),
-                          TextButton(
-                            onPressed: _busy ? null : _continueAsGuest,
-                            child: Text(T.get('authContinueGuest')),
-                          ),
+                          if (!widget.embedded)
+                            TextButton(
+                              onPressed: _busy ? null : _continueAsGuest,
+                              child: ScrambleText(T.get('authContinueGuest')),
+                            ),
                         ] else
                           TextButton(
                             onPressed: _busy
                                 ? null
                                 : () => _switchTo(_AccountForm.signIn),
-                            child: Text(T.get('authBackToSignIn')),
+                            child: ScrambleText(T.get('authBackToSignIn')),
                           ),
                       ],
                     ),

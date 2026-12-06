@@ -45,8 +45,8 @@ class TaxExportService {
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
           pw.Text('RD Tax Report',
-              style:
-                  const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+              style: const pw.TextStyle(
+                  fontSize: 18, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 4),
           pw.Text('Month/Year: $monthYear'),
           pw.Text(

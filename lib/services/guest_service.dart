@@ -19,6 +19,10 @@ class GuestService {
   static const _paymentColorsKey = 'app_payment_color_values';
 
   static const _customSettingKeys = [
+    'app_payment_accounts_v2',
+    'app_balance_ledger_v2',
+    'app_category_kinds',
+    'app_onboarding_completed',
     _categoriesKey,
     _categoryIconsKey,
     _categoryColorsKey,
