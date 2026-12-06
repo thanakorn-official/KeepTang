@@ -398,6 +398,7 @@ DateTime _minute(DateTime d) =>
     DateTime(d.year, d.month, d.day, d.hour, d.minute);
 
 void main() {
+  _registerPaoTangGarbled();
   for (final c in _cases) {
     group(c.name, () {
       final ocr = SlipOcrParser.parse(c.text);
@@ -474,5 +475,27 @@ XXX-X-XX650-4
       fallbackAt: DateTime(2000),
     );
     expect(plan.status, SlipStatus.notSlip);
+  });
+}
+
+// Real Tesseract output of a PaoTang slip whose app name is unreadable: the
+// bank must still be recognised from the G-Wallet line.
+void _registerPaoTangGarbled() {
+  test('PaoTang slip with a garbled app name is still attributed', () {
+    const text = '''
+sh War
+‘= 66/40           เบาตง
+@ กํารายการสําเร็จ
+รหัสอ้างอิง dddO148b41104393b397f6138aa28457
+1 มิ.ย. 2569 22:59 น.
+ic    ธนากร s***
+G-Wallet ID: **** ******* 2488
+Ww    บรรจง รีนอายุ
+ค่าสินค้า/บริการ              192 บาท
+จํานวนเงินที่ชําระ           76.80 บาท''';
+    expect(SlipPartyExtractor.extract(text).issuerBank, 'PaoTang');
+    final ocr = SlipOcrParser.parse(text);
+    expect(ocr.amount, 76.80);
+    expect(ocr.date, DateTime(2026, 6, 1, 22, 59));
   });
 }

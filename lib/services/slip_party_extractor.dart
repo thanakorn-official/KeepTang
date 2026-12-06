@@ -111,6 +111,7 @@ class SlipPartyExtractor {
   /// Matched against the whitespace-free, lower-case text.
   static final _signatures = <(RegExp, String)>[
     (RegExp('วอลเล็ทไอดี'), 'Rabbit'),
+    (RegExp(r'g[-_]?wallet|เบาตง|เป๋าตัง|ช่วยไทย'), 'PaoTang'),
     (RegExp(r'dime!|โดยธ\.?เกียรตินาคิน'), 'Dime'),
   ];
 
