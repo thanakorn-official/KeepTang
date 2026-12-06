@@ -2796,6 +2796,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
+  bool get _allVisibleSelected =>
+      _cachedVisibleTransactions.isNotEmpty &&
+      _cachedVisibleTransactions
+          .every((tx) => _selectedTransactionIds.contains(tx.id));
+
+  /// Selects every transaction the current filters show, or clears the
+  /// selection when they are all selected already.
+  void _toggleSelectAllVisible() {
+    setState(() {
+      if (_allVisibleSelected) {
+        _selectedTransactionIds.clear();
+      } else {
+        _selectedTransactionIds.addAll(_cachedVisibleTransactions
+            .where((tx) => !tx.hiddenFromDashboard)
+            .map((tx) => tx.id));
+      }
+    });
+  }
+
   Widget _buildSelectionBar(String selectedNetLabel) {
     final colors = Theme.of(context).colorScheme;
     return Material(
@@ -2850,6 +2869,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
+            IconButton(
+              style: IconButton.styleFrom(
+                foregroundColor: colors.primary,
+                backgroundColor: colors.surface.withValues(alpha: .75),
+                minimumSize: const Size.square(40),
+                maximumSize: const Size.square(40),
+                padding: EdgeInsets.zero,
+              ),
+              tooltip: T.get(_allVisibleSelected ? 'clearAll' : 'selectAll'),
+              onPressed: _toggleSelectAllVisible,
+              icon: Icon(_allVisibleSelected
+                  ? Icons.deselect_rounded
+                  : Icons.select_all_rounded),
+            ),
+            const SizedBox(width: 4),
             IconButton(
               style: IconButton.styleFrom(
                 foregroundColor: colors.primary,

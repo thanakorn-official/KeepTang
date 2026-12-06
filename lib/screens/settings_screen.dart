@@ -1331,20 +1331,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const Divider(height: 1, indent: 56),
                           ListTile(
-                            leading: const Icon(Icons.payment_outlined),
-                            title: ScrambleText(T.get('managePayments')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _openManagePaymentsScreen,
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
                             leading: const Icon(Icons.account_balance_outlined),
-                            title: ScrambleText(T.get('obSettingsAccounts')),
+                            title: ScrambleText(T.get('managePayments')),
+                            subtitle: ScrambleText(T.get('obSettingsAccounts')),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                  builder: (_) =>
-                                      const PaymentAccountsScreen()),
+                                  builder: (_) => PaymentAccountsScreen(
+                                      onManageLegacy:
+                                          _openManagePaymentsScreen)),
                             ),
                           ),
                           const Divider(height: 1, indent: 56),

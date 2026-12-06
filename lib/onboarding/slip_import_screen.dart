@@ -1196,8 +1196,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                       !(key != skippedKey && groups[key]!.length <= 10)
                   ? const []
                   : [
-                      for (final item in groups[key]!
-                          .take(_folderShown[key] ?? 25))
+                      for (final item
+                          in groups[key]!.take(_folderShown[key] ?? 25))
                         _card(item),
                       if (groups[key]!.length > (_folderShown[key] ?? 25))
                         TextButton.icon(

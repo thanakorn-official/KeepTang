@@ -240,14 +240,19 @@ const _bankColors = <String, Color>{
   'Krungsri': Color(0xFFC99700),
   'TTB': Color(0xFFEF6C00),
   'GSB': Color(0xFFEB198D),
+  'CIMB': Color(0xFF7B1E2B),
+  'UOB': Color(0xFF0B3A82),
+  'KKP': Color(0xFF2E7D93),
   'TrueMoney': Color(0xFFFF7A00),
   'PromptPay': Color(0xFF1D4F91),
   'LINE Pay': Color(0xFF06A94D),
   'ShopeePay': Color(0xFFEE4D2D),
+  'PaoTang': Color(0xFF0E8FA3),
+  'Rabbit': Color(0xFFE5398B),
 };
 
-/// Banks offered as one-tap choices when adding an account.
-const quickBanks = <String>[
+/// One-tap bank shortcuts offered when adding an account.
+const quickBankNames = <String>[
   'KBank',
   'SCB',
   'Krungthai',
@@ -255,10 +260,153 @@ const quickBanks = <String>[
   'Krungsri',
   'TTB',
   'GSB',
+  'CIMB',
+  'UOB',
+  'KKP',
+];
+
+/// One-tap e-wallet shortcuts offered when adding an account.
+const quickWalletNames = <String>[
   'TrueMoney',
+  'PaoTang',
   'LINE Pay',
   'ShopeePay',
+  'Rabbit',
 ];
+
+/// Every shortcut, banks first.
+const quickBanks = <String>[...quickBankNames, ...quickWalletNames];
+
+/// Shortcuts grouped as "banks" and "e-wallets": each group has a tinted
+/// header and brand-coloured pills; the chosen pill fills with its brand
+/// colour.
+class BankShortcutGroups extends StatelessWidget {
+  const BankShortcutGroups({
+    super.key,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final String selected;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _group(context, Icons.account_balance_rounded, T.get('obGroupBanks'),
+              PaymentAccountType.bank, quickBankNames),
+          const SizedBox(height: 12),
+          _group(
+              context,
+              Icons.account_balance_wallet_rounded,
+              T.get('obGroupWallets'),
+              PaymentAccountType.eWallet,
+              quickWalletNames),
+        ],
+      );
+
+  Widget _group(BuildContext context, IconData icon, String title,
+      PaymentAccountType type, List<String> names) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = accountColor(type, null);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tint.withValues(alpha: .22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 16, color: tint),
+            ),
+            const SizedBox(width: 8),
+            Text(title,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: scheme.onSurface)),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final name in names)
+                _pill(context, name, type, name == selected),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(BuildContext context, String name, PaymentAccountType type,
+      bool isSelected) {
+    final scheme = Theme.of(context).colorScheme;
+    final brand = accountColor(type, name);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: name,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => onPick(name),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: isSelected ? brand : scheme.surface,
+              border:
+                  Border.all(color: isSelected ? brand : scheme.outlineVariant),
+              boxShadow: [
+                if (isSelected)
+                  BoxShadow(
+                      color: brand.withValues(alpha: .35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3)),
+              ],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(
+                radius: 12,
+                backgroundColor:
+                    isSelected ? Colors.white : brand.withValues(alpha: .16),
+                child: isSelected
+                    ? Icon(Icons.check_rounded, size: 15, color: brand)
+                    : Text(name.characters.first.toUpperCase(),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: brand)),
+              ),
+              const SizedBox(width: 7),
+              Text(name,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight:
+                          isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: isSelected ? Colors.white : scheme.onSurface)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 Color accountColor(PaymentAccountType type, String? bank) {
   final fromBank = bank == null ? null : _bankColors[bank];

@@ -17,7 +17,11 @@ import '../widgets/sheet_widgets.dart';
 /// Account names are locked after creation because transactions reference
 /// them by name.
 class PaymentAccountsScreen extends StatefulWidget {
-  const PaymentAccountsScreen({super.key});
+  const PaymentAccountsScreen({super.key, this.onManageLegacy});
+
+  /// Opens the older editor for account names, icons, colours and order,
+  /// shown as a shortcut at the bottom of this page.
+  final VoidCallback? onManageLegacy;
 
   @override
   State<PaymentAccountsScreen> createState() => _PaymentAccountsScreenState();
@@ -183,11 +187,168 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     );
   }
 
+  Widget _summary(ColorScheme scheme) {
+    final total =
+        _accounts.fold<int>(0, (t, a) => t + a.referenceBalanceSatang);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: [scheme.primary, scheme.tertiary],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+              color: scheme.primary.withValues(alpha: .28),
+              blurRadius: 18,
+              offset: const Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(T.get('balance'),
+              style: TextStyle(
+                  color: scheme.onPrimary.withValues(alpha: .85),
+                  fontSize: 13)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(Money.format(total, withSymbol: true),
+                style: TextStyle(
+                    color: scheme.onPrimary,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in PaymentAccountType.values)
+              if (_accounts.any((a) => a.type == t))
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(iconForAccountType(t),
+                        size: 14, color: scheme.onPrimary),
+                    const SizedBox(width: 6),
+                    Text(
+                        '${_groupTitle(t)} ${_accounts.where((a) => a.type == t).length}',
+                        style: TextStyle(
+                            color: scheme.onPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  String _groupTitle(PaymentAccountType t) => switch (t) {
+        PaymentAccountType.bank => T.get('obGroupBanks'),
+        PaymentAccountType.eWallet => T.get('obGroupWallets'),
+        PaymentAccountType.cash => labelForAccountType(t),
+      };
+
+  Widget _groupHeader(PaymentAccountType t, List<PaymentAccount> items) {
+    final tint = accountColor(t, null);
+    final sub = items.fold<int>(0, (s, a) => s + a.referenceBalanceSatang);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+      child: Row(children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(iconForAccountType(t), size: 18, color: tint),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('${_groupTitle(t)} · ${items.length}',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        ),
+        Text(Money.format(sub, withSymbol: true),
+            style: TextStyle(
+                fontWeight: FontWeight.w800, fontSize: 14, color: tint)),
+      ]),
+    );
+  }
+
+  Widget _accountTile(PaymentAccount a) {
+    final tint = accountColor(a.type, a.bankName);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AccountCard(
+          type: a.type,
+          name: a.name,
+          bank: a.bankName,
+          balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
+          onTap: () => _adjust(a),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
+          child: Text(
+              '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
+        if (!a.historyComplete)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline,
+                    size: 16, color: Colors.orange.shade800),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(
+                        '${T.get('obEstimated')}: ${T.get('obEstimatedHint')}',
+                        style: const TextStyle(fontSize: 12))),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 6, 0, 18),
+          child: Wrap(spacing: 6, runSpacing: 4, children: [
+            _action(Icons.tune, 'obAdjustBalance', tint, () => _adjust(a)),
+            _action(Icons.history, 'obAdjustHistory', tint, () => _history(a)),
+            _action(Icons.edit_outlined, 'obEdit', tint, () => _edit(a)),
+            _action(Icons.delete_outline, 'obDelete',
+                Theme.of(context).colorScheme.error, () => _delete(a)),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _action(IconData icon, String key, Color color, VoidCallback onTap) =>
+      ActionChip(
+        avatar: Icon(icon, size: 16, color: color),
+        label: Text(T.get(key),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        side: BorderSide(color: color.withValues(alpha: .35)),
+        backgroundColor: color.withValues(alpha: .07),
+        onPressed: onTap,
+      );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: ScrambleText(T.get('obSettingsAccounts'))),
+      appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
@@ -205,74 +366,23 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Center(child: ScrambleText(T.get('obNoAccounts'))),
-                  ),
-                for (final a in _accounts)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            CircleAvatar(
-                                child: Icon(iconForAccountType(a.type))),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(a.name,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 16)),
-                                  Text(
-                                      '${labelForAccountType(a.type)}${a.bankName == null ? '' : ' · ${a.bankName}'}'),
-                                ],
-                              ),
-                            ),
-                            Text(
-                                Money.format(a.referenceBalanceSatang,
-                                    withSymbol: true),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 16)),
-                          ]),
-                          Text(
-                              '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
-                              style: Theme.of(context).textTheme.bodySmall),
-                          if (!a.historyComplete)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.info_outline,
-                                      size: 16, color: Colors.orange.shade800),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                      child: Text(
-                                          '${T.get('obEstimated')}: ${T.get('obEstimatedHint')}',
-                                          style:
-                                              const TextStyle(fontSize: 12))),
-                                ],
-                              ),
-                            ),
-                          Wrap(spacing: 4, children: [
-                            TextButton(
-                                onPressed: () => _adjust(a),
-                                child: ScrambleText(T.get('obAdjustBalance'))),
-                            TextButton(
-                                onPressed: () => _history(a),
-                                child: ScrambleText(T.get('obAdjustHistory'))),
-                            TextButton(
-                                onPressed: () => _edit(a),
-                                child: ScrambleText(T.get('obEdit'))),
-                            TextButton(
-                                onPressed: () => _delete(a),
-                                child: ScrambleText(T.get('obDelete'))),
-                          ]),
-                        ],
-                      ),
-                    ),
+                  )
+                else
+                  _summary(scheme),
+                for (final t in PaymentAccountType.values)
+                  if (_accounts.any((a) => a.type == t)) ...[
+                    _groupHeader(t, [
+                      for (final a in _accounts)
+                        if (a.type == t) a
+                    ]),
+                    for (final a in _accounts)
+                      if (a.type == t) _accountTile(a),
+                  ],
+                if (widget.onManageLegacy != null)
+                  OutlinedButton.icon(
+                    onPressed: widget.onManageLegacy,
+                    icon: const Icon(Icons.palette_outlined),
+                    label: ScrambleText(T.get('obManageNamesColors')),
                   ),
               ],
             ),

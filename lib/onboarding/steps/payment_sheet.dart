@@ -81,7 +81,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       _bank.text = bank;
       // Follow the bank name until the user types their own account name.
       if (!_nameTouched && !widget.lockName) _name.text = bank;
-      if (bank == 'TrueMoney' || bank == 'LINE Pay' || bank == 'ShopeePay') {
+      if (quickWalletNames.contains(bank)) {
         _type = PaymentAccountType.eWallet;
       } else if (_type != PaymentAccountType.bank) {
         _type = PaymentAccountType.bank;
@@ -204,19 +204,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               ScrambleText(T.get('obBankName'),
                   style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final b in quickBanks)
-                    ChoiceChip(
-                      label: Text(b),
-                      selected: _bank.text.trim() == b,
-                      selectedColor:
-                          accountColor(_type, b).withValues(alpha: .25),
-                      onSelected: (_) => _pickBank(b),
-                    ),
-                ],
+              BankShortcutGroups(
+                selected: _bank.text.trim(),
+                onPick: _pickBank,
               ),
               const SizedBox(height: 8),
               TextField(
