@@ -158,6 +158,20 @@ void main() {
       m.unlearn(title: 'Nothing', amountSatang: 1, at: at);
     });
 
+    test('slip placeholder titles are not remembered', () {
+      final m = SmartMemory()
+        ..learn(
+            title: 'รายการจากสลิป',
+            amountSatang: 20000,
+            isExpense: true,
+            at: DateTime(2026, 3, 2));
+      expect(m.isEmpty, isTrue);
+      // A copy saved by an older version is cleaned when it is loaded.
+      final old = SmartMemory.decode(
+          '{"boot":true,"items":[{"key":"${SmartMemory.normalize('รายการจากสลิป')}","title":"รายการจากสลิป","isExpense":true,"uses":3,"prices":{"20000":3}}]}');
+      expect(old.isEmpty, isTrue);
+    });
+
     test('reset empties the memory and survives encode/decode', () {
       final m = SmartMemory()
         ..learn(

@@ -166,6 +166,7 @@ class RecurringHint {
 class SmartMemory {
   SmartMemory([Iterable<MemoryEntry> entries = const []]) {
     for (final e in entries) {
+      if (_placeholderKeys.contains(e.key)) continue;
       _entries[e.key] = e;
     }
   }
@@ -191,6 +192,13 @@ class SmartMemory {
 
   MemoryEntry? find(String title) => _entries[normalize(title)];
 
+  /// Titles the app itself gives to imported slips. They say nothing about
+  /// what was bought, so they are never remembered.
+  static final _placeholderKeys = {
+    normalize('รายการจากสลิป'),
+    normalize('Slip transaction'),
+  };
+
   /// Records one saved transaction. Amount, category, payment and store
   /// replace the "last used" values; every price is counted.
   void learn({
@@ -204,7 +212,9 @@ class SmartMemory {
     bool fromSlip = false,
   }) {
     final key = normalize(title);
-    if (key.isEmpty || amountSatang <= 0) return;
+    if (key.isEmpty || amountSatang <= 0 || _placeholderKeys.contains(key)) {
+      return;
+    }
     final e = _entries.putIfAbsent(key,
         () => MemoryEntry(key: key, title: title.trim(), isExpense: isExpense));
     e.title = title.trim();
@@ -456,7 +466,9 @@ class SmartMemory {
       m.bootstrapped = data['boot'] == true;
       for (final item in (data['items'] as List)) {
         final e = MemoryEntry.tryFromJson(item);
-        if (e != null) m._entries[e.key] = e;
+        if (e != null && !_placeholderKeys.contains(e.key)) {
+          m._entries[e.key] = e;
+        }
       }
     } catch (_) {
       // A damaged blob must never break adding a transaction: start empty.

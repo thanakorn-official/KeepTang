@@ -1113,10 +1113,19 @@ class SlipOcrParser {
       if (!allowTruncated) return null;
       value = value.substring(0, truncated.start);
     }
-    final fragment = _referenceFragment(
+    var fragment = _referenceFragment(
       value,
       standalone: inline.isEmpty,
     );
+    // A K PLUS code on its own line is unmistakable even when the icons or
+    // QR art beside it were read as stray symbols.
+    if ((fragment == null || _validReference(fragment) == null) &&
+        labelLine + 1 < lines.length) {
+      final below =
+          lines[labelLine + 1].replaceFirst(_referenceValuePrefix, '');
+      final code = _kPlusReference.firstMatch(below.trimLeft())?.group(1);
+      if (code != null) return code;
+    }
     if (fragment == null) return null;
 
     final reference = _validReference(fragment);
@@ -1203,6 +1212,9 @@ class SlipOcrParser {
     }
     return fragment;
   }
+
+  static final _kPlusReference =
+      RegExp(r'^(\d{12}[A-Z]{3}\d{5})(?![A-Za-z0-9])');
 
   static String? _validReference(String value) =>
       _transactionNumberValue.hasMatch(value) && _referenceDigit.hasMatch(value)
