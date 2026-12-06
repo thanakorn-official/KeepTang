@@ -37,3 +37,18 @@ Measured with **Tesseract text only**, not the app's ML Kit pipeline, so these n
 - A receipt is not split into several transactions.
 - Edit-learning and slip-import learning are covered by code and unit tests but were not driven by hand on the device.
 - The emulator test used the emulator's existing data, not a controlled data set.
+
+## Update: measured with the app's real reader (ML Kit + Tesseract) on the emulator
+296 sample slips (K PLUS, Dime, Rabbit, TrueMoney, Krungthai NEXT, PaoTang; the 1019 MAKE images were not run) were read by the app's own pipeline on the Pixel 6 emulator and compared with the file names.
+- Amount found: 282 of 296 (found, not checked against ground truth).
+- K PLUS reference, where the file name is the reference: 9 of 62 exact, 17 wrong, 36 not found. Most wrong ones read the digit 0 as the letter O (for example `CTFO1514`). A fix for exactly that case is in (`SlipOcrParser.repairBankCode`). Applying it to the logged output gives 21 of 62; this is a replay of the log, not a new run. Others were truncated by OCR (`BPM1423`) and are left as read.
+- Rabbit date and time: 20 of 21 exact. TrueMoney: 14 of 24.
+- Not yet looked into: why 36 of 62 K PLUS references are not found at all.
+
+## Update: UI / robustness pass
+- Skeleton loaders hold still when the system "remove animations" setting is on (they did not before).
+- Fixed two real overflows found by new layout tests: the amount row of the add sheet at large system text (it now caps its own text scale at 1.15x), and the skeleton's filter chips on a 320 px wide screen.
+- New `test/layout_overflow_test.dart`: add sheet at 320x568, 412x915 and 800x1280 with 1x and 2x text, and the skeleton on the same sizes.
+- Light haptics on applying a quick-add line and on a successful save.
+- `pubspec.yaml`: four `any` dependency versions pinned to the versions already in `pubspec.lock` (no version changed).
+- `flutter doctor`: Android toolchain fine; Chrome is not installed (not a target of this app).

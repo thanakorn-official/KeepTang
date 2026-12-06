@@ -464,7 +464,7 @@ class SlipOcrParser {
       amount: amount,
       date: date,
       hasTime: timestamp?.hasTime ?? false,
-      transactionNumber: reference,
+      transactionNumber: reference == null ? null : repairBankCode(reference),
       referenceConfidence:
           labeledReference?.confidence ?? (reference == null ? 0 : 1),
       timestampConfidence: timestamp?.confidence ?? 0,
@@ -1215,6 +1215,17 @@ class SlipOcrParser {
 
   static final _kPlusReference =
       RegExp(r'^(\d{12}[A-Z]{3}\d{5})(?![A-Za-z0-9])');
+
+  /// K PLUS codes are 12 digits, 3 letters and 5 digits. OCR often reads the
+  /// digit 0 as the letter O inside the digit groups; fix only that, and only
+  /// when the code has exactly this shape.
+  static String repairBankCode(String code) {
+    final m =
+        RegExp(r'^([0-9Oo]{12})([A-Za-z]{3})([0-9Oo]{5})$').firstMatch(code);
+    if (m == null) return code;
+    String digits(String s) => s.replaceAll(RegExp('[Oo]'), '0');
+    return '${digits(m.group(1)!)}${m.group(2)!.toUpperCase()}${digits(m.group(3)!)}';
+  }
 
   static String? _validReference(String value) =>
       _transactionNumberValue.hasMatch(value) && _referenceDigit.hasMatch(value)

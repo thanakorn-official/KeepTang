@@ -48,6 +48,19 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   )..repeat();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _enter.value = 1;
+      _loop
+        ..stop()
+        ..value = 0;
+    } else if (!_loop.isAnimating) {
+      _loop.repeat();
+    }
+  }
+
+  @override
   void dispose() {
     _enter.dispose();
     _loop.dispose();
@@ -207,14 +220,13 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
         padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Column(
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 SkeletonBlock(width: 70, height: 34, radius: 17),
-                SizedBox(width: 8),
                 SkeletonBlock(width: 84, height: 34, radius: 17),
-                SizedBox(width: 8),
                 SkeletonBlock(width: 64, height: 34, radius: 17),
-                SizedBox(width: 8),
                 SkeletonBlock(width: 76, height: 34, radius: 17),
               ],
             ),

@@ -259,6 +259,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
   void _applyQuick() {
     final r = _quickResult;
     if (r == null || !r.isUsable) return;
+    HapticFeedback.selectionClick();
     setState(() {
       if (_kind != TxKind.transfer && r.isExpense != null) {
         _kind = r.isExpense! ? TxKind.expense : TxKind.income;
@@ -481,6 +482,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         toPayment: _toPayment,
       ));
       unawaited(_learn(amount));
+      HapticFeedback.lightImpact();
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
@@ -570,44 +572,51 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           ScrambleText(T.get('amountLabel'),
               style: TextStyle(
                   color: _color, fontWeight: FontWeight.w700, fontSize: 13)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(Money.symbol,
-                  style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: _color)),
-              const SizedBox(width: 6),
-              IntrinsicWidth(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 90),
-                  child: TextField(
-                    controller: _amount,
-                    enabled: !_reading && !_saving,
-                    textAlign: TextAlign.center,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
+          // The amount is a display number: it keeps a readable size but
+          // does not grow without limit with the system text size.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(Money.symbol,
                     style: TextStyle(
-                        fontSize: 40,
+                        fontSize: 32,
                         fontWeight: FontWeight.w800,
-                        color: _color),
-                    decoration: const InputDecoration(
-                      hintText: '0.00',
-                      border: InputBorder.none,
-                      isDense: true,
+                        color: _color)),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 90),
+                      child: TextField(
+                        controller: _amount,
+                        enabled: !_reading && !_saving,
+                        textAlign: TextAlign.center,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                        ],
+                        style: TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.w800,
+                            color: _color),
+                        decoration: const InputDecoration(
+                          hintText: '0.00',
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        onChanged: (_) => setState(() {
+                          _amountError = null;
+                          _amountSrc = _Src.none;
+                        }),
+                      ),
                     ),
-                    onChanged: (_) => setState(() {
-                      _amountError = null;
-                      _amountSrc = _Src.none;
-                    }),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           _srcBadge(_amountSrc),
           _priceHints(),

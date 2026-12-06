@@ -148,4 +148,15 @@ $code
     expect(result.referenceNumber, '0001234567890123');
     expect(SlipOcrParser.parse(code).referenceNumber, isNull);
   });
+
+  test('K PLUS code: letter O read in a digit group becomes 0', () {
+    expect(SlipOcrParser.repairBankCode('016144103412CTFO1514'),
+        '016144103412CTF01514');
+    expect(SlipOcrParser.repairBankCode('O16144103412CTF01514'),
+        '016144103412CTF01514');
+    // Other shapes are never touched.
+    expect(SlipOcrParser.repairBankCode('ABC123'), 'ABC123');
+    expect(SlipOcrParser.repairBankCode('015123021815BPM1423'),
+        '015123021815BPM1423');
+  });
 }

@@ -18,6 +18,19 @@ class _SkeletonPulseState extends State<SkeletonPulse>
   )..repeat(reverse: true);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // "Remove animations" in system settings: a still placeholder.
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _controller
+        ..stop()
+        ..value = 1;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
