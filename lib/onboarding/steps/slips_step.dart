@@ -25,7 +25,7 @@ class SlipsStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StepScaffold(
-      pattern: BgPattern.waves,
+      pattern: BgPattern.zebra,
       title: T.get('obSlipTitle'),
       subtitle: T.get('obSlipDesc'),
       stepNumber: state.stepNumber,

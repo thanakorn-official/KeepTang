@@ -66,7 +66,7 @@ class ReviewStep extends StatelessWidget {
     final payments = state.payments;
     final slips = state.stagedSlips;
     return StepScaffold(
-      pattern: BgPattern.scallops,
+      pattern: BgPattern.cubes,
       title: T.get('obReviewTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -143,7 +143,7 @@ class FinishStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return StepScaffold(
-      pattern: BgPattern.rings,
+      pattern: BgPattern.zebra,
       title: T.get('obDoneTitle'),
       subtitle: T.get('obDoneDesc'),
       primaryLabel: T.get('obEnterApp'),

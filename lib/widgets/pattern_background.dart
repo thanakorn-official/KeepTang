@@ -2,8 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Decorative, low-contrast patterns that sit behind a page.
-enum BgPattern { dots, rings, waves, diamonds, coins, grid, stripes, scallops }
+/// Page background patterns, ported from Uiverse.io.
+///
+/// [cubes] and [zebra] are the same isometric cube pattern (the two source
+/// snippets differ only in how they write their gradient stops); [bars] is
+/// the diagonal band pattern.
+enum BgPattern { cubes, zebra, bars }
 
 class PatternBackground extends StatelessWidget {
   const PatternBackground({
@@ -21,45 +25,19 @@ class PatternBackground extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       children: [
-        Positioned.fill(child: ColoredBox(color: scheme.surface)),
-        // Soft colour glows give every pattern depth.
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(1.0, -1.0),
-                  radius: 1.15,
-                  colors: [
-                    scheme.primary.withValues(alpha: dark ? .16 : .11),
-                    scheme.primary.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-1.0, 1.0),
-                    radius: 1.0,
-                    colors: [
-                      scheme.tertiary.withValues(alpha: dark ? .12 : .08),
-                      scheme.tertiary.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _PatternPainter(
-                  pattern,
-                  scheme.primary.withValues(alpha: dark ? .10 : .075),
-                ),
-              ),
+              child: CustomPaint(painter: _PatternPainter(pattern)),
+            ),
+          ),
+        ),
+        // The artwork is dark and busy: a surface-coloured veil keeps text
+        // and controls legible in both themes.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ColoredBox(
+              color: scheme.surface.withValues(alpha: dark ? .5 : .86),
             ),
           ),
         ),
@@ -70,106 +48,122 @@ class PatternBackground extends StatelessWidget {
 }
 
 class _PatternPainter extends CustomPainter {
-  _PatternPainter(this.pattern, this.color);
+  _PatternPainter(this.pattern);
   final BgPattern pattern;
-  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final fill = Paint()..color = color;
     switch (pattern) {
-      case BgPattern.dots:
-        // Dots swell along the diagonal from the top-right corner.
-        const gap = 26.0;
-        final diag = size.width + size.height;
-        var row = 0;
-        for (var y = 8.0; y < size.height; y += gap, row++) {
-          for (var x = (row.isOdd ? gap / 2 : 0.0) + 6;
-              x < size.width;
-              x += gap) {
-            final t = ((size.width - x) + y) / diag;
-            canvas.drawCircle(Offset(x, y), 1.2 + (1 - t) * 2.2, fill);
-          }
-        }
-      case BgPattern.rings:
-        for (final c in [
-          Offset(size.width * .95, size.height * .08),
-          Offset(size.width * .05, size.height * .92),
-        ]) {
-          for (var r = 30.0; r < size.longestSide * .8; r += 30) {
-            canvas.drawCircle(c, r, line);
-          }
-        }
-      case BgPattern.waves:
-        for (var y = 20.0; y < size.height + 30; y += 34) {
-          final p = Path()..moveTo(0, y);
-          for (var x = 0.0; x <= size.width; x += 8) {
-            p.lineTo(x, y + math.sin(x / 38 + y / 60) * 9);
-          }
-          canvas.drawPath(p, line);
-        }
-      case BgPattern.diamonds:
-        const s = 34.0;
-        for (var y = 0.0; y < size.height + s; y += s) {
-          for (var x = 0.0; x < size.width + s; x += s) {
-            canvas.drawPath(
-              Path()
-                ..moveTo(x, y - s / 2)
-                ..lineTo(x + s / 2, y)
-                ..lineTo(x, y + s / 2)
-                ..lineTo(x - s / 2, y)
-                ..close(),
-              line,
-            );
-          }
-        }
-      case BgPattern.coins:
-        final rng = math.Random(11);
-        for (var i = 0; i < 38; i++) {
-          final c = Offset(
-              rng.nextDouble() * size.width, rng.nextDouble() * size.height);
-          final r = 10 + rng.nextDouble() * 22;
-          canvas.drawCircle(c, r, line);
-          canvas.drawCircle(c, r * .62, line);
-        }
-      case BgPattern.grid:
-        // Fine crosses on a loose lattice, fading toward the bottom.
-        const g = 44.0;
-        for (var y = g / 2; y < size.height; y += g) {
-          final fade = 1 - (y / size.height) * .65;
-          final p = Paint()
-            ..color = color.withValues(alpha: color.a * fade * 1.6)
-            ..strokeWidth = 1.4
-            ..strokeCap = StrokeCap.round;
-          for (var x = g / 2; x < size.width; x += g) {
-            canvas.drawLine(Offset(x - 4, y), Offset(x + 4, y), p);
-            canvas.drawLine(Offset(x, y - 4), Offset(x, y + 4), p);
-          }
-        }
-      case BgPattern.stripes:
-        for (var d = -size.height; d < size.width; d += 24) {
-          canvas.drawLine(
-              Offset(d, size.height), Offset(d + size.height, 0), line);
-        }
-      case BgPattern.scallops:
-        const r = 22.0;
-        var row = 0;
-        for (var y = 0.0; y < size.height + r; y += r, row++) {
-          for (var x = (row.isOdd ? r : 0.0);
-              x < size.width + r * 2;
-              x += r * 2) {
-            canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: r),
-                math.pi, math.pi, false, line);
-          }
-        }
+      case BgPattern.cubes:
+      case BgPattern.zebra:
+        _cubes(canvas, size);
+      case BgPattern.bars:
+        _bars(canvas, size);
     }
   }
 
+  // From Uiverse.io by om_6153 - https://uiverse.io/om_6153/afraid-shrimp-27
+  // MIT License, Copyright (c) csemszepp, om_6153 (omi_054)
+  //
+  // From Uiverse.io by csemszepp - https://uiverse.io/csemszepp/modern-zebra-66
+  // MIT License, Copyright (c) Afif13 - https://github.com/Afif13
+  //
+  // Two repeating conic gradients on a 200 x 115.4 tile. CSS conic angles run
+  // clockwise from "up"; each 60 degree wedge is painted as a triangle.
+  static const _s = 200.0;
+  static const _c1 = Color(0xFF1D1D1D);
+  static const _c2 = Color(0xFF4E4F51);
+  static const _c3 = Color(0xFF3C3C3C);
+
+  static void _wedge(
+      Canvas canvas, Offset c, double fromDeg, double toDeg, Paint paint) {
+    const far = _s * 2;
+    Offset at(double deg) {
+      final a = deg * math.pi / 180;
+      return c + Offset(math.sin(a), -math.cos(a)) * far;
+    }
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(at(fromDeg).dx, at(fromDeg).dy)
+        ..lineTo(at((fromDeg + toDeg) / 2).dx, at((fromDeg + toDeg) / 2).dy)
+        ..lineTo(at(toDeg).dx, at(toDeg).dy)
+        ..close(),
+      paint,
+    );
+  }
+
+  void _cubes(Canvas canvas, Size size) {
+    const w = _s;
+    const h = _s * 0.577;
+    final p1 = Paint()..color = _c1;
+    final p2 = Paint()..color = _c2;
+    final p3 = Paint()..color = _c3;
+    final cols = (size.width / w).ceil() + 1;
+    final rows = (size.height / h).ceil() + 1;
+
+    // Base layer: c1 / c2 / c3 wedges around every tile centre.
+    for (var j = 0; j < rows; j++) {
+      for (var i = 0; i < cols; i++) {
+        final o = Offset(i * w, j * h);
+        canvas.save();
+        canvas.clipRect(o & const Size(w, h));
+        final c = o + const Offset(w / 2, h / 2);
+        for (var k = 0; k < 6; k++) {
+          final from = 30.0 + k * 60;
+          _wedge(canvas, c, from, from + 60, [p1, p2, p3][k % 3]);
+        }
+        canvas.restore();
+      }
+    }
+
+    // Top layer: the same tiling shifted half a tile, only the c3 bow-tie.
+    for (var j = -1; j < rows; j++) {
+      for (var i = -1; i < cols; i++) {
+        final o = Offset(i * w + w / 2, j * h + h / 2);
+        canvas.save();
+        canvas.clipRect(o & const Size(w, h));
+        final c = o + const Offset(w / 2, h / 2);
+        _wedge(canvas, c, 150, 210, p3);
+        _wedge(canvas, c, 330, 390, p3);
+        canvas.restore();
+      }
+    }
+  }
+
+  // From Uiverse.io by chase2k25 - https://uiverse.io/chase2k25/rare-bear-68
+  // MIT License, Copyright (c) chase2k25 (chandu.exe)
+  //
+  // A 135 degree repeating linear gradient over #181c21. (The source's
+  // animated SVG layer contains only gradient definitions and draws nothing,
+  // so there is nothing to animate.)
+  void _bars(Canvas canvas, Size size) {
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xFF181C21));
+    const period = 130.0;
+    final dir =
+        Offset(math.sin(135 * math.pi / 180), -math.cos(135 * math.pi / 180));
+    final len = size.width * dir.dx.abs() + size.height * dir.dy.abs();
+    final start = size.center(Offset.zero) - dir * (len / 2);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF232526),
+            Color(0xFF232526),
+            Color(0x99232526),
+            Color(0xFF414345),
+          ],
+          stops: [0, 60 / period, 70 / period, 1],
+          tileMode: TileMode.repeated,
+        ).createShader(Rect.fromPoints(start, start + dir * period)),
+    );
+  }
+
   @override
-  bool shouldRepaint(_PatternPainter old) =>
-      old.pattern != pattern || old.color != color;
+  bool shouldRepaint(_PatternPainter old) => old.pattern != pattern;
 }

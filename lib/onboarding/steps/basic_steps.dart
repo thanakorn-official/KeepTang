@@ -26,7 +26,7 @@ class WelcomeStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return PatternBackground(
-      pattern: BgPattern.rings,
+      pattern: BgPattern.zebra,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -99,7 +99,7 @@ class UserTypeStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StepScaffold(
-      pattern: BgPattern.stripes,
+      pattern: BgPattern.bars,
       title: T.get('obChooseTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -171,7 +171,7 @@ class _UsernameStepState extends State<UsernameStep> {
   Widget build(BuildContext context) {
     final state = widget.state;
     return StepScaffold(
-      pattern: BgPattern.grid,
+      pattern: BgPattern.cubes,
       title: T.get('obUsernameTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
