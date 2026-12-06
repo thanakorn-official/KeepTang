@@ -34,7 +34,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
   static const _sortOrderPreferenceKey = 'dashboard_sort_order';
   static const _groupTypePreferenceKey = 'dashboard_group_type';
   static const _sortOrderOptions = ['newest', 'oldest', 'highest', 'lowest'];
@@ -71,8 +72,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<dynamic> _cachedVisibleListItems = [];
   List<TransactionModel> _cachedFilteredScopeTransactions = [];
   int _selectedPaymentPage = 0;
-  double _accountSwipeDistance = 0;
-  int _overviewSlideDirection = 1;
+
+  /// Horizontal offset of the account overview while the finger drags it.
+  final ValueNotifier<double> _overviewDx = ValueNotifier<double>(0);
+  late final AnimationController _overviewAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
   String? _selectedChartCategory;
   String? _focusedCategoryAtPointerDown;
 
@@ -206,6 +212,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _dashboardScrollController.removeListener(_handleDashboardScroll);
     _dashboardScrollController.dispose();
     _chromeHidden.dispose();
+    _overviewAnim.dispose();
+    _overviewDx.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -1065,7 +1073,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     setState(() {
       _selectedPaymentPage = targetIndex;
-      _overviewSlideDirection = slideDirection;
       _selectedChartCategory = null;
       _selectedTransactionIds.clear();
     });
@@ -1076,85 +1083,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  void _handleAccountSwipeEnd(List<String> payments) {
-    if (_accountSwipeDistance.abs() < 40) return;
-    final direction = _accountSwipeDistance < 0 ? 1 : -1;
-    _selectPaymentAccount(
-      _selectedPaymentPage + direction,
-      slideDirection: direction,
-    );
-    _accountSwipeDistance = 0;
+  /// The overview moves exactly with the finger; letting go past a quarter
+  /// of the width (or with a flick) slides it out and the next account in.
+  void _overviewDragUpdate(DragUpdateDetails details, double width) {
+    _overviewAnim.stop();
+    final last = _paymentIcons.length;
+    final dx = details.delta.dx;
+    final pullingPastEdge =
+        (_selectedPaymentPage <= 0 && _overviewDx.value + dx > 0) ||
+            (_selectedPaymentPage >= last && _overviewDx.value + dx < 0);
+    _overviewDx.value = (_overviewDx.value + (pullingPastEdge ? dx * .35 : dx))
+        .clamp(-width, width);
   }
 
-  /// Every account with its colour and balance under the main-page chart;
-  /// tapping one highlights its slice.
-  Widget _buildAccountLegend(List<TransactionModel> transactions) {
-    final colors = Theme.of(context).colorScheme;
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    final net = <String, double>{
-      for (final name in _paymentIcons.keys) name: 0.0,
-    };
-    for (final tx in transactions) {
-      net[tx.paymentMethod] = (net[tx.paymentMethod] ?? 0) +
-          (tx.isExpense ? -tx.amount : tx.amount);
+  Future<void> _overviewDragEnd(DragEndDetails details, double width) async {
+    final dx = _overviewDx.value;
+    final velocity = details.primaryVelocity ?? 0;
+    final direction = (dx < -width * .25 || velocity < -700)
+        ? 1
+        : (dx > width * .25 || velocity > 700)
+            ? -1
+            : 0;
+    final target = _selectedPaymentPage + direction;
+    if (direction == 0 || target < 0 || target > _paymentIcons.length) {
+      await _animateOverviewTo(0);
+      return;
     }
-    final unspecified = _paymentIcons.keys.first;
-    final names = [
-      for (final name in net.keys)
-        if (name != unspecified || net[name] != 0) name,
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final name in names)
-            Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => setState(() => _selectedChartCategory =
-                    _selectedChartCategory == name ? null : name),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: _paymentColorOf(name).withValues(
-                        alpha: _selectedChartCategory == name ? .22 : .09),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: _paymentColorOf(name).withValues(
-                            alpha: _selectedChartCategory == name ? .9 : .3)),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(_paymentIconOf(name),
-                        size: 15, color: _paymentColorOf(name)),
-                    const SizedBox(width: 6),
-                    Text(name,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 6),
-                    Text(
-                      NumberFormat.currency(
-                              locale: locale, symbol: '฿', decimalDigits: 2)
-                          .format(net[name]),
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: (net[name] ?? 0) < 0
-                              ? colors.error
-                              : colors.onSurfaceVariant),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    await _animateOverviewTo(-direction * width);
+    if (!mounted) return;
+    _selectPaymentAccount(target, slideDirection: direction);
+    _overviewDx.value = direction * width;
+    await _animateOverviewTo(0);
+  }
+
+  Future<void> _animateOverviewTo(double to) async {
+    final from = _overviewDx.value;
+    if (from == to) return;
+    final curve =
+        CurvedAnimation(parent: _overviewAnim, curve: Curves.easeOutCubic);
+    void tick() => _overviewDx.value = from + (to - from) * curve.value;
+    curve.addListener(tick);
+    try {
+      await _overviewAnim.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      // A new drag took over.
+    } finally {
+      curve.removeListener(tick);
+      curve.dispose();
+    }
   }
 
   Widget _buildAccountOverview({
@@ -1166,39 +1142,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required double balance,
     required double selectedNet,
   }) {
+    final width = MediaQuery.sizeOf(context).width;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => _accountSwipeDistance = 0,
-      onHorizontalDragUpdate: (details) {
-        _accountSwipeDistance += details.delta.dx;
-      },
-      onHorizontalDragEnd: (_) =>
-          _handleAccountSwipeEnd(_paymentIcons.keys.toList()),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) {
-          final isOutgoing = animation.status == AnimationStatus.reverse;
-          final slideDirection = isOutgoing
-              ? -_overviewSlideDirection.toDouble()
-              : _overviewSlideDirection.toDouble();
-          final slide = Tween<Offset>(
-            begin: Offset(slideDirection * 1.15, 0),
-            end: Offset.zero,
-          ).animate(animation);
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(position: slide, child: child),
-          );
-        },
+      onHorizontalDragStart: (_) => _overviewAnim.stop(),
+      onHorizontalDragUpdate: (details) => _overviewDragUpdate(details, width),
+      onHorizontalDragEnd: (details) => _overviewDragEnd(details, width),
+      onHorizontalDragCancel: () => _animateOverviewTo(0),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _overviewDx,
+        builder: (context, dx, child) => Opacity(
+          opacity: (1 - .6 * (dx.abs() / width)).clamp(0.0, 1.0),
+          child: Transform.translate(offset: Offset(dx, 0), child: child),
+        ),
         child: Column(
           key: ValueKey<String>('overview-${paymentScope ?? 'all'}'),
           children: [
             const SizedBox(height: 24),
             _buildPieChart(chartTransactions,
-                selectedNet: selectedNet, byAccount: paymentScope == null),
-            if (paymentScope == null) _buildAccountLegend(accountTransactions),
+                selectedNet: selectedNet,
+                byAccount: paymentScope == null,
+                accountTransactions: accountTransactions),
             if (accountTransactions.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(32.0),
@@ -3636,6 +3600,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<TransactionModel> transactions, {
     required double selectedNet,
     bool byAccount = false,
+    List<TransactionModel> accountTransactions = const [],
   }) {
     // The main page charts every account; a single account charts its
     // categories.
@@ -3643,11 +3608,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
         byAccount ? _paymentColorOf(key) : _colorOf(key);
     IconData iconOf(String key) =>
         byAccount ? _paymentIconOf(key) : _iconOf(key);
+    // Main page: every account at its current balance (a negative balance
+    // is drawn at its size, and shown with its sign).
+    final Map<String, double> signedBalances = {};
     final Map<String, double> categoryTotals = {};
-    for (final tx in transactions) {
-      final key = byAccount ? tx.paymentMethod : tx.category;
-      categoryTotals[key] = (categoryTotals[key] ?? 0.0) + tx.amount;
+    if (byAccount) {
+      for (final tx in accountTransactions) {
+        signedBalances[tx.paymentMethod] =
+            (signedBalances[tx.paymentMethod] ?? 0.0) +
+                (tx.isExpense ? -tx.amount : tx.amount);
+      }
+      for (final entry in signedBalances.entries) {
+        if (entry.value != 0) categoryTotals[entry.key] = entry.value.abs();
+      }
+    } else {
+      for (final tx in transactions) {
+        categoryTotals[tx.category] =
+            (categoryTotals[tx.category] ?? 0.0) + tx.amount;
+      }
     }
+    final compact = NumberFormat.compact(
+        locale: languageNotifier.value == 'th' ? 'th' : 'en');
     final totalSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
     final selectedCategory = categoryTotals.containsKey(_selectedChartCategory)
         ? _selectedChartCategory
@@ -3675,7 +3656,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Icon(iconOf(entry.key), color: Colors.white, size: 18),
                   const SizedBox(height: 2),
-                  Text('${percentage.toStringAsFixed(0)}%',
+                  Text(
+                      byAccount
+                          ? compact.format(signedBalances[entry.key] ?? 0)
+                          : '${percentage.toStringAsFixed(0)}%',
                       style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -3727,7 +3711,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           )
         : selectedCategory == null
-            ? const SizedBox.shrink()
+            ? (byAccount
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ScrambleText(
+                        T.get('balance'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            const TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          NumberFormat.currency(
+                            locale: locale,
+                            symbol: '฿',
+                            decimalDigits: 2,
+                          ).format(signedBalances.values
+                              .fold<double>(0, (a, b) => a + b)),
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink())
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3752,7 +3763,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         locale: locale,
                         symbol: '฿',
                         decimalDigits: 2,
-                      ).format(selectedTotal)} · ${selectedPercentage.toStringAsFixed(1)}%',
+                      ).format(byAccount ? signedBalances[selectedCategory] : selectedTotal)} · ${selectedPercentage.toStringAsFixed(1)}%',
                       style: const TextStyle(fontSize: 9, color: Colors.grey),
                     ),
                   ),
