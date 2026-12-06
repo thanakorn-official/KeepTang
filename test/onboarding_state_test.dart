@@ -71,8 +71,13 @@ void main() {
     test('staged slip imports accumulate and add their new accounts', () {
       final s = OnboardingState();
       s.stageImport(
-        [const StagedTransaction('tx1', {'amount': 10.0})],
-        [const StagedSlipPreview(imagePath: 'a.png', amountSatang: 1000, bank: 'KBank')],
+        [
+          const StagedTransaction('tx1', {'amount': 10.0})
+        ],
+        [
+          const StagedSlipPreview(
+              imagePath: 'a.png', amountSatang: 1000, bank: 'KBank')
+        ],
         [
           PaymentDraft(
               id: 'a1',
@@ -117,7 +122,8 @@ void main() {
 
     test('custom category add / edit / delete with validation', () {
       final s = OnboardingState();
-      expect(s.addCustomCategory('', CategoryKindX.expense), CategoryError.empty);
+      expect(
+          s.addCustomCategory('', CategoryKindX.expense), CategoryError.empty);
       expect(s.addCustomCategory('อาหาร', CategoryKindX.expense),
           CategoryError.duplicate);
       expect(s.addCustomCategory('ไม่ระบุ', CategoryKindX.expense),
@@ -133,7 +139,8 @@ void main() {
       expect(s.customCategories, isEmpty);
     });
 
-    test('payment validation: balance mandatory, zero allowed, no duplicates', () {
+    test('payment validation: balance mandatory, zero allowed, no duplicates',
+        () {
       final s = OnboardingState();
       String? v(String name, String bal, {String? id}) => s.validatePayment(
           name: name,
@@ -178,7 +185,8 @@ void main() {
         referenceBalanceSatang: bal,
         referenceAt: DateTime(2026, 6, 1));
 
-    test('persists accounts, writes opening ledger once, mirrors names', () async {
+    test('persists accounts, writes opening ledger once, mirrors names',
+        () async {
       await PaymentAccountStore.saveAccounts([account('1', 'KBank', 500000)]);
       await PaymentAccountStore.saveAccounts(
           [account('1', 'KBank', 500000), account('2', 'Cash', 0)]);
@@ -186,7 +194,8 @@ void main() {
       expect(loaded.map((a) => a.name), ['KBank', 'Cash']);
       final ledger = await PaymentAccountStore.loadLedger();
       expect(ledger.length, 2); // one opening entry per account, no repeats
-      expect(ledger.every((e) => e.kind == BalanceAdjustmentKind.opening), isTrue);
+      expect(
+          ledger.every((e) => e.kind == BalanceAdjustmentKind.opening), isTrue);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('app_payments_list'),
           contains('KBank')); // dashboard compatibility
@@ -195,7 +204,8 @@ void main() {
 
     test('zero opening balance is stored', () async {
       await PaymentAccountStore.saveAccounts([account('1', 'Cash', 0)]);
-      expect((await PaymentAccountStore.load()).single.referenceBalanceSatang, 0);
+      expect(
+          (await PaymentAccountStore.load()).single.referenceBalanceSatang, 0);
     });
 
     test('adjustment appends audit history and keeps the old value', () async {
@@ -215,7 +225,8 @@ void main() {
       expect(adj.previousBalanceSatang, 100000);
       expect(adj.deltaSatang, -10000);
       expect(adj.reason, 'paid cash');
-      expect((await PaymentAccountStore.load()).single.referenceBalanceSatang, 90000);
+      expect((await PaymentAccountStore.load()).single.referenceBalanceSatang,
+          90000);
     });
 
     test('deleting an account removes its name from the list', () async {
@@ -249,8 +260,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('welcome leads straight to the account choice',
-        (tester) async {
+    testWidgets('welcome leads straight to the account choice', (tester) async {
       await pumpFlow(tester);
       expect(find.text('Track your money, simply'), findsOneWidget);
       expect(find.text('How would you like to start?'), findsNothing);
@@ -260,8 +270,7 @@ void main() {
       expect(button.onPressed, isNull);
       await tester.tap(find.text('Guest'));
       await tester.pumpAndSettle();
-      expect(
-          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
           isNotNull);
     });
 

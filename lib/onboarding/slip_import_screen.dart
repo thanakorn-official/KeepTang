@@ -18,6 +18,7 @@ import '../services/onboarding_service.dart';
 import '../services/payment_account_store.dart';
 import '../services/slip_import_planner.dart';
 import '../services/slip_reader_service.dart';
+import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
 import '../widgets/pen_writing_loader.dart';
@@ -800,6 +801,33 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     return account;
   }
 
+  /// Confirmed slips teach the smart memory what these payees usually are.
+  /// Failing to learn must never fail the import.
+  Future<void> _learnFromSlips(List<StagedTransaction> docs) async {
+    try {
+      final memory = await SmartMemoryStore.load();
+      for (final d in docs) {
+        final data = d.data;
+        if (data['category'] == 'transfer') continue;
+        final amount = data['amount'];
+        final at = DateTime.tryParse('${data['date']}');
+        if (amount is! num || at == null) continue;
+        memory.learn(
+          title: '${data['title']}',
+          amountSatang: (amount * 100).round(),
+          isExpense: data['isExpense'] == 1,
+          at: at,
+          category: data['category']?.toString(),
+          payment: data['paymentMethod']?.toString(),
+          fromSlip: true,
+        );
+      }
+      await SmartMemoryStore.save(memory);
+    } catch (error) {
+      debugPrint('Could not learn from slips: $error');
+    }
+  }
+
   Future<void> _confirm() async {
     final chosen = _items
         .where((i) => i.selected && !i.skipped && i.amountSatang != null)
@@ -952,6 +980,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         batch.set(col.doc(d.id), d.data);
       }
       await batch.commit().timeout(const Duration(seconds: 20));
+      await _learnFromSlips(docs);
       if (!mounted) return;
       final dup =
           _items.where((i) => i.plan.status == SlipStatus.duplicate).length;

@@ -47,7 +47,10 @@ void main() {
   group('BalanceCalculator', () {
     final ref = DateTime(2026, 6, 10);
     LedgerEntry e(int day, int amount, {String? t}) => LedgerEntry(
-        accountId: 'a', at: DateTime(2026, 6, day), signedSatang: amount, transferId: t);
+        accountId: 'a',
+        at: DateTime(2026, 6, day),
+        signedSatang: amount,
+        transferId: t);
 
     test('historical = current - later income + later expenses', () {
       final r = BalanceCalculator.balanceAt(
@@ -84,7 +87,8 @@ void main() {
       final legs = [e(2, -10000, t: 'x'), e(2, 10000, t: 'x'), e(4, -300)];
       expect(BalanceCalculator.netCashFlow(legs), -300);
       expect(BalanceCalculator.transfersBalanced(legs), isTrue);
-      expect(BalanceCalculator.transfersBalanced([e(2, -10000, t: 'x')]), isFalse);
+      expect(
+          BalanceCalculator.transfersBalanced([e(2, -10000, t: 'x')]), isFalse);
     });
   });
 
@@ -128,13 +132,17 @@ void main() {
     test('time + account + party agreement without reference is duplicate', () {
       final r = DuplicateDetector.check(
         p(acct: 'KBank', party: 'Somchai'),
-        [p(acct: 'kbank', party: 'somchai', when: at.add(const Duration(seconds: 20)))],
+        [
+          p(
+              acct: 'kbank',
+              party: 'somchai',
+              when: at.add(const Duration(seconds: 20)))
+        ],
       );
       expect(r.verdict, DuplicateVerdict.duplicate);
     });
     test('different account is not a match', () {
-      final r = DuplicateDetector.check(
-          p(acct: 'KBank'), [p(acct: 'SCB')]);
+      final r = DuplicateDetector.check(p(acct: 'KBank'), [p(acct: 'SCB')]);
       expect(r.verdict, DuplicateVerdict.unique);
     });
     test('different amount or day is unique', () {
@@ -172,7 +180,10 @@ void main() {
   });
 
   group('SlipImportPlanner', () {
-    SlipOcrResult ocr({double? amount = 100, String? ref = 'REF123456789', bool time = true}) =>
+    SlipOcrResult ocr(
+            {double? amount = 100,
+            String? ref = 'REF123456789',
+            bool time = true}) =>
         SlipOcrResult(
           title: 'Shop',
           amount: amount,
@@ -279,11 +290,13 @@ void main() {
         fallbackAt: DateTime(2026),
       );
       expect(r.status, SlipStatus.needsReview);
-      expect(r.reviewReasons, containsAll([
-        ReviewReason.missingAmount,
-        ReviewReason.noReference,
-        ReviewReason.missingTime,
-      ]));
+      expect(
+          r.reviewReasons,
+          containsAll([
+            ReviewReason.missingAmount,
+            ReviewReason.noReference,
+            ReviewReason.missingTime,
+          ]));
     });
     test('known reference is skipped as duplicate; ambiguous is flagged', () {
       final dup = SlipImportPlanner.plan(

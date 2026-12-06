@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../main.dart' show languageNotifier;
+import '../services/quick_add_parser.dart';
+import '../services/receipt_items_parser.dart';
+import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
 import '../widgets/scramble_text.dart';
@@ -41,7 +45,9 @@ class SlipPrefill {
     this.imageBytes,
     this.message,
     this.isError = false,
+    this.rawText,
   });
+  final String? rawText;
   final String? title;
   final double? amount;
   final DateTime? date;
@@ -79,6 +85,8 @@ Future<void> showAddTransactionSheet(
   required Future<void> Function(NewTransaction tx) onSave,
   Future<SlipPrefill?> Function(SlipReadRequest request)? readSlip,
   TxKind initialKind = TxKind.expense,
+  SmartMemory? memory,
+  Set<String> existingReferences = const {},
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -93,6 +101,8 @@ Future<void> showAddTransactionSheet(
       onSave: onSave,
       readSlip: readSlip,
       initialKind: initialKind,
+      memory: memory ?? SmartMemory(),
+      existingReferences: existingReferences,
     ),
   );
 }
@@ -110,7 +120,11 @@ class _AddTransactionSheet extends StatefulWidget {
     required this.onSave,
     required this.readSlip,
     required this.initialKind,
+    required this.memory,
+    required this.existingReferences,
   });
+  final SmartMemory memory;
+  final Set<String> existingReferences;
   final List<SheetOption> categories;
   final List<SheetOption> payments;
   final Future<void> Function(NewTransaction) onSave;
@@ -148,11 +162,141 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
   String? _suggestedTitle;
   String? _suggestedReference;
 
+  // ---- smart add ----------------------------------------------------
+  final _quick = TextEditingController();
+  QuickAddResult? _quickResult;
+  _Src _titleSrc = _Src.none;
+  _Src _amountSrc = _Src.none;
+  _Src _categorySrc = _Src.none;
+  _Src _paymentSrc = _Src.none;
+  List<MemoryEntry> _titleSuggestions = const [];
+  MemoryEntry? _matched;
+  List<ReceiptItem> _receiptItems = const [];
+  bool _slipDuplicate = false;
+  late final List<_Shortcut> _shortcuts = _buildShortcuts();
+
+  List<_Shortcut> _buildShortcuts() {
+    final m = widget.memory;
+    final now = DateTime.now();
+    final seen = <String>{};
+    final out = <_Shortcut>[];
+    void add(MemoryEntry e, IconData icon) {
+      if (out.length >= 10 || !seen.add(e.key)) return;
+      out.add(_Shortcut(e, icon));
+    }
+
+    for (final e in m.favorites()) {
+      add(e, Icons.star_rounded);
+    }
+    for (final r in m.recurring(now)) {
+      add(r.entry, Icons.event_repeat_rounded);
+    }
+    for (final e in m.forNow(now)) {
+      add(e, Icons.schedule_rounded);
+    }
+    for (final e in m.frequent()) {
+      add(e, Icons.local_fire_department_rounded);
+    }
+    for (final e in m.recentlyUsed()) {
+      add(e, Icons.history_rounded);
+    }
+    return out;
+  }
+
+  bool _hasCategory(String? name) =>
+      name != null && widget.categories.any((c) => c.name == name);
+  bool _hasPayment(String? name) =>
+      name != null && widget.payments.any((p) => p.name == name);
+
+  /// Copies a remembered item into the form (title, last price, category,
+  /// payment). Nothing is saved: the user can still change every field.
+  void _applyEntry(MemoryEntry e) {
+    setState(() {
+      if (_kind != TxKind.transfer) {
+        _kind = e.isExpense ? TxKind.expense : TxKind.income;
+      }
+      _title.text = e.title;
+      _titleSrc = _Src.history;
+      _amount.text = (e.lastAmountSatang / 100).toStringAsFixed(2);
+      _amountSrc = _Src.history;
+      if (_hasCategory(e.category)) {
+        _category = e.category;
+        _categorySrc = _Src.history;
+      }
+      if (_hasPayment(e.payment)) {
+        _payment = e.payment;
+        _paymentSrc = _Src.history;
+      }
+      _titleError = null;
+      _amountError = null;
+      _refreshTitleHints();
+    });
+  }
+
+  void _refreshTitleHints() {
+    final text = _title.text.trim();
+    _matched = text.isEmpty ? null : widget.memory.find(text);
+    _titleSuggestions = text.isEmpty
+        ? const []
+        : [
+            for (final e in widget.memory.suggest(text))
+              if (e.key != SmartMemory.normalize(text)) e,
+          ];
+  }
+
+  void _onQuickChanged(String text) {
+    setState(() {
+      _quickResult = text.trim().isEmpty
+          ? null
+          : QuickAddParser.parse(
+              text,
+              memory: widget.memory,
+              categories: [for (final c in widget.categories) c.name],
+            );
+    });
+  }
+
+  void _applyQuick() {
+    final r = _quickResult;
+    if (r == null || !r.isUsable) return;
+    setState(() {
+      if (_kind != TxKind.transfer && r.isExpense != null) {
+        _kind = r.isExpense! ? TxKind.expense : TxKind.income;
+      }
+      _title.text = r.title;
+      _titleSrc = _Src.quick;
+      _amount.text = r.amount!.toStringAsFixed(2);
+      _amountSrc = _Src.quick;
+      if (r.date != null) {
+        _date = r.date!;
+        _dateEdited = true;
+        if (r.hasTime) _timeEdited = true;
+      }
+      if (_hasCategory(r.category)) {
+        _category = r.category;
+        _categorySrc = r.categoryFromMemory ? _Src.history : _Src.quick;
+      }
+      if (_hasPayment(r.payment)) {
+        _payment = r.payment;
+        _paymentSrc = _Src.history;
+      }
+      _quick.clear();
+      _quickResult = null;
+      _titleError = null;
+      _amountError = null;
+      _refreshTitleHints();
+    });
+    FocusScope.of(context).unfocus();
+  }
+
+  String _normalizeRef(String r) => r.trim().toUpperCase();
+
   @override
   void dispose() {
     _amount.dispose();
     _title.dispose();
     _reference.dispose();
+    _quick.dispose();
     super.dispose();
   }
 
@@ -185,6 +329,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           (_title.text.trim().isEmpty || _title.text == _suggestedTitle)) {
         _suggestedTitle = r.title;
         _title.text = r.title!;
+        _titleSrc = _Src.slip;
       }
       if (r.reference != null &&
           (_reference.text.trim().isEmpty ||
@@ -192,8 +337,35 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         _suggestedReference = r.reference;
         _reference.text = r.reference!;
       }
-      if (r.amount != null) _amount.text = r.amount!.toStringAsFixed(2);
+      if (r.amount != null) {
+        _amount.text = r.amount!.toStringAsFixed(2);
+        _amountSrc = _Src.slip;
+      }
+      // A slip names the payee: let the user's own history say how they
+      // usually file that payee.
+      final known = _title.text.trim().isEmpty
+          ? null
+          : (widget.memory.find(_title.text) ??
+              widget.memory.suggest(_title.text, limit: 1).firstOrNull);
+      if (known != null) {
+        if (_hasCategory(known.category) && _categorySrc == _Src.none) {
+          _category = known.category;
+          _categorySrc = _Src.history;
+        }
+        if (_hasPayment(known.payment) && _paymentSrc == _Src.none) {
+          _payment = known.payment;
+          _paymentSrc = _Src.history;
+        }
+      }
+      final ref = _normalizeRef(_reference.text);
+      final items = r.rawText == null
+          ? const <ReceiptItem>[]
+          : ReceiptItemsParser.parse(r.rawText!);
+      _refreshTitleHints();
       setState(() {
+        _receiptItems = items.length >= 2 ? items : const [];
+        _slipDuplicate =
+            ref.isNotEmpty && widget.existingReferences.contains(ref);
         _slipImage = r.imageBytes ?? _slipImage;
         _date = r.date ?? _date;
         _slipMessage = r.message;
@@ -232,6 +404,24 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         _date = DateTime(_date.year, _date.month, _date.day, t.hour, t.minute));
   }
 
+  /// Remembers what was just saved. Best effort: a memory failure must
+  /// never turn a successful save into an error.
+  Future<void> _learn(double amount) async {
+    if (_kind == TxKind.transfer) return;
+    try {
+      widget.memory.learn(
+        title: _title.text,
+        amountSatang: (amount * 100).round(),
+        isExpense: _kind == TxKind.expense,
+        at: _date,
+        category: _category,
+        payment: _payment,
+        fromSlip: _slipImage != null || _titleSrc == _Src.slip,
+      );
+      await SmartMemoryStore.save(widget.memory);
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
     if (_saving || _reading) return;
     final satang = Money.parse(_amount.text.replaceAll(',', ''));
@@ -256,6 +446,28 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       HapticFeedback.lightImpact();
       return;
     }
+    final ref = _normalizeRef(_reference.text);
+    if (_kind != TxKind.transfer &&
+        ref.isNotEmpty &&
+        widget.existingReferences.contains(ref)) {
+      final again = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.copy_all_rounded),
+          title: Text(T.get('duplicateSaveTitle')),
+          content: Text(T.get('duplicateSaveBody')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(T.get('cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(T.get('saveAnyway'))),
+          ],
+        ),
+      );
+      if (again != true || !mounted) return;
+    }
     setState(() => _saving = true);
     try {
       await widget.onSave(NewTransaction(
@@ -268,6 +480,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         payment: _payment,
         toPayment: _toPayment,
       ));
+      unawaited(_learn(amount));
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (!mounted) return;
@@ -387,12 +600,17 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                       border: InputBorder.none,
                       isDense: true,
                     ),
-                    onChanged: (_) => setState(() => _amountError = null),
+                    onChanged: (_) => setState(() {
+                      _amountError = null;
+                      _amountSrc = _Src.none;
+                    }),
                   ),
                 ),
               ),
             ],
           ),
+          _srcBadge(_amountSrc),
+          _priceHints(),
           if (_amountError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -501,13 +719,388 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     );
   }
 
+  // ---- smart add pieces ----------------------------------------------
+
+  /// Says where a filled-in value came from, so a suggestion is never
+  /// mistaken for something the user typed or the slip printed.
+  Widget _srcBadge(_Src src, {bool pad = true}) {
+    if (src == _Src.none) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, key, color) = switch (src) {
+      _Src.history => (
+          Icons.auto_awesome_rounded,
+          'srcHistory',
+          scheme.tertiary
+        ),
+      _Src.slip => (Icons.document_scanner_rounded, 'srcSlip', scheme.primary),
+      _Src.quick => (Icons.bolt_rounded, 'srcQuick', scheme.secondary),
+      _Src.none => (Icons.circle, '', scheme.primary),
+    };
+    return Padding(
+      padding: EdgeInsets.only(top: pad ? 6 : 0, bottom: pad ? 0 : 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment:
+            pad ? MainAxisAlignment.center : MainAxisAlignment.start,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(T.get(key),
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickAddBar() {
+    final scheme = Theme.of(context).colorScheme;
+    final r = _quickResult;
+    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
+    Widget chip(IconData icon, String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: _color.withValues(alpha: .1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 14, color: _color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _color)),
+            ),
+          ]),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _quick,
+          enabled: !_saving && !_reading,
+          textInputAction: TextInputAction.done,
+          onChanged: _onQuickChanged,
+          onSubmitted: (_) => _applyQuick(),
+          decoration: InputDecoration(
+            hintText: T.get('quickAddHint'),
+            hintStyle: const TextStyle(fontSize: 13),
+            prefixIcon: Icon(Icons.bolt_rounded, color: _color),
+            isDense: true,
+            filled: true,
+            fillColor: scheme.surfaceContainerHighest.withValues(alpha: .5),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none),
+            suffixIcon: r != null && r.isUsable
+                ? IconButton(
+                    tooltip: T.get('quickAddUse'),
+                    onPressed: _applyQuick,
+                    icon: Icon(Icons.check_circle_rounded, color: _color),
+                  )
+                : null,
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: r == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: r.isUsable
+                      ? Wrap(spacing: 6, runSpacing: 6, children: [
+                          chip(Icons.edit_outlined, r.title),
+                          chip(Icons.payments_outlined,
+                              '${Money.symbol}${r.amount!.toStringAsFixed(2)}'),
+                          if (r.date != null)
+                            chip(
+                                Icons.calendar_today_outlined,
+                                r.hasTime
+                                    ? DateFormat.yMMMd(locale)
+                                        .add_Hm()
+                                        .format(r.date!)
+                                    : DateFormat.yMMMd(locale).format(r.date!)),
+                          if (r.category != null)
+                            chip(
+                                r.categoryFromMemory
+                                    ? Icons.auto_awesome_rounded
+                                    : Icons.label_outline,
+                                r.category!),
+                        ])
+                      : Text(T.get('quickAddNotUnderstood'),
+                          style: TextStyle(
+                              fontSize: 12, color: scheme.onSurfaceVariant)),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// Favourites, regulars that are due, habits for this time, frequent and
+  /// recent items from the user's own history: one tap fills the form.
+  Widget _shortcutRow() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(T.get('smartShortcuts'),
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _shortcuts.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final sc = _shortcuts[i];
+                return Semantics(
+                  button: true,
+                  label: sc.entry.title,
+                  child: GestureDetector(
+                    onTap: _saving ? null : () => _applyEntry(sc.entry),
+                    onLongPress: () {
+                      setState(() {
+                        widget.memory.toggleFavorite(sc.entry.key);
+                      });
+                      SmartMemoryStore.save(widget.memory);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Row(children: [
+                        Icon(sc.icon,
+                            size: 16,
+                            color: sc.entry.favorite
+                                ? Colors.amber.shade700
+                                : _color),
+                        const SizedBox(width: 6),
+                        Text(sc.entry.title,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 6),
+                        Text(
+                            '${Money.symbol}${(sc.entry.lastAmountSatang / 100).toStringAsFixed(0)}',
+                            style: TextStyle(
+                                fontSize: 12, color: scheme.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Matching remembered items while the title is typed.
+  Widget _titleSuggestionList() {
+    if (_titleSuggestions.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(children: [
+        for (final e in _titleSuggestions)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _saving ? null : () => _applyEntry(e),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Row(children: [
+                Icon(Icons.auto_awesome_rounded,
+                    size: 15, color: scheme.tertiary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(e.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (e.category != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(e.category!,
+                        style: TextStyle(
+                            fontSize: 11, color: scheme.onSurfaceVariant)),
+                  ),
+                Text(
+                    '${Money.symbol}${(e.lastAmountSatang / 100).toStringAsFixed(0)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// Last and most frequent price of the matched item, plus a warning when
+  /// the typed amount is far from what it usually costs.
+  Widget _priceHints() {
+    final e = _matched;
+    if (e == null || _kind == TxKind.transfer) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final last = e.lastAmountSatang;
+    final frequent = e.frequentPriceSatang;
+    final typedSatang = Money.parse(_amount.text.replaceAll(',', ''));
+    final check =
+        typedSatang == null ? null : widget.memory.checkPrice(e, typedSatang);
+
+    Widget price(String labelKey, int satang) => ActionChip(
+          visualDensity: VisualDensity.compact,
+          label: Text(
+              '${T.get(labelKey)} ${Money.symbol}${(satang / 100).toStringAsFixed(satang % 100 == 0 ? 0 : 2)}',
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: _color)),
+          side: BorderSide(color: _color.withValues(alpha: .35)),
+          backgroundColor: _color.withValues(alpha: .07),
+          onPressed: () => setState(() {
+            _amount.text = (satang / 100).toStringAsFixed(2);
+            _amountSrc = _Src.history;
+            _amountError = null;
+          }),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(children: [
+        Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+          if (last > 0) price('priceLast', last),
+          if (frequent != null && frequent != last)
+            price('priceFrequent', frequent),
+        ]),
+        if (check != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.warning_amber_rounded, size: 16, color: scheme.error),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  T
+                      .get(check.verdict == PriceVerdict.high
+                          ? 'priceHigh'
+                          : 'priceLow')
+                      .replaceAll('{amount}',
+                          '${Money.symbol}${(check.typicalSatang / 100).toStringAsFixed(0)}'),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.error),
+                ),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  /// Product lines read from a receipt photo (read-only; shown so the user
+  /// can check the total and borrow a name).
+  Widget _receiptCard() {
+    final scheme = Theme.of(context).colorScheme;
+    final sum = _receiptItems.fold<double>(0, (a, i) => a + i.total);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.receipt_long_rounded, size: 16, color: _color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(T.get('receiptItems'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                final first = _receiptItems.first.name;
+                _title.text = _receiptItems.length > 1
+                    ? '$first +${_receiptItems.length - 1}'
+                    : first;
+                _titleSrc = _Src.slip;
+                _refreshTitleHints();
+              }),
+              child: Text(T.get('receiptUseName')),
+            ),
+          ]),
+          for (final i in _receiptItems)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [
+                SizedBox(
+                  width: 30,
+                  child: Text('${i.quantity}×',
+                      style: TextStyle(
+                          fontSize: 12, color: scheme.onSurfaceVariant)),
+                ),
+                Expanded(
+                  child: Text(i.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13)),
+                ),
+                Text('${Money.symbol}${i.total.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          const Divider(height: 14),
+          Row(children: [
+            Expanded(
+              child: Text(T.get('receiptSum'),
+                  style:
+                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            ),
+            Text('${Money.symbol}${sum.toStringAsFixed(2)}',
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          ]),
+        ],
+      ),
+    );
+  }
+
   Widget _categoryPicker() => Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           for (final c in widget.categories)
-            _chip(c, c.name == _category,
-                () => setState(() => _category = c.name)),
+            _chip(
+                c,
+                c.name == _category,
+                () => setState(() {
+                      _category = c.name;
+                      _categorySrc = _Src.none;
+                    })),
         ],
       );
 
@@ -517,7 +1110,12 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         children: [
           for (final p in widget.payments)
             _chip(
-                p, p.name == _payment, () => setState(() => _payment = p.name)),
+                p,
+                p.name == _payment,
+                () => setState(() {
+                      _payment = p.name;
+                      _paymentSrc = _Src.none;
+                    })),
         ],
       );
 
@@ -643,6 +1241,14 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _kindTabs(),
+                  if (!transfer) ...[
+                    const SizedBox(height: 12),
+                    _quickAddBar(),
+                    if (_shortcuts.isNotEmpty &&
+                        _title.text.isEmpty &&
+                        _amount.text.isEmpty)
+                      _shortcutRow(),
+                  ],
                   const SizedBox(height: 14),
                   _amountHero(),
                   if (widget.readSlip != null) ...[
@@ -654,13 +1260,20 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     controller: _title,
                     enabled: !_saving,
                     textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() => _titleError = null),
+                    onChanged: (_) => setState(() {
+                      _titleError = null;
+                      _titleSrc = _Src.none;
+                      _refreshTitleHints();
+                    }),
                     decoration: _field(
                       T.get(transfer ? 'optionalNote' : 'titleLabel'),
                       transfer ? Icons.notes : Icons.edit_outlined,
                       error: _titleError,
                     ),
                   ),
+                  _srcBadge(_titleSrc),
+                  if (!transfer) _titleSuggestionList(),
+                  if (_receiptItems.isNotEmpty) _receiptCard(),
                   const SizedBox(height: 12),
                   Row(children: [
                     _pill(Icons.calendar_today_outlined,
@@ -669,10 +1282,28 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     _pill(Icons.schedule, DateFormat.Hm(locale).format(_date),
                         _pickTime),
                   ]),
+                  if (_slipDuplicate)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(children: [
+                        Icon(Icons.warning_amber_rounded,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.error),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(T.get('slipDuplicate'),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.error)),
+                        ),
+                      ]),
+                    ),
                   if (!transfer) ...[
                     _label('categoryLabel'),
+                    _srcBadge(_categorySrc, pad: false),
                     _categoryPicker(),
                     _label('paymentLabel'),
+                    _srcBadge(_paymentSrc, pad: false),
                     _paymentPicker(),
                   ] else ...[
                     _label('transferBetweenAccounts'),
@@ -717,4 +1348,13 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       ),
     );
   }
+}
+
+/// Where a pre-filled value came from.
+enum _Src { none, history, slip, quick }
+
+class _Shortcut {
+  const _Shortcut(this.entry, this.icon);
+  final MemoryEntry entry;
+  final IconData icon;
 }

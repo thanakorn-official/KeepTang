@@ -12,6 +12,7 @@ import 'account_management_screen.dart';
 import '../onboarding/payment_accounts_screen.dart';
 import '../onboarding/slip_settings_screen.dart';
 import '../utils/l10n.dart';
+import 'smart_memory_screen.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
@@ -1039,6 +1040,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                   builder: (_) => const SlipSettingsScreen()),
+                            ),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          ListTile(
+                            leading: const Icon(Icons.psychology_outlined),
+                            title: ScrambleText(T.get('smartMemory')),
+                            subtitle: _oneLine(T.get('setDescSmartMemory')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const SmartMemoryScreen()),
                             ),
                           ),
                           const Divider(height: 1, indent: 56),

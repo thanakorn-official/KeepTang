@@ -17,6 +17,7 @@ import '../models/transaction_model.dart';
 import '../main.dart';
 import '../services/guest_service.dart';
 import '../services/slip_inbox_service.dart';
+import '../services/smart_memory_service.dart';
 import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
 import '../utils/l10n.dart';
@@ -2650,6 +2651,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 referenceNumber),
                             'updatedAt': DateTime.now().toIso8601String(),
                           });
+                          unawaited(_learnFromEdit(
+                            tx,
+                            title: title.trim(),
+                            amount: amount != null && amount.isFinite
+                                ? amount
+                                : tx.amount,
+                            date: transactionDate,
+                            category: selectedCategory,
+                            payment: selectedPaymentMethod,
+                          ));
                           if (!ctx.mounted) return;
                           if (ModalRoute.of(ctx)?.isCurrent == true) {
                             Navigator.pop(ctx);
@@ -3350,11 +3361,66 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// One sheet for expense, income and transfer (see add_transaction_sheet).
-  void _showAddTransactionSheet(BuildContext context,
-      {TxKind kind = TxKind.expense}) {
+  /// What the app has learned from saved transactions. Built from history
+  /// the first time, then kept up to date as transactions are saved.
+  Future<SmartMemory> _loadMemory() async {
+    try {
+      final memory = await SmartMemoryStore.load();
+      if (!memory.bootstrapped) {
+        memory.learnFromHistory(_cachedAvailableTransactions);
+        await SmartMemoryStore.save(memory);
+      }
+      return memory;
+    } catch (error) {
+      debugPrint('Could not load the smart memory: $error');
+      return SmartMemory();
+    }
+  }
+
+  /// An edit replaces what was learned from the old values.
+  Future<void> _learnFromEdit(
+    TransactionModel old, {
+    required String title,
+    required double amount,
+    required DateTime date,
+    required String category,
+    required String payment,
+  }) async {
+    try {
+      if (old.category == 'transfer') return;
+      final memory = await _loadMemory();
+      memory.unlearn(
+        title: old.title,
+        amountSatang: (old.amount * 100).round(),
+        at: old.date,
+      );
+      memory.learn(
+        title: title,
+        amountSatang: (amount * 100).round(),
+        isExpense: old.isExpense,
+        at: date,
+        category: category,
+        payment: payment,
+      );
+      await SmartMemoryStore.save(memory);
+    } catch (error) {
+      debugPrint('Could not update the smart memory: $error');
+    }
+  }
+
+  Future<void> _showAddTransactionSheet(BuildContext context,
+      {TxKind kind = TxKind.expense}) async {
+    final memory = await _loadMemory();
+    if (!context.mounted) return;
+    final references = <String>{
+      for (final tx in _cachedAvailableTransactions)
+        if (tx.referenceNumber.isNotEmpty) tx.referenceNumber.toUpperCase(),
+    };
     showAddTransactionSheet(
       context,
       initialKind: kind,
+      memory: memory,
+      existingReferences: references,
       categories: [
         for (final name in _categoryIcons.keys)
           SheetOption(name, _iconOf(name), _colorOf(name)),
@@ -3384,6 +3450,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   keepTime: request.timeEdited,
                 ),
                 message: message,
+                rawText: result.rawText,
                 isError: message.startsWith(T.get('slipOcrNoAmount')) ||
                     message.startsWith(T.get('slipOcrFailed')),
               );

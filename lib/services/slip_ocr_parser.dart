@@ -9,6 +9,7 @@ class SlipOcrResult {
     this.hasSlipHint = false,
     this.referenceConfidence = 0,
     this.timestampConfidence = 0,
+    this.rawText,
   });
 
   final String? title;
@@ -20,6 +21,10 @@ class SlipOcrResult {
   final bool hasSlipHint;
   final int referenceConfidence;
   final int timestampConfidence;
+
+  /// The text this was read from (kept in memory only, never logged);
+  /// used to look for receipt line items.
+  final String? rawText;
 
   String? get referenceNumber => transactionNumber;
   bool get hasTruncatedReference => transactionNumber?.endsWith('…') ?? false;
@@ -62,6 +67,9 @@ class SlipOcrParser {
       looksLikeTransferSlip:
           primary.looksLikeTransferSlip || fallback.looksLikeTransferSlip,
       hasSlipHint: primary.hasSlipHint || fallback.hasSlipHint,
+      rawText: (fallback.rawText?.length ?? 0) > (primary.rawText?.length ?? 0)
+          ? fallback.rawText
+          : primary.rawText,
     );
   }
 
@@ -423,6 +431,7 @@ class SlipOcrParser {
         transactionNumber: order.reference,
         referenceConfidence: order.reference == null ? 0 : 4,
         timestampConfidence: timestamp?.confidence ?? 0,
+        rawText: text,
         hasSlipHint: true,
         looksLikeTransferSlip: amount != null,
       );
@@ -459,6 +468,7 @@ class SlipOcrParser {
       referenceConfidence:
           labeledReference?.confidence ?? (reference == null ? 0 : 1),
       timestampConfidence: timestamp?.confidence ?? 0,
+      rawText: text,
       hasSlipHint: hasTransferConfirmation || hasBankName || hasWalletName,
       looksLikeTransferSlip: amount != null &&
           ((hasTransferConfirmation && (date != null || reference != null)) ||

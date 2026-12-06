@@ -21,6 +21,7 @@ class GuestService {
   static const _customSettingKeys = [
     'app_payment_accounts_v2',
     'app_balance_ledger_v2',
+    'app_smart_memory_v1',
     'app_category_kinds',
     'app_onboarding_completed',
     _categoriesKey,

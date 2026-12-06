@@ -24,8 +24,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('Reading'), findsOneWidget);
-    final bar = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator));
+    final bar = tester
+        .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
     expect(bar.value, .4);
     expect(tester.takeException(), isNull);
   });
@@ -38,8 +38,8 @@ void main() {
         name: name,
         bankName: 'KBank',
         balanceSatang: sat);
-    await tester.pumpWidget(
-        host(AccountDonut(accounts: [d('1', 'Main', 10000), d('2', 'Save', 30000)])));
+    await tester.pumpWidget(host(AccountDonut(
+        accounts: [d('1', 'Main', 10000), d('2', 'Save', 30000)])));
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('25%  '), findsOneWidget);
     await tester.pumpWidget(host(AccountDonut(accounts: [d('1', 'Zero', 0)])));
@@ -138,7 +138,8 @@ void sheetTests() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('add sheet validates amount and title, then saves with the reference',
+  testWidgets(
+      'add sheet validates amount and title, then saves with the reference',
       (tester) async {
     final saved = <NewTransaction>[];
     await open(tester, saved);
@@ -148,9 +149,10 @@ void sheetTests() {
     expect(find.text(T.get('titleRequired')), findsOneWidget);
     expect(saved, isEmpty);
 
-    await tester.enterText(find.byType(TextField).at(0), '120.50');
-    await tester.enterText(find.byType(TextField).at(1), 'Lunch');
-    await tester.enterText(find.byType(TextField).at(2), 'ref123abc');
+    // Field 0 is the quick-add bar.
+    await tester.enterText(find.byType(TextField).at(1), '120.50');
+    await tester.enterText(find.byType(TextField).at(2), 'Lunch');
+    await tester.enterText(find.byType(TextField).at(3), 'ref123abc');
     await tester.tap(find.text(T.get('save')));
     await tester.pumpAndSettle();
     expect(saved.single.amount, 120.5);

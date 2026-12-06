@@ -60,7 +60,10 @@ void main() {
       {'id': 'a1', 'ownerScope': 'guest:g', 'name': 'K'}
     ]);
     final store = FakeStore(
-      guestTx: {'t1': tx('a', 10), 't2': tx('b', 20, date: '2026-06-11T10:00:00')},
+      guestTx: {
+        't1': tx('a', 10),
+        't2': tx('b', 20, date: '2026-06-11T10:00:00')
+      },
       guestSet: {
         'app_categories_list': jsonEncode(['อาหาร']),
         'app_payment_accounts_v2': accounts,
@@ -71,7 +74,9 @@ void main() {
     expect(report.outcome, MigrationOutcome.success);
     expect(report.copied, 2);
     expect(store.memberTx.keys, containsAll(['t1', 't2']));
-    expect(jsonDecode(store.memberSet['app_payment_accounts_v2']!)[0]['ownerScope'],
+    expect(
+        jsonDecode(store.memberSet['app_payment_accounts_v2']!)[0]
+            ['ownerScope'],
         'member:u');
     // Guest data is untouched.
     expect(store.guestTx.length, 2);
@@ -88,12 +93,14 @@ void main() {
     expect(store.memberTx.length, 1);
   });
 
-  test('skips equivalent records already in the account (different id)', () async {
+  test('skips equivalent records already in the account (different id)',
+      () async {
     final store = FakeStore(
       guestTx: {'g1': tx('a', 10, ref: 'REF123456')},
       memberTx: {'m1': tx('a', 10, ref: 'ref-123456')},
     );
-    final r = await GuestMigrationService(store, memberScope: 'member:u').migrate();
+    final r =
+        await GuestMigrationService(store, memberScope: 'member:u').migrate();
     expect(r.duplicates, 1);
     expect(store.memberTx.keys, ['m1']);
   });
@@ -123,8 +130,9 @@ void main() {
   });
 
   test('empty guest reports nothingToMigrate', () async {
-    final r = await GuestMigrationService(FakeStore(guestTx: {}), memberScope: 'm')
-        .migrate();
+    final r =
+        await GuestMigrationService(FakeStore(guestTx: {}), memberScope: 'm')
+            .migrate();
     expect(r.outcome, MigrationOutcome.nothingToMigrate);
   });
 
