@@ -1,5 +1,6 @@
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -209,10 +210,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  /// Scrolling down hides the top bar and floating buttons; they return the
+  /// moment the page stops, and always while the page moves up.
   void _handleDashboardScroll() {
-    _chromeHidden.value = true;
+    final position = _dashboardScrollController.position;
+    final direction = position.userScrollDirection;
+    if (direction == ScrollDirection.forward ||
+        _selectedTransactionIds.isNotEmpty) {
+      _chromeHidden.value = false;
+    } else if (direction == ScrollDirection.reverse && position.pixels > 8) {
+      _chromeHidden.value = true;
+    }
     _floatingActionsTimer?.cancel();
-    _floatingActionsTimer = Timer(const Duration(milliseconds: 600), () {
+    _floatingActionsTimer = Timer(const Duration(milliseconds: 120), () {
       if (!mounted) return;
       _chromeHidden.value = false;
     });
@@ -4098,6 +4108,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String? paymentScope,
     required Widget paymentSelector,
     double? profileBalance,
+    double topInset = 0,
   }) {
     final isSelecting = _selectedTransactionIds.isNotEmpty;
     if (!identical(_cachedAccountSource, allTransactions) ||
@@ -4202,6 +4213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // exactly as far as the finger does (nothing collapses mid-drag).
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        SliverToBoxAdapter(child: SizedBox(height: topInset)),
         SliverToBoxAdapter(
             child: _buildUserProfileHeader(currentBalance: profileBalance)),
         SliverToBoxAdapter(child: paymentSelector),
@@ -4209,8 +4221,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedSelectionHeader(
-              height: 76,
-              child: _buildSelectionBar(selectedNetLabel),
+              height: 76 + topInset,
+              child: Padding(
+                padding: EdgeInsets.only(top: topInset),
+                child: _buildSelectionBar(selectedNetLabel),
+              ),
             ),
           ),
         SliverToBoxAdapter(
@@ -4439,32 +4454,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
           },
           onPointerCancel: (_) => _focusedCategoryAtPointerDown = null,
           child: Scaffold(
-            appBar: AppBar(
-              title: ScrambleText(T.get('appTitle')),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.swap_horiz),
-                  tooltip: T.get('transferBetweenAccounts'),
-                  onPressed: () => _showTransferSheet(context),
+            extendBodyBehindAppBar: true,
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _chromeHidden,
+                builder: (context, hidden, child) => IgnorePointer(
+                  ignoring: hidden,
+                  child: AnimatedSlide(
+                    offset: hidden ? const Offset(0, -1) : Offset.zero,
+                    duration: Duration(milliseconds: hidden ? 180 : 140),
+                    curve: Curves.easeOutCubic,
+                    child: child,
+                  ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.settings),
-                  tooltip: T.get('settings'),
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (context) => const SettingsScreen()),
-                    );
-                    if (mounted) {
-                      setState(() => _selectedPaymentPage = 0);
-                    }
-                    _loadCustomSettings();
-                  },
+                child: AppBar(
+                  title: ScrambleText(T.get('appTitle')),
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.swap_horiz),
+                      tooltip: T.get('transferBetweenAccounts'),
+                      onPressed: () => _showTransferSheet(context),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.settings),
+                      tooltip: T.get('settings'),
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) => const SettingsScreen()),
+                        );
+                        if (mounted) {
+                          setState(() => _selectedPaymentPage = 0);
+                        }
+                        _loadCustomSettings();
+                      },
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
             body: SafeArea(
+              top: false,
               child: Column(
                 children: [
                   Expanded(
@@ -4472,12 +4504,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       stream: _transactionsStream,
                       initialData: widget.initialSnapshot,
                       builder: (context, snapshot) {
+                        // The bar floats over the page, so every body starts
+                        // below it and scrolls up underneath it.
+                        final topInset = MediaQuery.paddingOf(context).top;
                         final paymentSelector = _buildPaymentPageSelector(
                           _paymentIcons.keys.toList(),
                         );
                         if (snapshot.hasError && !snapshot.hasData) {
                           return Column(
                             children: [
+                              SizedBox(height: topInset),
                               _buildUserProfileHeader(currentBalance: null),
                               paymentSelector,
                               Expanded(
@@ -4488,7 +4524,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           );
                         }
                         if (!snapshot.hasData) {
-                          return const DashboardSkeletonBody();
+                          return Padding(
+                            padding: EdgeInsets.only(top: topInset),
+                            child: const DashboardSkeletonBody(),
+                          );
                         }
 
                         final querySnapshot = snapshot.data!;
@@ -4550,6 +4589,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 paymentScope: paymentScope,
                                 paymentSelector: paymentSelector,
                                 profileBalance: currentBalance,
+                                topInset: topInset,
                               ),
                             ),
                           ],
