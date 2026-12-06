@@ -249,6 +249,22 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   Future<void> _processPaths(List<(String, DateTime?)> files) =>
       _process(files.length, (i) async => files[i]);
 
+  final Set<String> _openFolders = {};
+  final Map<String, int> _folderShown = {};
+  DateTime _lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Repaints at most about twice a second: with thousands of slips a
+  /// rebuild per image made the whole list O(n^2) and froze the UI.
+  void _bump() {
+    final now = DateTime.now();
+    if (!mounted ||
+        now.difference(_lastPaint) < const Duration(milliseconds: 600)) {
+      return;
+    }
+    _lastPaint = now;
+    setState(() {});
+  }
+
   /// Reads [total] images one by one ([at] resolves the i-th file lazily so
   /// large photo ranges never sit in memory), with progress and cancel.
   Future<void> _process(
@@ -269,12 +285,14 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       if (_cancelRead) break;
       final f = await at(i);
       if (f == null) {
-        if (mounted) setState(() => _done++);
+        _done++;
+        _bump();
         _pub();
         continue;
       }
       final read = await SlipReaderService.read(f.$1);
-      if (mounted) setState(() => _done++);
+      _done++;
+      _bump();
       _pub();
       if (read == null) {
         _failed++;
@@ -314,7 +332,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       final item = _Item(plan, name, f.$1, read.rawText)
         ..category = _defaultCategory(plan.kind);
       _items.add(item);
-      if (mounted) setState(() {});
+      _bump();
     }
     if (mounted) setState(() => _reading = false);
     _pub();
@@ -1170,7 +1188,26 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                 '${key == skippedKey ? '' : ' · ${Money.format(groups[key]!.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
               ),
               childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              children: [for (final item in groups[key]!) _card(item)],
+              onExpansionChanged: (v) => setState(
+                  () => v ? _openFolders.add(key) : _openFolders.remove(key)),
+              // Closed folders build nothing; open ones page in 25 at a
+              // time so a thousand slips never mount at once.
+              children: !_openFolders.contains(key) &&
+                      !(key != skippedKey && groups[key]!.length <= 10)
+                  ? const []
+                  : [
+                      for (final item in groups[key]!
+                          .take(_folderShown[key] ?? 25))
+                        _card(item),
+                      if (groups[key]!.length > (_folderShown[key] ?? 25))
+                        TextButton.icon(
+                          onPressed: () => setState(() => _folderShown[key] =
+                              (_folderShown[key] ?? 25) + 25),
+                          icon: const Icon(Icons.expand_more_rounded),
+                          label: Text(
+                              '${groups[key]!.length - (_folderShown[key] ?? 25)}'),
+                        ),
+                    ],
             ),
           ),
         ),

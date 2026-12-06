@@ -124,6 +124,9 @@ class SlipPartyExtractor {
       r'|^จากวอลเล็ท|ทรูมันนี่|อาหาร|^\d|^\(',
       caseSensitive: false);
 
+  static final _kbankRef =
+      RegExp(r'(?<![A-Za-z0-9])0\d{8,9}[A-Za-z][A-Za-z0-9]{9,10}(?![A-Za-z0-9])');
+
   static String _cleanName(String line) => line
       // Digits and symbols are logo / masking noise glued to the name.
       .replaceAll(RegExp(r'[0-9๐-๙*_|~^\[\]{}()<>=+\\/:;"`!?#@·•]'), ' ')
@@ -211,6 +214,9 @@ class SlipPartyExtractor {
       final bank = detectBank(line);
       if (bank != null && bank != 'PromptPay') return bank;
     }
+    // K PLUS / MAKE print a 20-character reference (digits then letters)
+    // even when OCR loses the header logo.
+    if (_kbankRef.hasMatch(text)) return 'KBank';
     return null;
   }
 
