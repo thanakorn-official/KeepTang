@@ -317,6 +317,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Widget _scanBadge() {
     final scheme = Theme.of(context).colorScheme;
     return Positioned(
+      key: const ValueKey('scan-badge'),
       top: MediaQuery.paddingOf(context).top + kToolbarHeight + 4,
       right: 16,
       child: ValueListenableBuilder<SlipScanProgress>(
@@ -521,6 +522,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       child: Stack(
         children: [
           Positioned.fill(
+            key: const ValueKey('flow-body'),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: body,
@@ -529,6 +531,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           if (_importMounted && !_importVisible) _scanBadge(),
           if (_importMounted)
             Positioned.fill(
+              // Keyed: the badge above comes and goes, and without a key the
+              // import screen (and the scan it is running) would be matched
+              // by position to the wrong child and rebuilt from scratch.
+              key: ValueKey('import-host$_importId'),
               child: Offstage(
                 offstage: !_importVisible,
                 child: SlipImportScreen(

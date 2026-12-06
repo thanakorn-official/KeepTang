@@ -404,26 +404,31 @@ class AddCardTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color: scheme.primary.withValues(alpha: .5), width: 1.5),
-            color: scheme.primary.withValues(alpha: .06),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_circle_outline, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text(label,
-                  style: TextStyle(
-                      color: scheme.primary, fontWeight: FontWeight.w700)),
-            ],
+      // Its own Material, so the ink is painted (and clipped) with the tile
+      // instead of on the page behind the scrolling list.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                  color: scheme.primary.withValues(alpha: .5), width: 1.5),
+              color: scheme.primary.withValues(alpha: .06),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.add_circle_outline, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text(label,
+                    style: TextStyle(
+                        color: scheme.primary, fontWeight: FontWeight.w700)),
+              ],
+            ),
           ),
         ),
       ),

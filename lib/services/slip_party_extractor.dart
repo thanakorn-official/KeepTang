@@ -125,9 +125,11 @@ class SlipPartyExtractor {
       caseSensitive: false);
 
   static String _cleanName(String line) => line
-      .replaceAll('*', ' ')
-      .replaceFirst(_name, '')
+      // Digits and symbols are logo / masking noise glued to the name.
+      .replaceAll(RegExp(r'[0-9๐-๙*_|~^\[\]{}()<>=+\\/:;"`!?#@·•]'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceFirst(_name, '')
       .trim();
 
   static bool _nameLike(String line) =>

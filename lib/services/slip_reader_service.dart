@@ -64,6 +64,8 @@ class SlipReaderService {
       // primary source whenever it exists: both the parsed fields and the
       // raw text (names, banks) come from it. The Latin text only fills in
       // what the Thai pass missed.
+      // A photo with (almost) no text is not a slip: skip the slow Thai pass.
+      if (text.trim().length < 12) return SlipReadResult(latin, text);
       List<String>? thaiTexts;
       try {
         thaiTexts = await ThaiSlipOcr.recognize(imagePath);

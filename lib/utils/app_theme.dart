@@ -10,6 +10,7 @@ class AppThemes {
       brightness: Brightness.light,
     ).copyWith(
       primary: primary,
+      onPrimary: Colors.white,
       secondary: secondary,
       surface: Colors.white,
     );
@@ -35,6 +36,7 @@ class AppThemes {
       brightness: Brightness.dark,
     ).copyWith(
       primary: primary,
+      onPrimary: Colors.white,
       secondary: secondary,
       surface: const Color(0xFF2C2C2E),
     );

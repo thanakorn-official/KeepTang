@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -22,6 +24,7 @@ import '../widgets/pen_writing_loader.dart';
 import 'onboarding_config.dart';
 import 'onboarding_state.dart';
 import 'slip_preview.dart';
+import '../widgets/pattern_background.dart';
 import 'steps/payment_sheet.dart';
 import 'onboarding_widgets.dart';
 import 'slip_permission_panel.dart';
@@ -285,6 +288,13 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         fallbackAt: f.$2 ?? DateTime.now(),
       );
       final name = f.$1.split(RegExp(r'[\\/]')).last;
+      if (kDebugMode) {
+        // Debug builds only: one line per slip so accuracy can be measured.
+        debugPrint('SLIPREAD\t$name\t${plan.status.name}\t${plan.amountSatang}'
+            '\t${plan.referenceNumber}\t${plan.at.toIso8601String()}'
+            '\t${plan.issuerBank}\t${plan.sender}\t${plan.recipient}'
+            '\t${plan.reviewReasons.map((r) => r.name).join(',')}');
+      }
       if (plan.status == SlipStatus.notSlip) {
         _items.add(_Item(plan, name, f.$1, read.rawText));
         continue;
@@ -1267,106 +1277,119 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         .where((i) => i.selected && !i.skipped && i.amountSatang != null)
         .length;
     final busy = _reading || _saving || _loadFailed;
-    return Scaffold(
-      appBar: AppBar(
-        title: ScrambleText(T.get('obImportTitle')),
-        leading: widget.onClose == null
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: widget.onClose,
-              ),
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _reading
-                ? Center(
-                    child: _loaderWithCancel(PenWritingLoader(
-                      label: T.get('obReadingSlips'),
-                      progress: _total == 0 ? null : _done / _total,
-                      detail: '$_done / $_total',
-                    )),
-                  )
-                : Column(
-                    children: [
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: busy ? null : _pickGallery,
-                              icon: const Icon(Icons.photo_library_outlined),
-                              label: ScrambleText(T.get('obGalleryImport')),
-                            ),
-                            const SizedBox(height: 12),
-                            _scanCard(busy),
-                            if (_error != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: ScrambleText(T.get(_error!),
-                                            style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error))),
-                                    if (_loadFailed)
-                                      TextButton(
-                                          onPressed: _load,
-                                          child:
-                                              ScrambleText(T.get('obRetry'))),
-                                  ]),
-                                ),
-                              ),
-                            if (!SlipReaderService.supported)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child:
-                                    ScrambleText(T.get('slipOcrUnsupported')),
-                              ),
-                            if (_items.isEmpty && !_reading)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 32),
-                                child: Center(
-                                    child: ScrambleText(T.get('obImportNone'))),
-                              ),
-                            if (_failed > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child:
-                                    Text('${T.get('slipOcrFailed')}: $_failed'),
-                              ),
-                            const SizedBox(height: 8),
-                            ..._folders(),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed:
-                                selectable == 0 || _saving ? null : _confirm,
-                            child: _saving
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.5))
-                                : Text(
-                                    '${T.get('obImportSave')} ($selectable)'),
-                          ),
-                        ),
-                      ),
-                    ],
+    return PatternBackground(
+        pattern: BgPattern.grid,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            title: ScrambleText(T.get('obImportTitle')),
+            leading: widget.onClose == null
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: widget.onClose,
                   ),
-      ),
-    );
+          ),
+          body: SafeArea(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _reading
+                    ? Center(
+                        child: _loaderWithCancel(PenWritingLoader(
+                          label: T.get('obReadingSlips'),
+                          progress: _total == 0 ? null : _done / _total,
+                          detail: '$_done / $_total',
+                        )),
+                      )
+                    : Column(
+                        children: [
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.all(16),
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: busy ? null : _pickGallery,
+                                  icon:
+                                      const Icon(Icons.photo_library_outlined),
+                                  label: ScrambleText(T.get('obGalleryImport')),
+                                ),
+                                const SizedBox(height: 12),
+                                _scanCard(busy),
+                                if (_error != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Row(children: [
+                                        Expanded(
+                                            child: ScrambleText(T.get(_error!),
+                                                style: TextStyle(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .error))),
+                                        if (_loadFailed)
+                                          TextButton(
+                                              onPressed: _load,
+                                              child: ScrambleText(
+                                                  T.get('obRetry'))),
+                                      ]),
+                                    ),
+                                  ),
+                                if (!SlipReaderService.supported)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: ScrambleText(
+                                        T.get('slipOcrUnsupported')),
+                                  ),
+                                if (_items.isEmpty && !_reading)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 32),
+                                    child: Center(
+                                        child: ScrambleText(
+                                            T.get('obImportNone'))),
+                                  ),
+                                if (_failed > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Text(
+                                        '${T.get('slipOcrFailed')}: $_failed'),
+                                  ),
+                                const SizedBox(height: 8),
+                                ..._folders(),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: selectable == 0 || _saving
+                                    ? null
+                                    : _confirm,
+                                child: _saving
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2.5))
+                                    : Text(
+                                        '${T.get('obImportSave')} ($selectable)'),
+                              ),
+                            ),
+                          ),
+                          if (widget.onNext != null)
+                            TextButton.icon(
+                              onPressed: _saving ? null : widget.onNext,
+                              icon: const Icon(Icons.arrow_forward, size: 18),
+                              label: Text(T.get('obNext')),
+                            ),
+                        ],
+                      ),
+          ),
+        ));
   }
 }

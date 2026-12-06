@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,11 +25,16 @@ Future<void> main() async {
 
   final savedLang = prefs.getString('selected_language') ?? 'th';
   languageNotifier.value = savedLang == 'en' ? 'en' : 'th';
+  // Dates and numbers follow the app language, not the device's.
+  await initializeDateFormatting('th');
+  await initializeDateFormatting('en');
+  Intl.defaultLocale = languageNotifier.value;
 
   final savedTheme = prefs.getString('app_theme_mode') ?? 'light';
   themeNotifier.value = savedTheme == 'dark' ? 'dark' : 'light';
 
   languageNotifier.addListener(() async {
+    Intl.defaultLocale = languageNotifier.value;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(
       'selected_language',
