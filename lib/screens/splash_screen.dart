@@ -16,6 +16,7 @@ import '../utils/l10n.dart';
 import 'account_screen.dart';
 import 'dashboard_screen.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/dashboard_skeleton.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -442,43 +443,46 @@ class _SplashScreenState extends State<SplashScreen> {
       theme.colorScheme.surfaceContainerHighest,
     );
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Center(
-          child: GestureDetector(
-            onTap: _hasError ? _retry : null,
-            child: !_showDonut
-                ? const SizedBox.square(dimension: 220)
-                : Hero(
-                    tag: 'keepTangDashboardPieChart',
-                    flightShuttleBuilder: _buildPieChartFlightShuttle,
-                    child: SizedBox.square(
-                      dimension: 220,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          PieChart(
-                            PieChartData(
-                              sectionsSpace: 2,
-                              centerSpaceRadius: 54,
-                              sections: sections,
-                            ),
-                            duration: const Duration(milliseconds: 360),
-                            curve: Curves.easeInOutCubic,
-                          ),
-                          IgnorePointer(
-                            child: SizedBox(
-                              width: 104,
-                              child: _buildLoadingCenter(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+    final chart = GestureDetector(
+      onTap: _hasError ? _retry : null,
+      child: Hero(
+        tag: 'keepTangDashboardPieChart',
+        flightShuttleBuilder: _buildPieChartFlightShuttle,
+        child: SizedBox.square(
+          dimension: 220,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  sectionsSpace: 2,
+                  centerSpaceRadius: 54,
+                  sections: sections,
+                ),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeInOutCubic,
+              ),
+              IgnorePointer(
+                child: SizedBox(
+                  width: 104,
+                  child: _buildLoadingCenter(context),
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+
+    // A finished workspace loads inside the dashboard's own layout, with the
+    // live balance chart in its place; anything else waits on a blank page.
+    if (_showDonut) return DashboardSkeleton(chart: chart);
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: GestureDetector(
+        onTap: _hasError ? _retry : null,
+        behavior: HitTestBehavior.opaque,
+        child: const SizedBox.expand(),
       ),
     );
   }

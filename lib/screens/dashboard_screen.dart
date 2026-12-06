@@ -19,10 +19,9 @@ import '../services/slip_inbox_service.dart';
 import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
 import '../utils/l10n.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/skeleton_loader.dart';
 import 'settings_screen.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -48,7 +47,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   final ScrollController _dashboardScrollController = ScrollController();
   Timer? _floatingActionsTimer;
-  bool _scrollChromeHidden = false;
+
+  /// Hides the floating buttons while scrolling. It is a notifier so a
+  /// scroll tick repaints only the buttons, never the whole dashboard.
+  final ValueNotifier<bool> _chromeHidden = ValueNotifier<bool>(false);
   final TextEditingController _searchController = TextEditingController();
   late final Stream<QuerySnapshot> _transactionsStream;
   QuerySnapshot? _cachedSnapshot;
@@ -202,18 +204,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _undoTimer?.cancel();
     _dashboardScrollController.removeListener(_handleDashboardScroll);
     _dashboardScrollController.dispose();
+    _chromeHidden.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   void _handleDashboardScroll() {
-    if (!_scrollChromeHidden) {
-      setState(() => _scrollChromeHidden = true);
-    }
+    _chromeHidden.value = true;
     _floatingActionsTimer?.cancel();
     _floatingActionsTimer = Timer(const Duration(milliseconds: 600), () {
-      if (!mounted || !_scrollChromeHidden) return;
-      setState(() => _scrollChromeHidden = false);
+      if (!mounted) return;
+      _chromeHidden.value = false;
     });
   }
 
@@ -4096,6 +4097,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<TransactionModel> allTransactions, {
     String? paymentScope,
     required Widget paymentSelector,
+    double? profileBalance,
   }) {
     final isSelecting = _selectedTransactionIds.isNotEmpty;
     if (!identical(_cachedAccountSource, allTransactions) ||
@@ -4196,7 +4198,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return CustomScrollView(
       controller: _dashboardScrollController,
+      // The profile header is part of the scroll content, so the page moves
+      // exactly as far as the finger does (nothing collapses mid-drag).
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        SliverToBoxAdapter(
+            child: _buildUserProfileHeader(currentBalance: profileBalance)),
         SliverToBoxAdapter(child: paymentSelector),
         if (isSelecting)
           SliverPersistentHeader(
@@ -4408,9 +4415,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
               secondChild: const SizedBox.shrink(),
-              crossFadeState: _scrollChromeHidden
-                  ? CrossFadeState.showSecond
-                  : CrossFadeState.showFirst,
+              crossFadeState: CrossFadeState.showFirst,
               duration: const Duration(milliseconds: 220),
               sizeCurve: Curves.easeInOutCubic,
             ),
@@ -4483,26 +4488,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           );
                         }
                         if (!snapshot.hasData) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SkeletonPulse(
-                                  child: AppLogo(size: 76),
-                                ),
-                                const SizedBox(height: 16),
-                                ScrambleText(
-                                  T.get('loading'),
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
+                          return const DashboardSkeletonBody();
                         }
 
                         final querySnapshot = snapshot.data!;
@@ -4558,28 +4544,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         );
                         return Column(
                           children: [
-                            AnimatedSize(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeInOutCubic,
-                              alignment: Alignment.topCenter,
-                              child: AnimatedOpacity(
-                                opacity: _scrollChromeHidden ? 0 : 1,
-                                duration: const Duration(milliseconds: 180),
-                                child: _scrollChromeHidden
-                                    ? const SizedBox(
-                                        width: double.infinity,
-                                        height: 0,
-                                      )
-                                    : _buildUserProfileHeader(
-                                        currentBalance: currentBalance,
-                                      ),
-                              ),
-                            ),
                             Expanded(
                               child: _buildContent(
                                 allTransactions,
                                 paymentScope: paymentScope,
                                 paymentSelector: paymentSelector,
+                                profileBalance: currentBalance,
                               ),
                             ),
                           ],
@@ -4590,37 +4560,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-            floatingActionButton: IgnorePointer(
-              ignoring: _scrollChromeHidden,
-              child: AnimatedSlide(
-                offset:
-                    _scrollChromeHidden ? const Offset(0, 1.3) : Offset.zero,
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeInOutCubic,
-                child: AnimatedOpacity(
-                  opacity: _scrollChromeHidden ? 0 : 1,
-                  duration: const Duration(milliseconds: 180),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      FloatingActionButton(
-                        heroTag: 'addFromSlipFab',
-                        tooltip: T.get('scanSlip'),
-                        onPressed: _showSlipInboxSheet,
-                        child: const Icon(Icons.document_scanner_outlined),
-                      ),
-                      const SizedBox(height: 12),
-                      FloatingActionButton(
-                        heroTag: 'addTransactionFab',
-                        onPressed: () => _showAddTransactionSheet(context),
-                        child: const Icon(Icons.add),
-                      ),
-                      if (_undoTransaction != null) ...[
-                        const SizedBox(height: 10),
-                        _buildUndoNotice(_undoTransaction!),
+            floatingActionButton: ValueListenableBuilder<bool>(
+              valueListenable: _chromeHidden,
+              builder: (context, hidden, _) => IgnorePointer(
+                ignoring: hidden,
+                child: AnimatedSlide(
+                  offset: hidden ? const Offset(0, 1.3) : Offset.zero,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeInOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: hidden ? 0 : 1,
+                    duration: const Duration(milliseconds: 180),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        FloatingActionButton(
+                          heroTag: 'addFromSlipFab',
+                          tooltip: T.get('scanSlip'),
+                          onPressed: _showSlipInboxSheet,
+                          child: const Icon(Icons.document_scanner_outlined),
+                        ),
+                        const SizedBox(height: 12),
+                        FloatingActionButton(
+                          heroTag: 'addTransactionFab',
+                          onPressed: () => _showAddTransactionSheet(context),
+                          child: const Icon(Icons.add),
+                        ),
+                        if (_undoTransaction != null) ...[
+                          const SizedBox(height: 10),
+                          _buildUndoNotice(_undoTransaction!),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
