@@ -27,6 +27,7 @@ Future<PaymentDraft?> showPaymentSheet(
   required PaymentValidator validator,
   bool lockName = false,
   bool lockBalance = false,
+  bool allowNegative = false,
 }) {
   return showSafeSheet<PaymentDraft>(
     context: context,
@@ -37,6 +38,7 @@ Future<PaymentDraft?> showPaymentSheet(
       validator: validator,
       lockName: lockName,
       lockBalance: lockBalance,
+      allowNegative: allowNegative,
     ),
   );
 }
@@ -47,11 +49,16 @@ class _PaymentSheet extends StatefulWidget {
     required this.validator,
     required this.lockName,
     required this.lockBalance,
+    required this.allowNegative,
   });
   final PaymentDraft? initial;
   final PaymentValidator validator;
   final bool lockName;
   final bool lockBalance;
+
+  /// Only an old account taken over from its transactions may open with a
+  /// negative balance (what it already had); a new account starts at 0+.
+  final bool allowNegative;
 
   @override
   State<_PaymentSheet> createState() => _PaymentSheetState();
@@ -240,8 +247,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             TextField(
               controller: _balance,
               enabled: !widget.lockBalance,
-              keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true, signed: true),
+              keyboardType: TextInputType.numberWithOptions(
+                  decimal: true, signed: widget.allowNegative),
               textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _submit(),

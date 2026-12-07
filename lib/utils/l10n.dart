@@ -433,8 +433,7 @@ class T {
       'obLegacyHint': 'แตะเพื่อแปลงเป็นบัญชีที่มียอดคงเหลือ',
       'obLegacyBalance': 'ยอดเดิมจากรายการ',
       'obBalanceLabel': 'ยอดคงเหลือปัจจุบัน (บาท)',
-      'obBalanceHelp':
-          'ใส่ 0 ได้ถ้ายังไม่มีเงินในบัญชี หรือใส่ติดลบ เช่น -500 ถ้าเป็นหนี้หรือบัญชีติดลบ',
+      'obBalanceHelp': 'ใส่ 0 ได้ถ้าตอนนี้ยังไม่มีเงินในบัญชี',
       'obBalanceInvalid': 'กรอกจำนวนเงินให้ถูกต้อง (ทศนิยมไม่เกิน 2 ตำแหน่ง)',
       'obPaymentNameEmpty': 'กรุณากรอกชื่อบัญชี',
       'obPaymentNameLong': 'ชื่อบัญชียาวเกินไป (สูงสุด 30 ตัวอักษร)',
@@ -977,8 +976,7 @@ class T {
       'obLegacyHint': 'Tap to turn it into an account with a balance',
       'obLegacyBalance': 'Balance from transactions',
       'obBalanceLabel': 'Current balance (THB)',
-      'obBalanceHelp':
-          'Enter 0 if the account is empty, or a negative like -500 if it is overdrawn or owed',
+      'obBalanceHelp': 'Enter 0 if the account is empty right now',
       'obBalanceInvalid': 'Enter a valid amount (up to 2 decimals)',
       'obPaymentNameEmpty': 'Please enter an account name',
       'obPaymentNameLong': 'Account name is too long (max 30 characters)',

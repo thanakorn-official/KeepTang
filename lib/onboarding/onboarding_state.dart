@@ -276,11 +276,9 @@ class OnboardingState extends ChangeNotifier {
         p.id != editingId && p.name.toLowerCase() == trimmed.toLowerCase())) {
       return 'obPaymentNameDuplicate';
     }
-    // The balance is mandatory (0 is allowed) and may be negative (overdraft,
-    // credit card, money owed).
-    if (Money.parse(balanceText, allowNegative: true) == null) {
-      return 'obBalanceInvalid';
-    }
+    // The starting balance is mandatory (0 is allowed) and never negative; the
+    // balance can still go below zero later, as transactions are recorded.
+    if (Money.parse(balanceText) == null) return 'obBalanceInvalid';
     return null;
   }
 

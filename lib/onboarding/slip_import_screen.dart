@@ -779,9 +779,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         if (_accounts.any((a) => a.name.toLowerCase() == n.toLowerCase())) {
           return 'obPaymentNameDuplicate';
         }
-        if (Money.parse(balanceText, allowNegative: true) == null) {
-          return 'obBalanceInvalid';
-        }
+        if (Money.parse(balanceText) == null) return 'obBalanceInvalid';
         return null;
       },
     );
@@ -833,8 +831,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                     decoration: obDecoration(T.get('obAccountName'))),
                 TextField(
                   controller: balC,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true, signed: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: obDecoration(T.get('obBalanceLabel'), error: err),
                 ),
               ],
@@ -851,8 +849,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                     n == PaymentAccountStore.reservedName ||
                     taken.any((a) => a.name.toLowerCase() == n.toLowerCase())) {
                   setLocal(() => err = T.get('obPaymentNameDuplicate'));
-                } else if (Money.parse(balC.text, allowNegative: true) ==
-                    null) {
+                } else if (Money.parse(balC.text) == null) {
                   setLocal(() => err = T.get('obBalanceInvalid'));
                 } else {
                   Navigator.pop(ctx, true);
@@ -872,8 +869,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             name: nameC.text.trim(),
             bankName: p.bankName,
             accountSuffix: p.accountSuffix,
-            referenceBalanceSatang:
-                Money.parse(balC.text, allowNegative: true)!,
+            referenceBalanceSatang: Money.parse(balC.text)!,
             referenceAt: DateTime.now(),
             createdFromSlip: true,
           )

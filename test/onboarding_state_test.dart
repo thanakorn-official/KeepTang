@@ -150,10 +150,9 @@ void main() {
       expect(v('', '0'), 'obPaymentNameEmpty');
       expect(v('KBank', ''), 'obBalanceInvalid');
       expect(v('KBank', '12.345'), 'obBalanceInvalid');
-      // A negative balance is allowed (overdraft, credit card, money owed).
-      expect(v('KBank', '-1'), isNull);
-      expect(v('KBank', '-1.234'), 'obBalanceInvalid');
-      expect(v('KBank', '--1'), 'obBalanceInvalid');
+      // A new account never starts negative (it can go negative later, as
+      // transactions are recorded).
+      expect(v('KBank', '-1'), 'obBalanceInvalid');
       expect(v('KBank', '0'), isNull);
       s.upsertPayment(PaymentDraft(
           id: 'x',

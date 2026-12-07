@@ -66,6 +66,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     required String balanceText,
     required PaymentAccountType type,
     String? editingId,
+    bool allowNegative = false,
   }) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return 'obPaymentNameEmpty';
@@ -77,7 +78,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         a.id != editingId && a.name.toLowerCase() == trimmed.toLowerCase())) {
       return 'obPaymentNameDuplicate';
     }
-    return Money.parse(balanceText, allowNegative: true) == null
+    return Money.parse(balanceText, allowNegative: allowNegative) == null
         ? 'obBalanceInvalid'
         : null;
   }
@@ -123,7 +124,20 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         // The balance the old account already had, from its transactions.
         balanceSatang: _legacyBalances[name] ?? 0,
       ),
-      validator: _validate,
+      // The balance it already had from its transactions may be negative.
+      validator: ({
+        required String name,
+        required String balanceText,
+        required PaymentAccountType type,
+        String? editingId,
+      }) =>
+          _validate(
+              name: name,
+              balanceText: balanceText,
+              type: type,
+              editingId: editingId,
+              allowNegative: true),
+      allowNegative: true,
       lockName: true,
     );
     if (d == null) return;
