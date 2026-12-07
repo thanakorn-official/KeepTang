@@ -4694,20 +4694,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                 items: [
                   DropdownMenuItem<int>(
                     value: 0,
+                    // The menu is only as wide as the closed switcher, so text
+                    // shrinks with an ellipsis instead of being cut off.
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.account_balance_wallet_outlined,
                             size: 20, color: colors.primary),
                         const SizedBox(width: 10),
-                        ScrambleText(T.get('primaryPayment')),
-                        const SizedBox(width: 8),
-                        Text(
-                          '· ${T.get('allAccounts')}',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            T.get('allAccounts'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -4722,10 +4723,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                               size: 20,
                               color: _paymentColorOf(payments[index])),
                           const SizedBox(width: 10),
-                          Text(
-                            payments[index],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          Expanded(
+                            child: Text(
+                              payments[index],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
@@ -4820,7 +4823,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             const SizedBox(width: 8),
             // The account switcher lives beside the profile.
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150, minWidth: 120),
+              constraints: const BoxConstraints(maxWidth: 170, minWidth: 140),
               child: trailing,
             ),
           ],
