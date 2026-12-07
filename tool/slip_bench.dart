@@ -7,6 +7,7 @@ import 'dart:io';
 import '../lib/services/slip_ocr_parser.dart';
 
 void main(List<String> args) {
+  if (args.isNotEmpty && args.first == '--dates') return datesMain(args[1]);
   final dir = Directory(args.isEmpty ? 'ocr' : args.first);
   var total = 0, exact = 0, wrong = 0, none = 0, ocrHasIt = 0;
   final misses = <String>[];
@@ -44,4 +45,33 @@ void main(List<String> args) {
       '(ceiling given OCR: ${(100 * ocrHasIt / total).toStringAsFixed(1)}%)');
   misses.sort();
   misses.forEach(print);
+}
+
+/// Date accuracy for the wallets whose file names carry the slip time.
+/// Run: dart run tool/slip_bench.dart --dates <ocr dir>
+void datesMain(String dirPath) {
+  final dir = Directory(dirPath);
+  for (final app in ['TrueMoney', 'Rabbit']) {
+    var total = 0, ok = 0;
+    final bad = <String>[];
+    for (final f in dir.listSync().whereType<File>()) {
+      final name = f.uri.pathSegments.last;
+      if (!name.startsWith('$app'.padRight(0) + '__')) continue;
+      final m = app == 'TrueMoney'
+          ? RegExp(r'(\d{4})-(\d\d)-(\d\d)_(\d\d)\.(\d\d)').firstMatch(name)
+          : RegExp(r'Slip(\d{4})-(\d\d)-(\d\d)T(\d\d)_(\d\d)').firstMatch(name);
+      if (m == null) continue;
+      total++;
+      final exp = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!),
+          int.parse(m[4]!), int.parse(m[5]!));
+      final got = SlipOcrParser.parse(f.readAsStringSync()).date;
+      if (got != null && got.difference(exp).abs() <= const Duration(seconds: 60)) {
+        ok++;
+      } else {
+        bad.add('$exp -> $got');
+      }
+    }
+    print('$app dates: $ok / $total');
+    bad.forEach(print);
+  }
 }

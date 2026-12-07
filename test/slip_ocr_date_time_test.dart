@@ -247,4 +247,30 @@ Transaction Time: 11:42 PM
       DateTime(2026, 11, 5, 14, 25, 36),
     );
   });
+
+  group('garbled Thai month abbreviations (real Tesseract output)', () {
+    DateTime? read(String line) =>
+        SlipOcrParser.parse('truemoney\n$line\nจำนวน 100.00 บาท').date;
+
+    test('recovers the month from look-alike letters', () {
+      expect(read('วันที่ทํารายการ 29 ค.ุย. 2568 15:17:20'),
+          DateTime(2025, 9, 29, 15, 17, 20));
+      expect(read('วันที่ทํารายการ 24 W.A. 2569 10:30:38'),
+          DateTime(2026, 5, 24, 10, 30, 38));
+      expect(read('วันที่ทํารายการ 18 ๓.ค. 2569 15:37:23'),
+          DateTime(2026, 10, 18, 15, 37, 23));
+      expect(read('วันที่ทํารายการ 20 W.Y. 2569 12:53:04'),
+          DateTime(2026, 11, 20, 12, 53, 4));
+    });
+
+    test('does not invent a month from words or numbers', () {
+      expect(read('วันที่ทํารายการ 5 ตรวจสอบ 2568 10:00:00'), isNull);
+      expect(read('วันที่ทํารายการ 12 99 2568 10:00:00'), isNull);
+    });
+
+    test('an exact month is left alone', () {
+      expect(read('วันที่ทํารายการ 29 ก.ย. 2568 15:17:20'),
+          DateTime(2025, 9, 29, 15, 17, 20));
+    });
+  });
 }

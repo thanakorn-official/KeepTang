@@ -952,6 +952,19 @@ class SlipOcrParser {
       );
     }
 
+    // Tesseract often garbles a Thai month abbreviation ("ค.ุย." for ก.ย.).
+    // Resolve it only when the plain patterns found nothing at that place.
+    for (final match in _fuzzyThaiDate.allMatches(line)) {
+      if (dates.any((d) => d.start < match.end && match.start < d.end)) {
+        continue;
+      }
+      final month = _fuzzyThaiMonth(match.group(2)!);
+      if (month == null) continue;
+      final day = int.parse(match.group(1)!);
+      final year = int.parse(match.group(3)!);
+      add(_makeDate(day: day, month: month, year: year), match);
+    }
+
     for (final match in _monthFirstDatePattern.allMatches(line)) {
       final month = _monthFromToken(match.group(1)!);
       if (month == null) continue;
@@ -990,6 +1003,69 @@ class SlipOcrParser {
       }
     }
     return distinctDates;
+  }
+
+  static final _fuzzyThaiDate = RegExp(
+      r'(?<![A-Za-z\d])(\d{1,2})\s+(?=\S*[^\d\s.])(\S{2,7}?)\s+(25\d{2})(?!\d)');
+
+  static const _monthLetters = <String, int>{
+    'มค': 1, 'กพ': 2, 'มค ': 3, 'มย': 4, 'พค': 5, 'มย ': 6, 'กค': 7,
+    'สค': 8, 'กย': 9, 'ตค': 10, 'พย': 11, 'ธค': 12, //
+  };
+
+  /// Consonants OCR commonly swaps for one another (cost 0.4 instead of 1).
+  static const _lookAlikes = ['กค', 'คด', 'ตด', 'พฟ', 'สศ', 'ธช', 'มน', 'ยข'];
+
+  static double _letterCost(String a, String b) {
+    if (a == b) return 0;
+    for (final pair in _lookAlikes) {
+      if (pair.contains(a) && pair.contains(b)) return 0.4;
+    }
+    return 1;
+  }
+
+  /// Month from a mangled abbreviation, or null when it is not clear-cut.
+  static int? _fuzzyThaiMonth(String raw) {
+    final hasI = raw.contains('ี'); // ี  -> มี.ค.
+    final hasIh = raw.contains('ิ'); // ิ -> มิ.ย.
+    final hasE = raw.contains('เ'); // เ  -> เม.ย.
+    final letters = raw
+        .replaceAll(RegExp('[Ww]'), 'พ')
+        .replaceAll(RegExp('[Aa]'), 'ค')
+        .replaceAll(RegExp('[JjYy]'), 'ย')
+        .replaceAll('3', 'ต')
+        .replaceAll(RegExp(r'[ัิ-ฺเ็-๎.\s]'), '');
+    if (letters.length != 2) return null;
+    final scored = <(double, String)>[];
+    for (final key in _monthLetters.keys) {
+      final k = key.trim();
+      scored.add(
+          (_letterCost(letters[0], k[0]) + _letterCost(letters[1], k[1]), key));
+    }
+    scored.sort((a, b) => a.$1.compareTo(b.$1));
+    final best = scored.first;
+    if (best.$1 > 0.9) return null;
+    // Same letters, different months: the vowel decides.
+    final tied = scored.where((e) => (e.$1 - best.$1).abs() < 0.01).toList();
+    if (tied.length > 1) {
+      final keys = tied.map((e) => e.$2.trim()).toSet();
+      if (keys.length > 1) return null;
+      if (keys.single == 'มค') {
+        if (hasI) return 3;
+        return hasIh || hasE ? null : 1;
+      }
+      if (keys.single == 'มย') {
+        if (hasIh) return 6;
+        if (hasE) return 4;
+        return null;
+      }
+    }
+    if (scored.length > 1 &&
+        !tied.every((e) => e.$2.trim() == best.$2.trim()) &&
+        scored[tied.length].$1 < best.$1 + 0.5) {
+      return null;
+    }
+    return _monthLetters[best.$2];
   }
 
   static int? _monthFromToken(String token) =>
