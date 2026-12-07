@@ -15,7 +15,6 @@ import '../services/slip_inbox_service.dart';
 import '../utils/l10n.dart';
 import 'account_screen.dart';
 import 'dashboard_screen.dart';
-import '../widgets/scramble_text.dart';
 import '../widgets/dashboard_skeleton.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -266,11 +265,12 @@ class _SplashScreenState extends State<SplashScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ScrambleText(
-          T.get('balance'),
+        Text(
+          T.get('allAccounts'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10, color: Colors.grey),
+          style: const TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w700, color: Colors.grey),
         ),
         const SizedBox(height: 4),
         FittedBox(

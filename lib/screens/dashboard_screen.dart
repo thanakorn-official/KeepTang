@@ -83,6 +83,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<TransactionModel> _cachedVisibleTransactions = [];
   List<dynamic> _cachedVisibleListItems = [];
   List<TransactionModel> _cachedFilteredScopeTransactions = [];
+
+  /// What the income / expense totals cover (the period, or "all").
+  String _totalsCaption = '';
   int _selectedPaymentPage = 0;
 
   /// Horizontal offset of the account overview while the finger drags it.
@@ -1473,6 +1476,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             _buildPieChart(chartTransactions,
                 selectedNet: selectedNet,
                 byAccount: paymentScope == null,
+                scopeName: paymentScope,
                 accountTransactions: accountTransactions),
             if (accountTransactions.isEmpty)
               Padding(
@@ -1956,11 +1960,21 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildSummaryRow(double income, double expense) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return Column(
       children: [
-        _buildSummaryItem(T.get('totalIncome'), income, Colors.green),
-        _buildSummaryItem(T.get('totalExpense'), expense, Colors.redAccent),
+        if (_totalsCaption.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(_totalsCaption,
+                style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _buildSummaryItem(T.get('totalIncome'), income, Colors.green),
+            _buildSummaryItem(T.get('totalExpense'), expense, Colors.redAccent),
+          ],
+        ),
       ],
     );
   }
@@ -3853,6 +3867,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     List<TransactionModel> transactions, {
     required double selectedNet,
     bool byAccount = false,
+    String? scopeName,
     List<TransactionModel> accountTransactions = const [],
   }) {
     // The main page charts every account; a single account charts its
@@ -3992,12 +4007,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ScrambleText(
-                        T.get('balance'),
+                      Text(
+                        T.get('allAccounts'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style:
-                            const TextStyle(fontSize: 10, color: Colors.grey),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.grey),
                       ),
                       const SizedBox(height: 4),
                       FittedBox(
@@ -4015,7 +4032,38 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                     ],
                   )
-                : const SizedBox.shrink())
+                // One account: its name and its balance in the middle.
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        scopeName ?? '',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.grey),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          NumberFormat.currency(
+                            locale: locale,
+                            symbol: '฿',
+                            decimalDigits: 2,
+                          ).format(accountTransactions.fold<double>(
+                              0,
+                              (t, tx) =>
+                                  t + (tx.isExpense ? -tx.amount : tx.amount))),
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ))
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -4545,12 +4593,25 @@ class _DashboardScreenState extends State<DashboardScreen>
       _cachedVisibleTransactions =
           _filterAndSort(allTransactions, paymentScope: paymentScope);
       _cachedVisibleListItems = _buildListItems(_cachedVisibleTransactions);
-      // The totals follow the list exactly: every filter and the search apply,
-      // and (grouped or not) they add up what the list shows. Entries hidden
-      // from the dashboard are not counted.
-      _cachedFilteredScopeTransactions = _cachedVisibleTransactions
+      // The totals follow the list's filters and its grouping: not grouped =
+      // everything in the list; grouped = the latest group (day, week, month
+      // or year) of it. Entries hidden from the dashboard are not counted.
+      final shown = _cachedVisibleTransactions
           .where((tx) => !tx.hiddenFromDashboard)
           .toList();
+      if (_groupType == 'none' || shown.isEmpty) {
+        _cachedFilteredScopeTransactions = shown;
+        _totalsCaption = T.get('totalsAll');
+      } else {
+        var latest = shown.first;
+        for (final tx in shown) {
+          if (tx.date.isAfter(latest.date)) latest = tx;
+        }
+        final key = _query.groupKey(latest);
+        _cachedFilteredScopeTransactions =
+            shown.where((tx) => _query.groupKey(tx) == key).toList();
+        _totalsCaption = _query.groupHeader(key);
+      }
     }
     final filteredScopeTransactions = _cachedFilteredScopeTransactions;
     final selectedTransactions = _selectedTransactionIds

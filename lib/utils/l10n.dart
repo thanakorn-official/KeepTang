@@ -249,6 +249,7 @@ class T {
       'filterCategory': 'หมวดหมู่',
       'filterPayment': 'บัญชีของฉัน',
       'allAccounts': 'ทุกบัญชี',
+      'totalsAll': 'ทั้งหมด',
       'switchAccount': 'เลือกบัญชี',
       'dragToReorder':
           'กดค้างที่การ์ดหรือจับไอคอนด้านขวาแล้วลากเพื่อจัดเรียง หน้าแรกจะเรียงตาม',
@@ -793,6 +794,7 @@ class T {
       'filterCategory': 'Category',
       'filterPayment': 'My Accounts',
       'allAccounts': 'All accounts',
+      'totalsAll': 'All',
       'switchAccount': 'Choose account',
       'dragToReorder':
           'Long-press a card or drag the handle to reorder; the main page follows',
