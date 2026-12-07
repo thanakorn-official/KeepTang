@@ -154,6 +154,9 @@ class SlipImportScreen extends StatefulWidget {
 class _SlipImportScreenState extends State<SlipImportScreen> {
   final _items = <_Item>[];
 
+  /// With results on screen the scan options fold away; this opens them.
+  bool _scanOpen = false;
+
   /// Accounts the user created by hand from a slip (saved on confirm).
   final List<PaymentAccount> _manualAccounts = [];
   List<PaymentAccount> _accounts = [];
@@ -1518,7 +1521,12 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: busy ? null : _scanPhotos,
+                onPressed: busy
+                    ? null
+                    : () {
+                        setState(() => _scanOpen = false);
+                        _scanPhotos();
+                      },
                 icon: const Icon(Icons.search),
                 label: Text(T.get('obScanStart')),
               ),
@@ -1573,14 +1581,43 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                             child: ListView(
                               padding: const EdgeInsets.all(16),
                               children: [
-                                OutlinedButton.icon(
-                                  onPressed: busy ? null : _pickGallery,
-                                  icon:
-                                      const Icon(Icons.photo_library_outlined),
-                                  label: ScrambleText(T.get('obGalleryImport')),
-                                ),
-                                const SizedBox(height: 12),
-                                _scanCard(busy),
+                                if (_items.isEmpty || _scanOpen) ...[
+                                  OutlinedButton.icon(
+                                    onPressed: busy ? null : _pickGallery,
+                                    icon: const Icon(
+                                        Icons.photo_library_outlined),
+                                    label:
+                                        ScrambleText(T.get('obGalleryImport')),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _scanCard(busy),
+                                ] else
+                                  Row(children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: busy ? null : _pickGallery,
+                                        icon: const Icon(
+                                            Icons.photo_library_outlined),
+                                        label: Text(T.get('obGalleryShort'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: FilledButton.tonalIcon(
+                                        onPressed: busy
+                                            ? null
+                                            : () => setState(
+                                                () => _scanOpen = true),
+                                        icon: const Icon(
+                                            Icons.document_scanner_outlined),
+                                        label: Text(T.get('obScanAgain'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis),
+                                      ),
+                                    ),
+                                  ]),
                                 if (_error != null)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 12),
