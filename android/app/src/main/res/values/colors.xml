@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#585C61</color>
+    <!-- Transparent plate for launchers that draw the head alone (Samsung);
+         the legacy PNG icons (Android 7 and older) keep the grey background. -->
+    <color name="ic_launcher_background">#00000000</color>
 </resources>
