@@ -143,10 +143,10 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SkeletonBlock(width: 100, height: 16),
-                  SizedBox(height: 6),
+                  SizedBox(height: 8),
                   SkeletonBlock(width: 80, height: 10),
-                  SizedBox(height: 6),
-                  SkeletonBlock(width: 130, height: 22),
+                  SizedBox(height: 8),
+                  SkeletonBlock(width: 130, height: 26),
                 ],
               ),
             ),
