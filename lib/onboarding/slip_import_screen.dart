@@ -1,5 +1,6 @@
 import '../widgets/safe_sheet.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -13,10 +14,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/payment_account.dart';
 import '../models/transaction_model.dart';
+import '../services/bank_logo_detector.dart';
 import '../services/duplicate_detector.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
 import '../services/slip_import_planner.dart';
+import '../services/slip_party_extractor.dart';
 import '../services/slip_reader_service.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
@@ -292,12 +295,21 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         _failed++;
         continue;
       }
+      // The logo only helps when the text does not name the issuing bank.
+      String? logoBank;
+      if (SlipPartyExtractor.detectIssuer(read.rawText) == null) {
+        try {
+          logoBank =
+              await BankLogoDetector.detect(await File(f.$1).readAsBytes());
+        } catch (_) {}
+      }
       final plan = SlipImportPlanner.plan(
         ocr: read.ocr,
         rawText: read.rawText,
         accounts: _accounts,
         existing: _existing,
         fallbackAt: f.$2 ?? DateTime.now(),
+        logoBank: logoBank,
       );
       final name = f.$1.split(RegExp(r'[\\/]')).last;
       if (kDebugMode) {

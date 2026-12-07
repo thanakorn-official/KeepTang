@@ -122,6 +122,7 @@ class SlipImportPlanner {
     required List<PaymentAccount> accounts,
     required List<DuplicateProbe> existing,
     required DateTime fallbackAt,
+    String? logoBank,
   }) {
     final at = ocr.date ?? fallbackAt;
     final isSlip =
@@ -140,8 +141,11 @@ class SlipImportPlanner {
 
     // Slips are produced by the sender's own bank app, so the issuer is the
     // best evidence for the source account when the body names no bank.
-    final sourceBank = parties.sourceBank ??
-        (parties.incoming == true ? null : parties.issuerBank);
+    // [logoBank] is the bank whose logo was found in the image; it only
+    // fills in when the text did not name the issuer.
+    final issuer = parties.issuerBank ?? logoBank;
+    final sourceBank =
+        parties.sourceBank ?? (parties.incoming == true ? null : issuer);
     final from = _match(accounts, sourceBank, parties.senderAccountSuffix);
     var to = _match(
         accounts, parties.destinationBank, parties.recipientAccountSuffix);
@@ -231,7 +235,7 @@ class SlipImportPlanner {
       newFromAccount: newFrom,
       newToAccount: newTo,
       duplicate: duplicate,
-      issuerBank: parties.issuerBank ??
+      issuerBank: issuer ??
           parties.sourceBank ??
           (parties.destinationBank == 'PromptPay'
               ? null

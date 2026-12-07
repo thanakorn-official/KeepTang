@@ -38,6 +38,7 @@ flutter:
   assets:
     - assets/Logo.png
     - assets/LogoStone.png
+    - assets/bank_logos/
 
 flutter_launcher_icons:
   android: "keeptang_receipt"

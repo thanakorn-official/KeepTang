@@ -295,6 +295,30 @@ void main() {
       );
       expect(r.fromAccount?.id, '2');
     });
+    test('the logo names the bank only when the text does not', () {
+      SlipImportCandidate plan(String raw, String? logo) =>
+          SlipImportPlanner.plan(
+            ocr: ocr(),
+            rawText: raw,
+            accounts: [],
+            existing: [],
+            fallbackAt: DateTime(2026),
+            logoBank: logo,
+          );
+      final unread = plan('', null);
+      expect(unread.reviewReasons, contains(ReviewReason.directionUnknown));
+      expect(unread.newFromAccount, isNull);
+
+      final byLogo = plan('', 'KBank');
+      expect(byLogo.issuerBank, 'KBank');
+      expect(byLogo.newFromAccount?.bankName, 'KBank');
+      expect(
+          byLogo.reviewReasons, isNot(contains(ReviewReason.directionUnknown)));
+
+      // Readable text wins over the logo.
+      final byText = plan('กรุงไทย\nจาก\nนาย ก', 'KBank');
+      expect(byText.issuerBank, 'Krungthai');
+    });
     test('a new bank is proposed once, without an account suffix', () {
       final r = SlipImportPlanner.plan(
         ocr: ocr(),
