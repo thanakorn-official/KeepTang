@@ -17,7 +17,9 @@ import 'dart:io';
 import '../models/transaction_model.dart';
 import '../main.dart';
 import '../services/guest_service.dart';
+import '../services/slip_image_store.dart';
 import '../services/slip_inbox_service.dart';
+import '../onboarding/slip_preview.dart';
 import '../services/smart_memory_service.dart';
 import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
@@ -317,7 +319,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             title: result.title ?? '',
             amount: result.amount,
             date: _dateTimeFromSlip(result, asset.createDateTime),
-            category: _categoryIcons.keys.first,
+            category: _slipDraftCategory,
             paymentMethod: _paymentIcons.keys.first,
             isExpense: true,
             transactionNo: result.referenceNumber,
@@ -407,6 +409,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// Slips are filed under "unspecified" until the user picks a category.
+  String get _slipDraftCategory => _categoryIcons.containsKey('ไม่ระบุ')
+      ? 'ไม่ระบุ'
+      : _categoryIcons.keys.first;
+
   Future<void> _showSlipInboxSheet() async {
     if (!mounted || _isSlipInboxOpen) return;
     _isSlipInboxOpen = true;
@@ -487,7 +494,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   title: result.title ?? '',
                   amount: result.amount,
                   date: _dateTimeFromSlip(result, DateTime.now()),
-                  category: _categoryIcons.keys.first,
+                  category: _slipDraftCategory,
                   paymentMethod: _paymentIcons.keys.first,
                   isExpense: true,
                   transactionNo: result.referenceNumber,
@@ -920,7 +927,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                   final draftIds = <String>{};
                   for (final draft in chunk) {
                     final reference = _transactionsCollection.doc();
+                    // Keep the original slip so the transaction can show it.
+                    final slipName =
+                        await SlipImageStore.saveFile(draft.imagePath);
                     batch.set(reference, {
+                      if (slipName != null) 'slipImage': slipName,
                       'title': draft.title.trim().isEmpty
                           ? T.get('slipTransactionTitle')
                           : draft.title.trim(),
@@ -2710,9 +2721,32 @@ class _DashboardScreenState extends State<DashboardScreen>
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(T.get('edit'),
-                            style: const TextStyle(
-                                fontSize: 22, fontWeight: FontWeight.w800)),
+                        Row(children: [
+                          Expanded(
+                            child: Text(T.get('edit'),
+                                style: const TextStyle(
+                                    fontSize: 22, fontWeight: FontWeight.w800)),
+                          ),
+                          // The slip this transaction came from, when kept.
+                          if (tx.slipImage.isNotEmpty)
+                            IconButton.filledTonal(
+                              tooltip: T.get('viewOriginalSlip'),
+                              icon: const Icon(Icons.receipt_long_outlined),
+                              onPressed: () async {
+                                final file =
+                                    await SlipImageStore.find(tx.slipImage);
+                                if (!ctx.mounted) return;
+                                if (file == null) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                      SnackBar(
+                                          content:
+                                              Text(T.get('obSlipImageGone'))));
+                                  return;
+                                }
+                                await showSlipViewer(ctx, file.path);
+                              },
+                            ),
+                        ]),
                         const SizedBox(height: 14),
                         // Amount first and large, tinted by the kind of transaction.
                         Container(
@@ -3700,7 +3734,13 @@ class _DashboardScreenState extends State<DashboardScreen>
               );
             },
       onSave: (tx) async {
-        final ref = TransactionModel.referenceFields(tx.reference);
+        final slipName = tx.slipImage == null
+            ? null
+            : await SlipImageStore.saveBytes(tx.slipImage!);
+        final ref = {
+          ...TransactionModel.referenceFields(tx.reference),
+          if (slipName != null) 'slipImage': slipName,
+        };
         if (tx.kind == TxKind.transfer) {
           final from = tx.payment ?? '';
           final to = tx.toPayment ?? '';

@@ -18,6 +18,7 @@ import '../services/bank_logo_detector.dart';
 import '../services/duplicate_detector.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
+import '../services/slip_image_store.dart';
 import '../services/slip_import_planner.dart';
 import '../services/slip_party_extractor.dart';
 import '../services/slip_reader_service.dart';
@@ -958,9 +959,12 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       final docs = <StagedTransaction>[];
       for (final item in chosen) {
         final amount = Money.toBaht(item.amountSatang!);
+        // Keep the original slip so the saved transaction can show it.
+        final slipName = await SlipImageStore.saveFile(item.imagePath);
         final ref = {
           ...TransactionModel.referenceFields(item.reference),
           if (item.plan.issuerBank != null) 'slipBank': item.plan.issuerBank,
+          if (slipName != null) 'slipImage': slipName,
         };
         if (item.kind == SlipKind.transfer) {
           final fromName = nameOf(item.from, item.newFrom);

@@ -16,6 +16,10 @@ class TransactionModel {
   final String customerName;
   final bool hiddenFromDashboard;
 
+  /// File name of the original slip kept on this device (see
+  /// `SlipImageStore`); empty when the transaction did not come from a slip.
+  final String slipImage;
+
   TransactionModel({
     required this.id,
     required this.title,
@@ -33,6 +37,7 @@ class TransactionModel {
     String? referenceNumber,
     String? customerName,
     this.hiddenFromDashboard = false,
+    this.slipImage = '',
   })  : vatAmount = vatAmount ?? amount - (amount / 1.07),
         invoiceNo = invoiceNo ?? id,
         referenceNumber = (referenceNumber ?? transactionNo).trim(),
@@ -57,6 +62,7 @@ class TransactionModel {
           (map['referenceNumber'] ?? map['transactionNo'])?.toString(),
       customerName: map['customerName'],
       hiddenFromDashboard: map['hiddenFromDashboard'] == true,
+      slipImage: map['slipImage']?.toString() ?? '',
     );
   }
 
@@ -75,6 +81,7 @@ class TransactionModel {
       ...referenceFields(referenceNumber),
       'customerName': customerName,
       'hiddenFromDashboard': hiddenFromDashboard,
+      if (slipImage.isNotEmpty) 'slipImage': slipImage,
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
     };
   }

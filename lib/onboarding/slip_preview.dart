@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -30,6 +31,24 @@ Future<void> showSlipViewer(BuildContext context, String path, {String? bank}) {
             ),
           ),
         ),
+      ),
+    ),
+  ));
+}
+
+/// The same full-screen viewer for a slip that is still only in memory.
+Future<void> showSlipBytesViewer(BuildContext context, Uint8List bytes) {
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(T.get('obSlipSample')),
+      ),
+      body: Center(
+        child: InteractiveViewer(maxScale: 5, child: Image.memory(bytes)),
       ),
     ),
   ));

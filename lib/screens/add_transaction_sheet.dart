@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../main.dart' show languageNotifier;
+import '../onboarding/slip_preview.dart';
 import '../services/receipt_items_parser.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
@@ -67,6 +68,7 @@ class NewTransaction {
     this.category,
     this.payment,
     this.toPayment,
+    this.slipImage,
   });
   final TxKind kind;
   final String title;
@@ -76,6 +78,9 @@ class NewTransaction {
   final String? category;
   final String? payment;
   final String? toPayment;
+
+  /// The slip this transaction was read from, when the user scanned one.
+  final Uint8List? slipImage;
 }
 
 Future<void> showAddTransactionSheet(
@@ -431,6 +436,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         category: _kind == TxKind.transfer ? null : _category,
         payment: _payment,
         toPayment: _toPayment,
+        slipImage: _slipImage,
       ));
       unawaited(_learn(amount));
       HapticFeedback.lightImpact();
@@ -624,13 +630,18 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         if (_slipImage != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: ClipRRect(
+            // Tap to see the whole slip.
+            child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              child: Image.memory(_slipImage!,
-                  cacheWidth: 600,
-                  height: 110,
-                  width: double.infinity,
-                  fit: BoxFit.contain),
+              onTap: () => showSlipBytesViewer(context, _slipImage!),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.memory(_slipImage!,
+                    cacheWidth: 600,
+                    height: 110,
+                    width: double.infinity,
+                    fit: BoxFit.contain),
+              ),
             ),
           ),
       ],
