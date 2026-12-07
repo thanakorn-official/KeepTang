@@ -3439,8 +3439,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             (categoryTotals[tx.category] ?? 0.0) + tx.amount;
       }
     }
-    final compact = NumberFormat.compact(
-        locale: languageNotifier.value == 'th' ? 'th' : 'en');
+    // Full amounts (8,214.50), never abbreviated (8.2K).
+    final fullAmount =
+        NumberFormat('#,##0.00', languageNotifier.value == 'th' ? 'th' : 'en');
     final totalSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
     final selectedCategory = categoryTotals.containsKey(_selectedChartCategory)
         ? _selectedChartCategory
@@ -3468,14 +3469,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Icon(iconOf(entry.key), color: Colors.white, size: 18),
                   const SizedBox(height: 2),
-                  Text(
-                      byAccount
-                          ? compact.format(signedBalances[entry.key] ?? 0)
-                          : '${percentage.toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white)),
+                  SizedBox(
+                    width: 68,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          byAccount
+                              ? fullAmount
+                                  .format(signedBalances[entry.key] ?? 0)
+                              : '${percentage.toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white)),
+                    ),
+                  ),
                 ],
               )
             : const SizedBox.shrink(),
