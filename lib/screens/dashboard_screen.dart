@@ -4215,6 +4215,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                   childCount: listItems.length,
                 ),
               ),
+        // Room for the two floating buttons (and the undo notice), so the last
+        // transactions can be scrolled clear of them and of the system bar.
+        SliverToBoxAdapter(
+          child: SizedBox(height: 190 + MediaQuery.paddingOf(context).bottom),
+        ),
       ],
     );
   }
