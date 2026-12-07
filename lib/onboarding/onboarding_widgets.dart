@@ -33,7 +33,7 @@ class StepScaffold extends StatelessWidget {
     this.busy = false,
     this.onSkip,
     this.skipHint,
-    this.pattern = BgPattern.cubes,
+    this.pattern = BgPattern.grid,
   });
 
   final String title;

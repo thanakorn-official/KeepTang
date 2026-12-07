@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
@@ -5074,187 +5075,197 @@ class _DashboardScreenState extends State<DashboardScreen>
             }
           },
           onPointerCancel: (_) => _focusedCategoryAtPointerDown = null,
-          child: Scaffold(
-            extendBodyBehindAppBar: true,
-            appBar: PreferredSize(
-              preferredSize: const Size.fromHeight(kToolbarHeight),
-              child: ValueListenableBuilder<bool>(
-                valueListenable: _chromeHidden,
-                builder: (context, hidden, child) => IgnorePointer(
-                  ignoring: hidden,
-                  child: AnimatedSlide(
-                    offset: hidden ? const Offset(0, -1) : Offset.zero,
-                    duration: Duration(milliseconds: hidden ? 180 : 140),
-                    curve: Curves.easeOutCubic,
-                    child: child,
-                  ),
-                ),
-                child: AppBar(
-                  title: ScrambleText(T.get('appTitle')),
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.settings),
-                      tooltip: T.get('settings'),
-                      onPressed: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) => const SettingsScreen()),
-                        );
-                        if (mounted) {
-                          setState(() => _selectedPaymentPage = 0);
-                        }
-                        _loadCustomSettings();
-                      },
+          child: PatternBackground(
+              pattern: BgPattern.circuit,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                extendBodyBehindAppBar: true,
+                appBar: PreferredSize(
+                  preferredSize: const Size.fromHeight(kToolbarHeight),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _chromeHidden,
+                    builder: (context, hidden, child) => IgnorePointer(
+                      ignoring: hidden,
+                      child: AnimatedSlide(
+                        offset: hidden ? const Offset(0, -1) : Offset.zero,
+                        duration: Duration(milliseconds: hidden ? 180 : 140),
+                        curve: Curves.easeOutCubic,
+                        child: child,
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            body: SafeArea(
-              top: false,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: _transactionsStream,
-                      initialData: widget.initialSnapshot,
-                      builder: (context, snapshot) {
-                        // The bar floats over the page, so every body starts
-                        // below it and scrolls up underneath it.
-                        final topInset = MediaQuery.paddingOf(context).top;
-                        final paymentSelector = _buildPaymentPageSelector(
-                          _paymentIcons.keys.toList(),
-                        );
-                        if (snapshot.hasError && !snapshot.hasData) {
-                          return Column(
-                            children: [
-                              SizedBox(height: topInset),
-                              _buildUserProfileHeader(
-                                  currentBalance: null,
-                                  trailing: paymentSelector),
-                              Expanded(
-                                child: Center(
-                                    child: ScrambleText(T.get('loadError'))),
-                              ),
-                            ],
-                          );
-                        }
-                        if (!snapshot.hasData) {
-                          return Padding(
-                            padding: EdgeInsets.only(top: topInset),
-                            child: const DashboardSkeletonBody(),
-                          );
-                        }
-
-                        final querySnapshot = snapshot.data!;
-                        if (!identical(_cachedSnapshot, querySnapshot)) {
-                          _cachedSnapshot = querySnapshot;
-                          _reconcilePendingDeletes(querySnapshot);
-                          _cachedParsedTransactions = querySnapshot.docs
-                              .where((doc) =>
-                                  (doc.data()
-                                      as Map<String, dynamic>)['deletedAt'] ==
-                                  null)
-                              .map((doc) {
-                            final data = Map<String, dynamic>.from(
-                                doc.data() as Map<String, dynamic>);
-                            data['id'] = doc.id;
-                            return TransactionModel.fromMap(data);
-                          }).toList();
-                          _cachedPendingDeleteKey = null;
-                        }
-                        final pendingDeleteKey =
-                            (_pendingDeleteIds.toList()..sort()).join('\u0000');
-                        if (_cachedPendingDeleteKey != pendingDeleteKey) {
-                          _cachedPendingDeleteKey = pendingDeleteKey;
-                          _cachedAvailableTransactions =
-                              _cachedParsedTransactions
-                                  .where((tx) =>
-                                      !_pendingDeleteIds.contains(tx.id))
-                                  .toList();
-                          _cachedTransactionsById
-                            ..clear()
-                            ..addEntries(_cachedAvailableTransactions
-                                .map((tx) => MapEntry(tx.id, tx)));
-                        }
-                        final allTransactions = _cachedAvailableTransactions;
-
-                        final payments = _paymentIcons.keys.toList();
-                        final selectedIndex = _selectedPaymentPage
-                            .clamp(0, payments.length)
-                            .toInt();
-                        final paymentScope = selectedIndex == 0
-                            ? null
-                            : payments[selectedIndex - 1];
-                        final accountTransactions = allTransactions.where(
-                          (tx) =>
-                              !tx.hiddenFromDashboard &&
-                              (paymentScope == null ||
-                                  tx.paymentMethod == paymentScope),
-                        );
-                        final currentBalance = accountTransactions.fold<double>(
-                          0,
-                          (total, tx) =>
-                              total + (tx.isExpense ? -tx.amount : tx.amount),
-                        );
-                        return Column(
-                          children: [
-                            Expanded(
-                              child: _buildContent(
-                                allTransactions,
-                                paymentScope: paymentScope,
-                                paymentSelector: paymentSelector,
-                                profileBalance: currentBalance,
-                                topInset: topInset,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            floatingActionButton: ValueListenableBuilder<bool>(
-              valueListenable: _chromeHidden,
-              builder: (context, hidden, _) => IgnorePointer(
-                ignoring: hidden,
-                child: AnimatedSlide(
-                  offset: hidden ? const Offset(0, 1.3) : Offset.zero,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeInOutCubic,
-                  child: AnimatedOpacity(
-                    opacity: hidden ? 0 : 1,
-                    duration: const Duration(milliseconds: 180),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        FloatingActionButton(
-                          heroTag: 'addFromSlipFab',
-                          tooltip: T.get('scanSlip'),
-                          onPressed: _showSlipInboxSheet,
-                          child: const Icon(Icons.document_scanner_outlined),
+                    child: AppBar(
+                      title: ScrambleText(T.get('appTitle')),
+                      actions: [
+                        IconButton(
+                          icon: const Icon(Icons.settings),
+                          tooltip: T.get('settings'),
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) => const SettingsScreen()),
+                            );
+                            if (mounted) {
+                              setState(() => _selectedPaymentPage = 0);
+                            }
+                            _loadCustomSettings();
+                          },
                         ),
-                        const SizedBox(height: 12),
-                        FloatingActionButton(
-                          heroTag: 'addTransactionFab',
-                          onPressed: () => _showAddTransactionSheet(context),
-                          child: const Icon(Icons.add),
-                        ),
-                        if (_undoTransaction != null) ...[
-                          const SizedBox(height: 10),
-                          _buildUndoNotice(_undoTransaction!),
-                        ],
                       ],
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
+                body: SafeArea(
+                  top: false,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: _transactionsStream,
+                          initialData: widget.initialSnapshot,
+                          builder: (context, snapshot) {
+                            // The bar floats over the page, so every body starts
+                            // below it and scrolls up underneath it.
+                            final topInset = MediaQuery.paddingOf(context).top;
+                            final paymentSelector = _buildPaymentPageSelector(
+                              _paymentIcons.keys.toList(),
+                            );
+                            if (snapshot.hasError && !snapshot.hasData) {
+                              return Column(
+                                children: [
+                                  SizedBox(height: topInset),
+                                  _buildUserProfileHeader(
+                                      currentBalance: null,
+                                      trailing: paymentSelector),
+                                  Expanded(
+                                    child: Center(
+                                        child:
+                                            ScrambleText(T.get('loadError'))),
+                                  ),
+                                ],
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: topInset),
+                                child: const DashboardSkeletonBody(),
+                              );
+                            }
+
+                            final querySnapshot = snapshot.data!;
+                            if (!identical(_cachedSnapshot, querySnapshot)) {
+                              _cachedSnapshot = querySnapshot;
+                              _reconcilePendingDeletes(querySnapshot);
+                              _cachedParsedTransactions = querySnapshot.docs
+                                  .where((doc) =>
+                                      (doc.data() as Map<String, dynamic>)[
+                                          'deletedAt'] ==
+                                      null)
+                                  .map((doc) {
+                                final data = Map<String, dynamic>.from(
+                                    doc.data() as Map<String, dynamic>);
+                                data['id'] = doc.id;
+                                return TransactionModel.fromMap(data);
+                              }).toList();
+                              _cachedPendingDeleteKey = null;
+                            }
+                            final pendingDeleteKey = (_pendingDeleteIds.toList()
+                                  ..sort())
+                                .join('\u0000');
+                            if (_cachedPendingDeleteKey != pendingDeleteKey) {
+                              _cachedPendingDeleteKey = pendingDeleteKey;
+                              _cachedAvailableTransactions =
+                                  _cachedParsedTransactions
+                                      .where((tx) =>
+                                          !_pendingDeleteIds.contains(tx.id))
+                                      .toList();
+                              _cachedTransactionsById
+                                ..clear()
+                                ..addEntries(_cachedAvailableTransactions
+                                    .map((tx) => MapEntry(tx.id, tx)));
+                            }
+                            final allTransactions =
+                                _cachedAvailableTransactions;
+
+                            final payments = _paymentIcons.keys.toList();
+                            final selectedIndex = _selectedPaymentPage
+                                .clamp(0, payments.length)
+                                .toInt();
+                            final paymentScope = selectedIndex == 0
+                                ? null
+                                : payments[selectedIndex - 1];
+                            final accountTransactions = allTransactions.where(
+                              (tx) =>
+                                  !tx.hiddenFromDashboard &&
+                                  (paymentScope == null ||
+                                      tx.paymentMethod == paymentScope),
+                            );
+                            final currentBalance =
+                                accountTransactions.fold<double>(
+                              0,
+                              (total, tx) =>
+                                  total +
+                                  (tx.isExpense ? -tx.amount : tx.amount),
+                            );
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: _buildContent(
+                                    allTransactions,
+                                    paymentScope: paymentScope,
+                                    paymentSelector: paymentSelector,
+                                    profileBalance: currentBalance,
+                                    topInset: topInset,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                floatingActionButton: ValueListenableBuilder<bool>(
+                  valueListenable: _chromeHidden,
+                  builder: (context, hidden, _) => IgnorePointer(
+                    ignoring: hidden,
+                    child: AnimatedSlide(
+                      offset: hidden ? const Offset(0, 1.3) : Offset.zero,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: hidden ? 0 : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            FloatingActionButton(
+                              heroTag: 'addFromSlipFab',
+                              tooltip: T.get('scanSlip'),
+                              onPressed: _showSlipInboxSheet,
+                              child:
+                                  const Icon(Icons.document_scanner_outlined),
+                            ),
+                            const SizedBox(height: 12),
+                            FloatingActionButton(
+                              heroTag: 'addTransactionFab',
+                              onPressed: () =>
+                                  _showAddTransactionSheet(context),
+                              child: const Icon(Icons.add),
+                            ),
+                            if (_undoTransaction != null) ...[
+                              const SizedBox(height: 10),
+                              _buildUndoNotice(_undoTransaction!),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )),
         );
       },
     );

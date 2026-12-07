@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
 
 import '../models/transaction_model.dart';
@@ -189,50 +190,54 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
           });
     final hidden = all.length - entries.length;
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: ScrambleText(T.get('smartMemory')),
-        actions: [
-          IconButton(
-              tooltip: T.get('smartMemoryRebuild'),
-              onPressed: memory == null ? null : _rebuild,
-              icon: const Icon(Icons.refresh)),
-          IconButton(
-              tooltip: T.get('smartMemoryReset'),
-              onPressed: memory == null || memory.isEmpty ? null : _reset,
-              icon: const Icon(Icons.delete_sweep_outlined)),
-        ],
-      ),
-      body: _failed
-          ? Center(child: Text(T.get('smartMemoryError')))
-          : memory == null
-              ? const Center(child: CircularProgressIndicator())
-              : entries.isEmpty
-                  ? _empty(scheme, hidden)
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(
-                          16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                          child: Text(
-                            [
-                              T
-                                  .get('frequentHint')
-                                  .replaceAll('{n}', '$kFrequentUses'),
-                              if (hidden > 0)
-                                T
-                                    .get('frequentHidden')
-                                    .replaceAll('{n}', '$hidden'),
-                            ].join(' · '),
-                            style: TextStyle(
-                                fontSize: 12, color: scheme.onSurfaceVariant),
-                          ),
+    return PatternBackground(
+        pattern: BgPattern.circuit,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: ScrambleText(T.get('smartMemory')),
+            actions: [
+              IconButton(
+                  tooltip: T.get('smartMemoryRebuild'),
+                  onPressed: memory == null ? null : _rebuild,
+                  icon: const Icon(Icons.refresh)),
+              IconButton(
+                  tooltip: T.get('smartMemoryReset'),
+                  onPressed: memory == null || memory.isEmpty ? null : _reset,
+                  icon: const Icon(Icons.delete_sweep_outlined)),
+            ],
+          ),
+          body: _failed
+              ? Center(child: Text(T.get('smartMemoryError')))
+              : memory == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : entries.isEmpty
+                      ? _empty(scheme, hidden)
+                      : ListView(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16,
+                              24 + MediaQuery.paddingOf(context).bottom),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                              child: Text(
+                                [
+                                  T
+                                      .get('frequentHint')
+                                      .replaceAll('{n}', '$kFrequentUses'),
+                                  if (hidden > 0)
+                                    T
+                                        .get('frequentHidden')
+                                        .replaceAll('{n}', '$hidden'),
+                                ].join(' · '),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                            for (final e in entries) _card(e, scheme),
+                          ],
                         ),
-                        for (final e in entries) _card(e, scheme),
-                      ],
-                    ),
-    );
+        ));
   }
 
   Widget _empty(ColorScheme scheme, int hidden) => Center(

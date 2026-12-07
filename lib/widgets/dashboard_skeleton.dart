@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'pattern_background.dart';
 import 'package:flutter/material.dart';
 
 import '../utils/l10n.dart';
@@ -378,7 +379,10 @@ class DashboardSkeleton extends StatelessWidget {
   final Widget? chart;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PatternBackground(
+      pattern: BgPattern.circuit,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: ScrambleText(T.get('appTitle')),
           actions: const [
@@ -387,5 +391,5 @@ class DashboardSkeleton extends StatelessWidget {
           ],
         ),
         body: SafeArea(child: DashboardSkeletonBody(chart: chart)),
-      );
+      ));
 }

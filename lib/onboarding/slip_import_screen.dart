@@ -1553,7 +1553,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         .length;
     final busy = _reading || _saving || _loadFailed;
     return PatternBackground(
-        pattern: BgPattern.cubes,
+        pattern: BgPattern.grid,
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(

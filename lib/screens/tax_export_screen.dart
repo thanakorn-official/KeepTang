@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -55,99 +56,105 @@ class _TaxExportScreenState extends State<TaxExportScreen> {
     final total = txs.fold(0.0, (sum, tx) => sum + tx.amount);
     final monthYear = DateFormat('MMMM yyyy').format(_selectedMonth);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('RD Tax Report')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-            16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          Row(
+    return PatternBackground(
+        pattern: BgPattern.circuit,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: const Text('RD Tax Report')),
+          body: ListView(
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             children: [
-              Expanded(
-                child: DropdownButtonFormField<_TaxType>(
-                  initialValue: _type,
-                  decoration: const InputDecoration(labelText: 'Tax Type'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: _TaxType.sales, child: Text('Sales')),
-                    DropdownMenuItem(
-                        value: _TaxType.purchase, child: Text('Purchase')),
-                  ],
-                  onChanged: (value) => setState(() => _type = value!),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<_TaxType>(
+                      initialValue: _type,
+                      decoration: const InputDecoration(labelText: 'Tax Type'),
+                      items: const [
+                        DropdownMenuItem(
+                            value: _TaxType.sales, child: Text('Sales')),
+                        DropdownMenuItem(
+                            value: _TaxType.purchase, child: Text('Purchase')),
+                      ],
+                      onChanged: (value) => setState(() => _type = value!),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<DateTime>(
+                      initialValue: _selectedMonth,
+                      decoration:
+                          const InputDecoration(labelText: 'Month / Year'),
+                      items: [
+                        for (var offset = 0; offset < 24; offset++)
+                          DropdownMenuItem(
+                            value: DateTime(DateTime.now().year,
+                                DateTime.now().month - offset),
+                            child: Text(DateFormat('MMMM yyyy').format(DateTime(
+                                DateTime.now().year,
+                                DateTime.now().month - offset))),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _selectedMonth = value!),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<DateTime>(
-                  initialValue: _selectedMonth,
-                  decoration: const InputDecoration(labelText: 'Month / Year'),
-                  items: [
-                    for (var offset = 0; offset < 24; offset++)
-                      DropdownMenuItem(
-                        value: DateTime(
-                            DateTime.now().year, DateTime.now().month - offset),
-                        child: Text(DateFormat('MMMM yyyy').format(DateTime(
-                            DateTime.now().year,
-                            DateTime.now().month - offset))),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _selectedMonth = value!),
-                ),
+              const SizedBox(height: 20),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                childAspectRatio: 2.4,
+                children: [
+                  _SummaryCard(label: 'Total Items', value: '${txs.length}'),
+                  _SummaryCard(
+                      label: 'Before VAT', value: beforeVat.toStringAsFixed(2)),
+                  _SummaryCard(
+                      label: 'Total VAT', value: vat.toStringAsFixed(2)),
+                  _SummaryCard(
+                      label: 'Grand Total', value: total.toStringAsFixed(2)),
+                ],
               ),
+              const SizedBox(height: 16),
+              if (_exporting)
+                const SkeletonPulse(
+                  child: SkeletonBlock(width: 260, height: 42, radius: 12),
+                )
+              else
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: txs.isEmpty
+                          ? null
+                          : () => _runExport(
+                                () => TaxExportService.exportRdPrepCsv(txs),
+                              ),
+                      icon: const Icon(Icons.table_view_outlined),
+                      label: const Text('Export CSV'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: txs.isEmpty
+                          ? null
+                          : () => _runExport(
+                                () => TaxExportService.exportPrintablePdf(
+                                    txs, widget.company, monthYear),
+                              ),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: const Text('Export PDF'),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 20),
+              Text('Validation', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final tx in txs) _ValidationRow(transaction: tx),
             ],
           ),
-          const SizedBox(height: 20),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.4,
-            children: [
-              _SummaryCard(label: 'Total Items', value: '${txs.length}'),
-              _SummaryCard(
-                  label: 'Before VAT', value: beforeVat.toStringAsFixed(2)),
-              _SummaryCard(label: 'Total VAT', value: vat.toStringAsFixed(2)),
-              _SummaryCard(
-                  label: 'Grand Total', value: total.toStringAsFixed(2)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_exporting)
-            const SkeletonPulse(
-              child: SkeletonBlock(width: 260, height: 42, radius: 12),
-            )
-          else
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton.icon(
-                  onPressed: txs.isEmpty
-                      ? null
-                      : () => _runExport(
-                            () => TaxExportService.exportRdPrepCsv(txs),
-                          ),
-                  icon: const Icon(Icons.table_view_outlined),
-                  label: const Text('Export CSV'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: txs.isEmpty
-                      ? null
-                      : () => _runExport(
-                            () => TaxExportService.exportPrintablePdf(
-                                txs, widget.company, monthYear),
-                          ),
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('Export PDF'),
-                ),
-              ],
-            ),
-          const SizedBox(height: 20),
-          Text('Validation', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          for (final tx in txs) _ValidationRow(transaction: tx),
-        ],
-      ),
-    );
+        ));
   }
 }
 

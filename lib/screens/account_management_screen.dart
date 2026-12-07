@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -633,23 +634,27 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
         valueListenable: languageNotifier,
-        builder: (context, _, __) => Scaffold(
-          appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
-          body: ListView(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              16,
-              20,
-              MediaQuery.of(context).padding.bottom + 28,
-            ),
-            children: [
-              _identityCard(),
-              _heading(_isMember ? 'accountSecurity' : 'guestAccountActions'),
-              _isMember ? _memberActions() : _guestActions(),
-              _heading('accountSession'),
-              _dangerAction(),
-            ],
-          ),
-        ),
+        builder: (context, _, __) => PatternBackground(
+            pattern: BgPattern.circuit,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
+              body: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  MediaQuery.of(context).padding.bottom + 28,
+                ),
+                children: [
+                  _identityCard(),
+                  _heading(
+                      _isMember ? 'accountSecurity' : 'guestAccountActions'),
+                  _isMember ? _memberActions() : _guestActions(),
+                  _heading('accountSession'),
+                  _dangerAction(),
+                ],
+              ),
+            )),
       );
 }

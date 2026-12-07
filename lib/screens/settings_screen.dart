@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -114,230 +115,243 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: AppBar(
-            title: ScrambleText(T.get('trash')),
-            actions: [
-              IconButton(
-                tooltip: T.get('emptyTrash'),
-                icon: const Icon(Icons.delete_sweep_outlined),
-                onPressed: () async {
-                  final snapshot = await _transactionsCollection.get();
-                  final trashDocs = snapshot.docs.where(_isInTrash).toList();
-                  if (trashDocs.isEmpty || !context.mounted) return;
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      icon: const Icon(Icons.delete_forever_outlined),
-                      title: ScrambleText(T.get('emptyTrash')),
-                      content: Text(
-                        T
-                            .get('emptyTrashConfirmContent')
-                            .replaceAll('{count}', trashDocs.length.toString()),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext, false),
-                          child: ScrambleText(T.get('cancel')),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.pop(dialogContext, true),
+        builder: (context) => PatternBackground(
+            pattern: BgPattern.circuit,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                title: ScrambleText(T.get('trash')),
+                actions: [
+                  IconButton(
+                    tooltip: T.get('emptyTrash'),
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    onPressed: () async {
+                      final snapshot = await _transactionsCollection.get();
+                      final trashDocs =
+                          snapshot.docs.where(_isInTrash).toList();
+                      if (trashDocs.isEmpty || !context.mounted) return;
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
                           icon: const Icon(Icons.delete_forever_outlined),
-                          label: ScrambleText(T.get('emptyTrash')),
+                          title: ScrambleText(T.get('emptyTrash')),
+                          content: Text(
+                            T.get('emptyTrashConfirmContent').replaceAll(
+                                '{count}', trashDocs.length.toString()),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: ScrambleText(T.get('cancel')),
+                            ),
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              icon: const Icon(Icons.delete_forever_outlined),
+                              label: ScrambleText(T.get('emptyTrash')),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                  if (confirmed != true) return;
-                  for (var i = 0; i < trashDocs.length; i += 400) {
-                    final batch = FirebaseFirestore.instance.batch();
-                    for (final doc in trashDocs.skip(i).take(400)) {
-                      batch.delete(doc.reference);
-                    }
-                    await batch.commit();
-                  }
-                },
+                      );
+                      if (confirmed != true) return;
+                      for (var i = 0; i < trashDocs.length; i += 400) {
+                        final batch = FirebaseFirestore.instance.batch();
+                        for (final doc in trashDocs.skip(i).take(400)) {
+                          batch.delete(doc.reference);
+                        }
+                        await batch.commit();
+                      }
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
-          body: StreamBuilder<QuerySnapshot>(
-            stream: _transactionsCollection.snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(child: ScrambleText(T.get('loadError')));
-              }
-              if (!snapshot.hasData) {
-                return const SkeletonPulse(child: SkeletonList());
-              }
-              final docs = snapshot.data!.docs.where(_isInTrash).toList()
-                ..sort((a, b) {
-                  final aDeleted = (a.data()
-                      as Map<String, dynamic>)['deletedAt'] as Timestamp;
-                  final bDeleted = (b.data()
-                      as Map<String, dynamic>)['deletedAt'] as Timestamp;
-                  return bDeleted.compareTo(aDeleted);
-                });
-              if (docs.isEmpty) {
-                return Center(child: ScrambleText(T.get('trashEmpty')));
-              }
+              body: StreamBuilder<QuerySnapshot>(
+                stream: _transactionsCollection.snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: ScrambleText(T.get('loadError')));
+                  }
+                  if (!snapshot.hasData) {
+                    return const SkeletonPulse(child: SkeletonList());
+                  }
+                  final docs = snapshot.data!.docs.where(_isInTrash).toList()
+                    ..sort((a, b) {
+                      final aDeleted = (a.data()
+                          as Map<String, dynamic>)['deletedAt'] as Timestamp;
+                      final bDeleted = (b.data()
+                          as Map<String, dynamic>)['deletedAt'] as Timestamp;
+                      return bDeleted.compareTo(aDeleted);
+                    });
+                  if (docs.isEmpty) {
+                    return Center(child: ScrambleText(T.get('trashEmpty')));
+                  }
 
-              return ListView.builder(
-                itemCount: docs.length,
-                itemBuilder: (context, index) {
-                  final doc = docs[index];
-                  final data = doc.data() as Map<String, dynamic>;
-                  final amount = (data['amount'] as num?)?.toDouble() ?? 0;
-                  final rawDate = data['date'];
-                  final transactionDate = rawDate is Timestamp
-                      ? rawDate.toDate().toLocal()
-                      : DateTime.tryParse(rawDate?.toString() ?? '')?.toLocal();
-                  final deletedAt =
-                      (data['deletedAt'] as Timestamp).toDate().toLocal();
-                  final isExpense =
-                      data['isExpense'] == true || data['isExpense'] == 1;
-                  final title = data['title']?.toString() ?? '';
-                  final category = data['category']?.toString() ?? _unspecified;
-                  final categoryColor = _getCategoryColor(category);
-                  final categoryIcon = category == 'transfer'
-                      ? Icons.swap_horiz
-                      : _getCategoryIcon(category);
-                  final payment =
-                      data['paymentMethod']?.toString() ?? _unspecified;
+                  return ListView.builder(
+                    itemCount: docs.length,
+                    itemBuilder: (context, index) {
+                      final doc = docs[index];
+                      final data = doc.data() as Map<String, dynamic>;
+                      final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+                      final rawDate = data['date'];
+                      final transactionDate = rawDate is Timestamp
+                          ? rawDate.toDate().toLocal()
+                          : DateTime.tryParse(rawDate?.toString() ?? '')
+                              ?.toLocal();
+                      final deletedAt =
+                          (data['deletedAt'] as Timestamp).toDate().toLocal();
+                      final isExpense =
+                          data['isExpense'] == true || data['isExpense'] == 1;
+                      final title = data['title']?.toString() ?? '';
+                      final category =
+                          data['category']?.toString() ?? _unspecified;
+                      final categoryColor = _getCategoryColor(category);
+                      final categoryIcon = category == 'transfer'
+                          ? Icons.swap_horiz
+                          : _getCategoryIcon(category);
+                      final payment =
+                          data['paymentMethod']?.toString() ?? _unspecified;
 
-                  return Card(
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor:
-                                categoryColor.withValues(alpha: .14),
-                            child: Icon(
-                              categoryIcon,
-                              color: categoryColor,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                        child: Text(title,
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w700),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${isExpense ? '-' : '+'}${NumberFormat('#,##0.00').format(amount)} ฿',
-                                      style: TextStyle(
-                                          color: isExpense
-                                              ? Colors.red
-                                              : Colors.green,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                    '${T.get(isExpense ? 'expense' : 'income')} · $category · $payment',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall),
-                                if (transactionDate != null)
-                                  Text(
-                                      '${T.get('transactionDate')} ${DateFormat('dd/MM/yyyy HH:mm').format(transactionDate)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall),
-                                Text(
-                                    '${T.get('deletedAt')} ${DateFormat('dd/MM/yyyy HH:mm').format(deletedAt)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .error)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 5),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
                             children: [
-                              IconButton(
-                                constraints: const BoxConstraints(),
-                                padding: const EdgeInsets.all(8),
-                                tooltip: T.get('restore'),
-                                icon: const Icon(Icons.restore),
-                                onPressed: () => doc.reference
-                                    .update({'deletedAt': FieldValue.delete()}),
+                              CircleAvatar(
+                                backgroundColor:
+                                    categoryColor.withValues(alpha: .14),
+                                child: Icon(
+                                  categoryIcon,
+                                  color: categoryColor,
+                                ),
                               ),
-                              IconButton(
-                                constraints: const BoxConstraints(),
-                                padding: const EdgeInsets.all(8),
-                                tooltip: T.get('deletePermanently'),
-                                icon: const Icon(Icons.delete_forever_outlined),
-                                onPressed: () async {
-                                  final confirmed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (dialogContext) => AlertDialog(
-                                      icon: const Icon(
-                                        Icons.delete_forever_outlined,
-                                      ),
-                                      title: ScrambleText(
-                                          T.get('deleteConfirmTitle')),
-                                      content: Text(
-                                        T
-                                            .get('deleteNamedConfirmContent')
-                                            .replaceAll(
-                                              '{name}',
-                                              (doc.data() as Map<String,
-                                                      dynamic>)['title']
-                                                  .toString(),
-                                            ),
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(
-                                              dialogContext, false),
-                                          child: ScrambleText(T.get('cancel')),
-                                        ),
-                                        FilledButton.icon(
-                                          onPressed: () => Navigator.pop(
-                                              dialogContext, true),
-                                          icon: const Icon(
-                                            Icons.delete_forever_outlined,
-                                          ),
-                                          label: ScrambleText(
-                                              T.get('deletePermanently')),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                            child: Text(title,
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.w700),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis)),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${isExpense ? '-' : '+'}${NumberFormat('#,##0.00').format(amount)} ฿',
+                                          style: TextStyle(
+                                              color: isExpense
+                                                  ? Colors.red
+                                                  : Colors.green,
+                                              fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
-                                  );
-                                  if (confirmed == true) {
-                                    await doc.reference.delete();
-                                  }
-                                },
+                                    const SizedBox(height: 5),
+                                    Text(
+                                        '${T.get(isExpense ? 'expense' : 'income')} · $category · $payment',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall),
+                                    if (transactionDate != null)
+                                      Text(
+                                          '${T.get('transactionDate')} ${DateFormat('dd/MM/yyyy HH:mm').format(transactionDate)}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall),
+                                    Text(
+                                        '${T.get('deletedAt')} ${DateFormat('dd/MM/yyyy HH:mm').format(deletedAt)}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(8),
+                                    tooltip: T.get('restore'),
+                                    icon: const Icon(Icons.restore),
+                                    onPressed: () => doc.reference.update(
+                                        {'deletedAt': FieldValue.delete()}),
+                                  ),
+                                  IconButton(
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(8),
+                                    tooltip: T.get('deletePermanently'),
+                                    icon: const Icon(
+                                        Icons.delete_forever_outlined),
+                                    onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialogContext) => AlertDialog(
+                                          icon: const Icon(
+                                            Icons.delete_forever_outlined,
+                                          ),
+                                          title: ScrambleText(
+                                              T.get('deleteConfirmTitle')),
+                                          content: Text(
+                                            T
+                                                .get(
+                                                    'deleteNamedConfirmContent')
+                                                .replaceAll(
+                                                  '{name}',
+                                                  (doc.data() as Map<String,
+                                                          dynamic>)['title']
+                                                      .toString(),
+                                                ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.pop(
+                                                  dialogContext, false),
+                                              child:
+                                                  ScrambleText(T.get('cancel')),
+                                            ),
+                                            FilledButton.icon(
+                                              onPressed: () => Navigator.pop(
+                                                  dialogContext, true),
+                                              icon: const Icon(
+                                                Icons.delete_forever_outlined,
+                                              ),
+                                              label: ScrambleText(
+                                                  T.get('deletePermanently')),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed == true) {
+                                        await doc.reference.delete();
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-        ),
+              ),
+            )),
       ),
     );
   }
@@ -664,145 +678,150 @@ class _SettingsScreenState extends State<SettingsScreen> {
       MaterialPageRoute(
         builder: (context) => StatefulBuilder(
           builder: (context, setModalState) {
-            return Scaffold(
-              appBar: AppBar(
-                title: ScrambleText(T.get('manageCategories')),
-                actions: [
-                  IconButton(
-                    tooltip: T.get('addCategory'),
-                    onPressed: () => _showCategoryDialog(setModalState),
-                    icon: const Icon(Icons.add),
+            return PatternBackground(
+                pattern: BgPattern.circuit,
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  appBar: AppBar(
+                    title: ScrambleText(T.get('manageCategories')),
+                    actions: [
+                      IconButton(
+                        tooltip: T.get('addCategory'),
+                        onPressed: () => _showCategoryDialog(setModalState),
+                        icon: const Icon(Icons.add),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              body: ReorderableListView.builder(
-                buildDefaultDragHandles: false,
-                onReorderItem: (oldIndex, newIndex) async {
-                  setState(() {
-                    final category = _categories.removeAt(oldIndex);
-                    _categories.insert(newIndex, category);
-                  });
-                  await _saveCategories();
-                  setModalState(() {});
-                },
-                padding: EdgeInsets.only(
-                  left: 16,
-                  right: 16,
-                  top: 16,
-                  bottom: MediaQuery.of(context).padding.bottom + 16,
-                ),
-                itemCount: _categories.length,
-                itemBuilder: (context, index) {
-                  final cat = _categories[index];
-                  final catColor = _getCategoryColor(cat);
-                  return Dismissible(
-                    key: ValueKey(cat),
-                    direction: DismissDirection.endToStart,
-                    confirmDismiss: (direction) async {
-                      if (cat == _unspecified) return false;
-                      return await _confirmDeleteCategory(cat);
-                    },
-                    onDismissed: (direction) async {
+                  body: ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
+                    onReorderItem: (oldIndex, newIndex) async {
                       setState(() {
-                        _categories.remove(cat);
-                        _categoryIconCodes.remove(cat);
-                        _categoryColorValues.remove(cat);
+                        final category = _categories.removeAt(oldIndex);
+                        _categories.insert(newIndex, category);
                       });
                       await _saveCategories();
-                      await _updateTransactionsCategory(cat, _unspecified);
                       setModalState(() {});
                     },
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 20),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.delete, color: Colors.white),
-                          const SizedBox(width: 8),
-                          ScrambleText(T.get('delete'),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold)),
-                        ],
-                      ),
+                    padding: EdgeInsets.only(
+                      left: 16,
+                      right: 16,
+                      top: 16,
+                      bottom: MediaQuery.of(context).padding.bottom + 16,
                     ),
-                    child: Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      child: ListTile(
-                        title: Text(cat,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        trailing: ReorderableDelayedDragStartListener(
-                          index: index,
-                          child: const Icon(Icons.drag_handle),
+                    itemCount: _categories.length,
+                    itemBuilder: (context, index) {
+                      final cat = _categories[index];
+                      final catColor = _getCategoryColor(cat);
+                      return Dismissible(
+                        key: ValueKey(cat),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (direction) async {
+                          if (cat == _unspecified) return false;
+                          return await _confirmDeleteCategory(cat);
+                        },
+                        onDismissed: (direction) async {
+                          setState(() {
+                            _categories.remove(cat);
+                            _categoryIconCodes.remove(cat);
+                            _categoryColorValues.remove(cat);
+                          });
+                          await _saveCategories();
+                          await _updateTransactionsCategory(cat, _unspecified);
+                          setModalState(() {});
+                        },
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.delete, color: Colors.white),
+                              const SizedBox(width: 8),
+                              ScrambleText(T.get('delete'),
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ),
                         ),
-                        leading: cat == _unspecified
-                            ? const CircleAvatar(
-                                child: Icon(Icons.lock_outline))
-                            : selected.contains(cat)
-                                ? const CircleAvatar(child: Icon(Icons.check))
-                                : CircleAvatar(
-                                    backgroundColor:
-                                        catColor.withValues(alpha: 0.2),
-                                    child: Icon(_getCategoryIcon(cat),
-                                        color: catColor)),
-                        onLongPress: cat == _unspecified
-                            ? null
-                            : () => setModalState(() => selected.add(cat)),
-                        onTap: cat == _unspecified
-                            ? null
-                            : selected.isNotEmpty
-                                ? () => setModalState(() =>
-                                    selected.contains(cat)
-                                        ? selected.remove(cat)
-                                        : selected.add(cat))
-                                : () => _showCategoryDialog(setModalState,
-                                    oldCategory: cat),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              bottomNavigationBar: selected.isEmpty
-                  ? null
-                  : SafeArea(
-                      child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(children: [
-                            Expanded(
-                                child: Text(
-                                    '${selected.length} ${T.get('selectedTransactions')}')),
-                            TextButton(
-                                onPressed: () => setModalState(selected.clear),
-                                child: ScrambleText(T.get('cancel'))),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                                onPressed: () async {
-                                  final remove = selected.toList();
-                                  for (final cat in remove) {
-                                    await _updateTransactionsCategory(
-                                        cat, _unspecified);
-                                    _categories.remove(cat);
-                                    _categoryIconCodes.remove(cat);
-                                    _categoryColorValues.remove(cat);
-                                  }
-                                  selected.clear();
-                                  await _saveCategories();
-                                  setModalState(() {});
-                                },
-                                icon: const Icon(Icons.delete_outline),
-                                label: ScrambleText(T.get('delete'))),
-                          ])),
-                    ),
-            );
+                        child: Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          child: ListTile(
+                            title: Text(cat,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            trailing: ReorderableDelayedDragStartListener(
+                              index: index,
+                              child: const Icon(Icons.drag_handle),
+                            ),
+                            leading: cat == _unspecified
+                                ? const CircleAvatar(
+                                    child: Icon(Icons.lock_outline))
+                                : selected.contains(cat)
+                                    ? const CircleAvatar(
+                                        child: Icon(Icons.check))
+                                    : CircleAvatar(
+                                        backgroundColor:
+                                            catColor.withValues(alpha: 0.2),
+                                        child: Icon(_getCategoryIcon(cat),
+                                            color: catColor)),
+                            onLongPress: cat == _unspecified
+                                ? null
+                                : () => setModalState(() => selected.add(cat)),
+                            onTap: cat == _unspecified
+                                ? null
+                                : selected.isNotEmpty
+                                    ? () => setModalState(() =>
+                                        selected.contains(cat)
+                                            ? selected.remove(cat)
+                                            : selected.add(cat))
+                                    : () => _showCategoryDialog(setModalState,
+                                        oldCategory: cat),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  bottomNavigationBar: selected.isEmpty
+                      ? null
+                      : SafeArea(
+                          child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(children: [
+                                Expanded(
+                                    child: Text(
+                                        '${selected.length} ${T.get('selectedTransactions')}')),
+                                TextButton(
+                                    onPressed: () =>
+                                        setModalState(selected.clear),
+                                    child: ScrambleText(T.get('cancel'))),
+                                const SizedBox(width: 8),
+                                FilledButton.icon(
+                                    onPressed: () async {
+                                      final remove = selected.toList();
+                                      for (final cat in remove) {
+                                        await _updateTransactionsCategory(
+                                            cat, _unspecified);
+                                        _categories.remove(cat);
+                                        _categoryIconCodes.remove(cat);
+                                        _categoryColorValues.remove(cat);
+                                      }
+                                      selected.clear();
+                                      await _saveCategories();
+                                      setModalState(() {});
+                                    },
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: ScrambleText(T.get('delete'))),
+                              ])),
+                        ),
+                ));
           },
         ),
       ),
@@ -956,179 +975,186 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ValueListenableBuilder<String>(
       valueListenable: languageNotifier,
       builder: (context, currentLang, child) {
-        return Scaffold(
-          appBar: AppBar(
-            title: ScrambleText(T.get('settings')),
-            centerTitle: false,
-          ),
-          body: _loadingSettings
-              ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
-              : ListView(
-                  padding: EdgeInsets.only(
-                    left: 20,
-                    right: 20,
-                    top: 16,
-                    bottom: MediaQuery.of(context).padding.bottom + 24,
-                  ),
-                  children: [
-                    ScrambleText(
-                      T.get('settingsIntro'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    _buildSectionHeading('account'),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 8,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF0A665E),
-                          foregroundColor: Colors.white,
-                          child: Icon(
-                            AccountService.user == null
-                                ? Icons.person_outline
-                                : Icons.verified_user_outlined,
-                          ),
-                        ),
-                        title: ScrambleText(T.get('accountManagement')),
-                        subtitle: _oneLine(
-                            '${GuestService.workspaceName ?? GuestService.guestId} · '
-                            '${AccountService.user?.email ?? T.get('guestMode')}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const AccountManagementScreen(),
-                          ),
-                        ),
+        return PatternBackground(
+            pattern: BgPattern.circuit,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                title: ScrambleText(T.get('settings')),
+                centerTitle: false,
+              ),
+              body: _loadingSettings
+                  ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
+                  : ListView(
+                      padding: EdgeInsets.only(
+                        left: 20,
+                        right: 20,
+                        top: 16,
+                        bottom: MediaQuery.of(context).padding.bottom + 24,
                       ),
-                    ),
-                    _buildSectionHeading('settingsDataTools'),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.category_outlined),
-                            title: ScrambleText(T.get('manageCategories')),
-                            subtitle: _oneLine(T.get('setDescCategories')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _openManageCategoriesScreen,
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
-                            leading: const Icon(Icons.account_balance_outlined),
-                            title: ScrambleText(T.get('managePayments')),
-                            subtitle: _oneLine(T.get('setDescAccounts')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      const PaymentAccountsScreen()),
+                      children: [
+                        ScrambleText(
+                          T.get('settingsIntro'),
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                        ),
+                        _buildSectionHeading('account'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 8,
                             ),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
-                            leading:
-                                const Icon(Icons.document_scanner_outlined),
-                            title: ScrambleText(T.get('obSettingsSlips')),
-                            subtitle: _oneLine(T.get('setDescSlips')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const SlipSettingsScreen()),
-                            ),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
-                            leading: const Icon(Icons.psychology_outlined),
-                            title: ScrambleText(T.get('smartMemory')),
-                            subtitle: _oneLine(T.get('setDescSmartMemory')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const SmartMemoryScreen()),
-                            ),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
-                            leading: const Icon(Icons.delete_outline),
-                            title: ScrambleText(T.get('trash')),
-                            subtitle: _oneLine(T.get('setDescTrash')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _openTrash,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _buildSectionHeading('settingsDisplay'),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.palette_outlined),
-                            title: ScrambleText(T.get('theme')),
-                            subtitle: ValueListenableBuilder<String>(
-                              valueListenable: themeNotifier,
-                              builder: (context, mode, _) =>
-                                  ValueListenableBuilder<int>(
-                                valueListenable: accentNotifier,
-                                builder: (context, accent, _) => _oneLine(
-                                    '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFF0A665E),
+                              foregroundColor: Colors.white,
+                              child: Icon(
+                                AccountService.user == null
+                                    ? Icons.person_outline
+                                    : Icons.verified_user_outlined,
                               ),
                             ),
-                            trailing: ValueListenableBuilder<int>(
-                              valueListenable: accentNotifier,
-                              builder: (context, accent, _) => CircleAvatar(
-                                radius: 11,
-                                backgroundColor: AppThemes.accents[accent],
+                            title: ScrambleText(T.get('accountManagement')),
+                            subtitle: _oneLine(
+                                '${GuestService.workspaceName ?? GuestService.guestId} · '
+                                '${AccountService.user?.email ?? T.get('guestMode')}'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AccountManagementScreen(),
                               ),
                             ),
-                            onTap: _chooseTheme,
                           ),
-                          const Divider(height: 1, indent: 56),
-                          ListTile(
-                            leading: const Icon(Icons.language),
-                            title: ScrambleText(T.get('language')),
-                            subtitle: _oneLine(T.get(currentLang == 'th'
-                                ? 'thaiLanguage'
-                                : 'englishLanguage')),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _chooseLanguage,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _buildSectionHeading('about'),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              T
-                                  .get('app_version')
-                                  .replaceAll('{version}', appBuildName ?? '—'),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 8),
-                            ScrambleText(
-                              T.get('about_desc'),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
                         ),
-                      ),
+                        _buildSectionHeading('settingsDataTools'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: const Icon(Icons.category_outlined),
+                                title: ScrambleText(T.get('manageCategories')),
+                                subtitle: _oneLine(T.get('setDescCategories')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: _openManageCategoriesScreen,
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading:
+                                    const Icon(Icons.account_balance_outlined),
+                                title: ScrambleText(T.get('managePayments')),
+                                subtitle: _oneLine(T.get('setDescAccounts')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const PaymentAccountsScreen()),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading:
+                                    const Icon(Icons.document_scanner_outlined),
+                                title: ScrambleText(T.get('obSettingsSlips')),
+                                subtitle: _oneLine(T.get('setDescSlips')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const SlipSettingsScreen()),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: const Icon(Icons.psychology_outlined),
+                                title: ScrambleText(T.get('smartMemory')),
+                                subtitle: _oneLine(T.get('setDescSmartMemory')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const SmartMemoryScreen()),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: const Icon(Icons.delete_outline),
+                                title: ScrambleText(T.get('trash')),
+                                subtitle: _oneLine(T.get('setDescTrash')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: _openTrash,
+                              ),
+                            ],
+                          ),
+                        ),
+                        _buildSectionHeading('settingsDisplay'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: const Icon(Icons.palette_outlined),
+                                title: ScrambleText(T.get('theme')),
+                                subtitle: ValueListenableBuilder<String>(
+                                  valueListenable: themeNotifier,
+                                  builder: (context, mode, _) =>
+                                      ValueListenableBuilder<int>(
+                                    valueListenable: accentNotifier,
+                                    builder: (context, accent, _) => _oneLine(
+                                        '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
+                                  ),
+                                ),
+                                trailing: ValueListenableBuilder<int>(
+                                  valueListenable: accentNotifier,
+                                  builder: (context, accent, _) => CircleAvatar(
+                                    radius: 11,
+                                    backgroundColor: AppThemes.accents[accent],
+                                  ),
+                                ),
+                                onTap: _chooseTheme,
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: const Icon(Icons.language),
+                                title: ScrambleText(T.get('language')),
+                                subtitle: _oneLine(T.get(currentLang == 'th'
+                                    ? 'thaiLanguage'
+                                    : 'englishLanguage')),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: _chooseLanguage,
+                              ),
+                            ],
+                          ),
+                        ),
+                        _buildSectionHeading('about'),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  T.get('app_version').replaceAll(
+                                      '{version}', appBuildName ?? '—'),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 8),
+                                ScrambleText(
+                                  T.get('about_desc'),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-        );
+            ));
       },
     );
   }

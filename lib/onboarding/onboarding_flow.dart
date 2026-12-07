@@ -118,6 +118,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         MaterialPageRoute(
           builder: (_) => AccountScreen(
             embedded: true,
+            startInRegister: true,
             onAuthenticated: (ctx) async => Navigator.of(ctx).pop(true),
           ),
         ),

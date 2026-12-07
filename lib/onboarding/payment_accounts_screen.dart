@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -439,89 +440,93 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: ScrambleText(T.get('obAddAccount')),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                  16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                if (_error != null)
-                  ScrambleText(T.get(_error!),
-                      style: TextStyle(color: scheme.error)),
-                if (_accounts.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: ScrambleText(T.get('obNoAccounts'))),
-                  )
-                else ...[
-                  _summary(scheme),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(T.get('obReorderHint'),
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ),
-                ],
-                for (final t in PaymentAccountType.values)
-                  if (_accounts.any((a) => a.type == t)) ...[
-                    _groupHeader(t, [
-                      for (final a in _accounts)
-                        if (a.type == t) a
-                    ]),
-                    ReorderableListView(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      buildDefaultDragHandles: false,
-                      onReorderItem: (o, n) => _reorder(t, o, n),
-                      children: [
-                        for (final (i, a) in [
+    return PatternBackground(
+        pattern: BgPattern.circuit,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _add,
+            icon: const Icon(Icons.add),
+            label: ScrambleText(T.get('obAddAccount')),
+          ),
+          body: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
+                  children: [
+                    if (_error != null)
+                      ScrambleText(T.get(_error!),
+                          style: TextStyle(color: scheme.error)),
+                    if (_accounts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child:
+                            Center(child: ScrambleText(T.get('obNoAccounts'))),
+                      )
+                    else ...[
+                      _summary(scheme),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(T.get('obReorderHint'),
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                    ],
+                    for (final t in PaymentAccountType.values)
+                      if (_accounts.any((a) => a.type == t)) ...[
+                        _groupHeader(t, [
                           for (final a in _accounts)
                             if (a.type == t) a
-                        ].indexed)
-                          ReorderableDelayedDragStartListener(
-                            key: ValueKey(a.id),
-                            index: i,
-                            child: _accountTile(a),
-                          ),
+                        ]),
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          onReorderItem: (o, n) => _reorder(t, o, n),
+                          children: [
+                            for (final (i, a) in [
+                              for (final a in _accounts)
+                                if (a.type == t) a
+                            ].indexed)
+                              ReorderableDelayedDragStartListener(
+                                key: ValueKey(a.id),
+                                index: i,
+                                child: _accountTile(a),
+                              ),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
-                if (_legacyNames.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
-                    child: ScrambleText(T.get('obLegacyNames'),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 15)),
-                  ),
-                  for (final name in _legacyNames)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                            child: Icon(Icons.payments_outlined)),
-                        title: Text(name,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            _legacyBalances.containsKey(name)
-                                ? '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}'
-                                : T.get('obLegacyHint'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        trailing: const Icon(Icons.add_circle_outline),
-                        onTap: () => _adopt(name),
+                    if (_legacyNames.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+                        child: ScrambleText(T.get('obLegacyNames'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15)),
                       ),
-                    ),
-                ],
-              ],
-            ),
-    );
+                      for (final name in _legacyNames)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                                child: Icon(Icons.payments_outlined)),
+                            title: Text(name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            subtitle: Text(
+                                _legacyBalances.containsKey(name)
+                                    ? '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}'
+                                    : T.get('obLegacyHint'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                            trailing: const Icon(Icons.add_circle_outline),
+                            onTap: () => _adopt(name),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+        ));
   }
 }
 

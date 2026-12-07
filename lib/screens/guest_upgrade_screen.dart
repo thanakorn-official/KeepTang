@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
 
 import '../services/account_service.dart';
@@ -71,77 +72,82 @@ class _GuestUpgradeScreenState extends State<GuestUpgradeScreen> {
     final scheme = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !_migrating,
-      child: Scaffold(
-        appBar: AppBar(title: ScrambleText(T.get('obUpgradeTitle'))),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: _migrating
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
-                          ScrambleText(T.get('obMigrating')),
-                        ],
-                      )
-                    : report == null || !report.ok
+      child: PatternBackground(
+          pattern: BgPattern.circuit,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(title: ScrambleText(T.get('obUpgradeTitle'))),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: _migrating
                         ? Column(
                             mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              ScrambleText(T.get('obUpgradeDesc')),
-                              if (report != null) ...[
-                                const SizedBox(height: 16),
-                                Semantics(
-                                  liveRegion: true,
-                                  child: ScrambleText(
-                                      T.get('obMigrationFailed'),
-                                      style: TextStyle(color: scheme.error)),
-                                ),
-                              ],
-                              const SizedBox(height: 24),
-                              FilledButton(
-                                onPressed: _start,
-                                child: ScrambleText(T.get(report == null
-                                    ? 'obUpgradeStart'
-                                    : 'obRetry')),
-                              ),
+                              const CircularProgressIndicator(),
+                              const SizedBox(height: 16),
+                              ScrambleText(T.get('obMigrating')),
                             ],
                           )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Icon(Icons.check_circle,
-                                  size: 72, color: scheme.primary),
-                              const SizedBox(height: 12),
-                              ScrambleText(T.get('obMigrationDone'),
-                                  textAlign: TextAlign.center,
-                                  style:
-                                      Theme.of(context).textTheme.titleLarge),
-                              const SizedBox(height: 12),
-                              Text(
-                                  '${T.get('obMigrationCopied')}: ${report.copied}'),
-                              Text(
-                                  '${T.get('obMigrationAlready')}: ${report.alreadyPresent}'),
-                              Text(
-                                  '${T.get('obMigrationDup')}: ${report.duplicates}'),
-                              const SizedBox(height: 24),
-                              FilledButton(
-                                onPressed: _finish,
-                                child: ScrambleText(T.get('obEnterApp')),
+                        : report == null || !report.ok
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ScrambleText(T.get('obUpgradeDesc')),
+                                  if (report != null) ...[
+                                    const SizedBox(height: 16),
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: ScrambleText(
+                                          T.get('obMigrationFailed'),
+                                          style:
+                                              TextStyle(color: scheme.error)),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 24),
+                                  FilledButton(
+                                    onPressed: _start,
+                                    child: ScrambleText(T.get(report == null
+                                        ? 'obUpgradeStart'
+                                        : 'obRetry')),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Icon(Icons.check_circle,
+                                      size: 72, color: scheme.primary),
+                                  const SizedBox(height: 12),
+                                  ScrambleText(T.get('obMigrationDone'),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                      '${T.get('obMigrationCopied')}: ${report.copied}'),
+                                  Text(
+                                      '${T.get('obMigrationAlready')}: ${report.alreadyPresent}'),
+                                  Text(
+                                      '${T.get('obMigrationDup')}: ${report.duplicates}'),
+                                  const SizedBox(height: 24),
+                                  FilledButton(
+                                    onPressed: _finish,
+                                    child: ScrambleText(T.get('obEnterApp')),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
+          )),
     );
   }
 }

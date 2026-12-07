@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 
@@ -6,8 +7,10 @@ import 'package:flutter/material.dart';
 ///
 /// [cubes] and [zebra] are the same isometric cube pattern (the two source
 /// snippets differ only in how they write their gradient stops); [bars] is
-/// the diagonal band pattern.
-enum BgPattern { cubes, zebra, bars }
+/// the diagonal band pattern. [grid] and [circuit] are fine line patterns:
+/// the start-up pages use [grid], the main page and every settings page
+/// use [circuit]; both follow the light / dark theme and need no veil.
+enum BgPattern { cubes, zebra, bars, grid, circuit }
 
 class PatternBackground extends StatelessWidget {
   const PatternBackground({
@@ -23,24 +26,28 @@ class PatternBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final subtle = pattern == BgPattern.grid || pattern == BgPattern.circuit;
     return Stack(
       children: [
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(
-              child: CustomPaint(painter: _PatternPainter(pattern)),
+              child: CustomPaint(
+                  painter: _PatternPainter(pattern, dark, scheme.surface)),
             ),
           ),
         ),
-        // The artwork is dark and busy: a surface-coloured veil keeps text
-        // and controls legible in both themes.
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ColoredBox(
-              color: scheme.surface.withValues(alpha: dark ? .5 : .86),
+        // The cube / band artwork is dark and busy: a surface-coloured veil
+        // keeps text and controls legible in both themes. The thin line
+        // patterns are already faint and get no veil.
+        if (!subtle)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: scheme.surface.withValues(alpha: dark ? .5 : .86),
+              ),
             ),
           ),
-        ),
         child,
       ],
     );
@@ -48,8 +55,12 @@ class PatternBackground extends StatelessWidget {
 }
 
 class _PatternPainter extends CustomPainter {
-  _PatternPainter(this.pattern);
+  _PatternPainter(this.pattern, this.dark, this.base);
   final BgPattern pattern;
+  final bool dark;
+
+  /// The theme's surface colour: the page colour in light mode.
+  final Color base;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -59,7 +70,87 @@ class _PatternPainter extends CustomPainter {
         _cubes(canvas, size);
       case BgPattern.bars:
         _bars(canvas, size);
+      case BgPattern.grid:
+        _grid(canvas, size);
+      case BgPattern.circuit:
+        _circuit(canvas, size);
     }
+  }
+
+  // From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/curvy-earwig-79
+  // MIT License, Copyright (c) adamgiebl (Adam Giebl)
+  //
+  // A 55 px tile with two thin lines (at 25 % and 75 %) in each direction,
+  // rgba(114, 114, 114, .3), on #191a1a. The source is dark only; in light
+  // mode the page colour is used instead of #191a1a so the lines stay faint.
+  void _grid(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size,
+        Paint()..color = dark ? const Color(0xFF191A1A) : base);
+    const tile = 55.0;
+    final path = Path();
+    for (var x = 0.0; x < size.width + tile; x += tile) {
+      for (final o in const [tile * .25, tile * .75]) {
+        path
+          ..moveTo(x + o, 0)
+          ..lineTo(x + o, size.height);
+      }
+    }
+    for (var y = 0.0; y < size.height + tile; y += tile) {
+      for (final o in const [tile * .25, tile * .75]) {
+        path
+          ..moveTo(0, y + o)
+          ..lineTo(size.width, y + o);
+      }
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = const Color(0x4D727272));
+  }
+
+  // From Uiverse.io by Gautammsharma - https://uiverse.io/Gautammsharma/brown-badger-26
+  // MIT License, Copyright (c) Gautammsharma (Gautam Sharma)
+  //
+  // A 40 px tile: a line every 20 px in both directions
+  // (rgba(75, 85, 99, .08)) and 2 px dots (rgba(55, 65, 81, .12)) at
+  // (20, 20) and (40, 40) of each tile. The source is white; in dark mode the
+  // same drawing is made in white at the same faintness.
+  void _circuit(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = base);
+    final lineColor = dark ? const Color(0x0DFFFFFF) : const Color(0x144B5563);
+    final dotColor = dark ? const Color(0x1AFFFFFF) : const Color(0x1F374151);
+    final lines = Path();
+    for (var x = 19.5; x < size.width + 20; x += 20) {
+      lines
+        ..moveTo(x, 0)
+        ..lineTo(x, size.height);
+    }
+    for (var y = 0.5; y < size.height + 20; y += 20) {
+      lines
+        ..moveTo(0, y)
+        ..lineTo(size.width, y);
+    }
+    canvas.drawPath(
+        lines,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = lineColor);
+    final dots = <Offset>[];
+    for (var j = 0; j * 20.0 < size.height + 20; j++) {
+      for (var i = 0; i * 20.0 < size.width + 20; i++) {
+        if ((i - j).isEven) dots.add(Offset(i * 20.0, j * 20.0));
+      }
+    }
+    canvas.drawPoints(
+        PointMode.points,
+        dots,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 4
+          ..color = dotColor);
   }
 
   // From Uiverse.io by om_6153 - https://uiverse.io/om_6153/afraid-shrimp-27
@@ -165,5 +256,6 @@ class _PatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PatternPainter old) => old.pattern != pattern;
+  bool shouldRepaint(_PatternPainter old) =>
+      old.pattern != pattern || old.dark != dark || old.base != base;
 }

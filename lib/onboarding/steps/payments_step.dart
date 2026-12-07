@@ -35,7 +35,7 @@ class PaymentsStep extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final payments = state.payments;
     return StepScaffold(
-      pattern: BgPattern.bars,
+      pattern: BgPattern.grid,
       title: T.get('obPaymentsTitle'),
       subtitle: T.get('obPaymentsDesc'),
       stepNumber: state.stepNumber,

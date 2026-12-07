@@ -1,3 +1,4 @@
+import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
 
 import '../services/onboarding_service.dart';
@@ -28,33 +29,37 @@ class _SlipSettingsScreenState extends State<SlipSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: ScrambleText(T.get('obSettingsSlips'))),
-      body: _autoScan == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                  16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                ScrambleText(T.get('obSlipDesc')),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) =>
-                          SlipImportScreen(autoScanEnabled: _autoScan!))),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: ScrambleText(T.get('obGalleryImport')),
+    return PatternBackground(
+        pattern: BgPattern.circuit,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: ScrambleText(T.get('obSettingsSlips'))),
+          body: _autoScan == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
+                  children: [
+                    ScrambleText(T.get('obSlipDesc')),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => SlipImportScreen(
+                                  autoScanEnabled: _autoScan!))),
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: ScrambleText(T.get('obGalleryImport')),
+                    ),
+                    const SizedBox(height: 12),
+                    SlipPermissionPanel(
+                      autoScan: _autoScan!,
+                      onAutoScanChanged: (v) {
+                        setState(() => _autoScan = v);
+                        OnboardingService.setAutoScan(v);
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                SlipPermissionPanel(
-                  autoScan: _autoScan!,
-                  onAutoScanChanged: (v) {
-                    setState(() => _autoScan = v);
-                    OnboardingService.setAutoScan(v);
-                  },
-                ),
-              ],
-            ),
-    );
+        ));
   }
 }

@@ -144,7 +144,7 @@ class CategoriesStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StepScaffold(
-      pattern: BgPattern.zebra,
+      pattern: BgPattern.grid,
       title: T.get('obCategoriesTitle'),
       subtitle: T.get('obCategoriesDesc'),
       stepNumber: state.stepNumber,
