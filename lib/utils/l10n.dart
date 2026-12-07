@@ -387,10 +387,14 @@ class T {
           'มีรายการที่ใช้เลขอ้างอิงนี้อยู่แล้ว ต้องการบันทึกซ้ำหรือไม่?',
       'saveAnyway': 'บันทึกซ้ำ',
       'smartMemoryError': 'ทำรายการไม่สำเร็จ ลองอีกครั้ง',
-      'smartMemory': 'ความจำอัจฉริยะ',
-      'setDescSmartMemory': 'รายการ ราคา และหมวดหมู่ที่ระบบจำไว้',
-      'smartMemoryEmpty':
-          'ยังไม่มีรายการที่จำไว้ บันทึกรายการแล้วระบบจะเริ่มเรียนรู้',
+      'smartMemory': 'ใช้บ่อย',
+      'setDescSmartMemory': 'รายการที่คุณใช้ตั้งแต่ 5 ครั้งขึ้นไป',
+      'smartMemoryEmpty': 'ยังไม่มีรายการที่ใช้ถึง 5 ครั้ง',
+      'smartMemoryStar': 'ปักดาว',
+      'smartMemoryEmptyHint': 'บันทึกรายการเดิมซ้ำๆ แล้วจะมาอยู่ที่นี่เอง',
+      'frequentHint': 'แสดงรายการที่ใช้ตั้งแต่ {n} ครั้งขึ้นไป',
+      'frequentHidden': 'ซ่อนอีก {n} รายการที่ใช้น้อยกว่า',
+      'smartMemoryDeleted': 'ลบ "{t}" แล้ว',
       'smartMemoryReset': 'ล้างความจำทั้งหมด',
       'smartMemoryResetConfirm':
           'ลบรายการที่ระบบจำไว้ทั้งหมด? ประวัติรายรับรายจ่ายจะไม่ถูกลบ',
@@ -917,10 +921,15 @@ class T {
           'A transaction with this reference already exists. Save it again?',
       'saveAnyway': 'Save again',
       'smartMemoryError': 'Something went wrong. Try again',
-      'smartMemory': 'Smart memory',
-      'setDescSmartMemory': 'Items, prices and categories the app remembers',
-      'smartMemoryEmpty':
-          'Nothing remembered yet. Save a transaction and it starts learning',
+      'smartMemory': 'Frequently used',
+      'setDescSmartMemory': 'Items you have used 5 times or more',
+      'smartMemoryEmpty': 'Nothing used 5 times yet',
+      'smartMemoryStar': 'Star',
+      'smartMemoryEmptyHint':
+          'Save the same item a few times and it will show up here',
+      'frequentHint': 'Showing items used {n} times or more',
+      'frequentHidden': '{n} items used less often are hidden',
+      'smartMemoryDeleted': 'Deleted "{t}"',
       'smartMemoryReset': 'Clear all memory',
       'smartMemoryResetConfirm':
           'Delete everything the app remembers? Your transaction history is not touched',

@@ -409,6 +409,9 @@ class SmartMemory {
 
   void remove(String key) => _entries.remove(_k(key));
 
+  /// Puts back an entry that [remove] took out (undo).
+  void restore(MemoryEntry entry) => _entries[entry.key] = entry;
+
   void clear() {
     _entries.clear();
     bootstrapped = false;
