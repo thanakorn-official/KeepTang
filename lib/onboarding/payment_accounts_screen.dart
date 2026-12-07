@@ -166,7 +166,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         if (a.type == type) a
     ];
     final moved = group.removeAt(oldIndex);
-    group.insert(newIndex > oldIndex ? newIndex - 1 : newIndex, moved);
+    // onReorderItem already reports the index after the removal.
+    group.insert(newIndex, moved);
     final next = <PaymentAccount>[];
     for (final t in PaymentAccountType.values) {
       next.addAll(t == type ? group : _accounts.where((a) => a.type == t));

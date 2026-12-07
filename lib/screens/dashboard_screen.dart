@@ -4740,26 +4740,23 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// Account cards: pick the account the page shows, and drag to rearrange.
-  /// The order is saved with the accounts, so the chart and the pages on the
-  /// main page follow it at once.
+  /// The order is saved, so the chart and the pages on the main page follow it
+  /// at once. Every payment name can be moved ("unspecified" stays last).
   Future<void> _showAccountSwitcher() async {
-    var accounts = await PaymentAccountStore.load();
+    final accounts = await PaymentAccountStore.load();
     if (!mounted) return;
-    final accountNames = {for (final a in accounts) a.name};
-    var payments = _paymentIcons.keys.toList();
-    final others = [
-      for (final p in payments)
-        if (!accountNames.contains(p)) p
+    const reserved = PaymentAccountStore.reservedName;
+    var names = [
+      for (final p in _paymentIcons.keys)
+        if (p != reserved) p
     ];
     final colors = Theme.of(context).colorScheme;
 
     Future<void> choose(String? name, BuildContext sheetContext) async {
       final list = _paymentIcons.keys.toList();
       final index = name == null ? 0 : list.indexOf(name) + 1;
-      if (index > 0 || name == null) {
-        _selectPaymentAccount(index,
-            slideDirection: index >= _selectedPaymentPage ? 1 : -1);
-      }
+      _selectPaymentAccount(index,
+          slideDirection: index >= _selectedPaymentPage ? 1 : -1);
       if (sheetContext.mounted) Navigator.pop(sheetContext);
     }
 
@@ -4769,10 +4766,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheet) {
-          final selectedName = _selectedPaymentPage == 0
-              ? null
-              : payments[
-                  (_selectedPaymentPage - 1).clamp(0, payments.length - 1)];
+          String? selectedName() {
+            final list = _paymentIcons.keys.toList();
+            return _selectedPaymentPage == 0 || list.isEmpty
+                ? null
+                : list[(_selectedPaymentPage - 1).clamp(0, list.length - 1)];
+          }
 
           Widget card(
             String title,
@@ -4781,10 +4780,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             bool selected,
             VoidCallback onTap, {
             Widget? trailing,
-            Key? key,
           }) =>
               Card(
-                key: key,
                 margin: const EdgeInsets.only(bottom: 8),
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
@@ -4825,6 +4822,37 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               );
 
+          Future<void> persist(List<String> next, String? keepName) async {
+            try {
+              // Accounts keep the relative order they have in the new list.
+              final reordered = [...accounts]..sort((a, b) =>
+                  next.indexOf(a.name).compareTo(next.indexOf(b.name)));
+              final sameAccountOrder = [
+                for (var i = 0; i < accounts.length; i++)
+                  accounts[i].id == reordered[i].id
+              ].every((same) => same);
+              if (!sameAccountOrder) {
+                await PaymentAccountStore.saveAccounts(reordered);
+                accounts
+                  ..clear()
+                  ..addAll(reordered);
+              }
+              await PaymentAccountStore.saveNameOrder(next);
+              await _loadCustomSettings();
+              if (!mounted) return;
+              // The selection stays on the same account.
+              final list = _paymentIcons.keys.toList();
+              setState(() => _selectedPaymentPage =
+                  keepName == null ? 0 : list.indexOf(keepName) + 1);
+              setSheet(() {});
+            } catch (_) {
+              if (sheetContext.mounted) {
+                ScaffoldMessenger.of(sheetContext)
+                    .showSnackBar(SnackBar(content: Text(T.get('saveError'))));
+              }
+            }
+          }
+
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(
@@ -4834,7 +4862,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 Text(T.get('switchAccount'),
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w800)),
-                if (accounts.length > 1)
+                if (names.length > 1)
                   Padding(
                     padding: const EdgeInsets.only(top: 2, bottom: 10),
                     child: Text(T.get('dragToReorder'),
@@ -4858,40 +4886,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         buildDefaultDragHandles: false,
-                        onReorderItem: (oldIndex, newIndex) async {
-                          final keepName = selectedName;
-                          final next = [...accounts];
+                        onReorderItem: (oldIndex, newIndex) {
+                          final keepName = selectedName();
+                          final next = [...names];
                           next.insert(newIndex, next.removeAt(oldIndex));
-                          setSheet(() => accounts = next);
-                          try {
-                            await PaymentAccountStore.saveAccounts(next);
-                            await _loadCustomSettings();
-                            if (!mounted) return;
-                            // The selection stays on the same account.
-                            final list = _paymentIcons.keys.toList();
-                            setState(() => _selectedPaymentPage =
-                                keepName == null
-                                    ? 0
-                                    : list.indexOf(keepName) + 1);
-                            setSheet(() => payments = list);
-                          } catch (_) {
-                            if (sheetContext.mounted) {
-                              ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                  SnackBar(content: Text(T.get('saveError'))));
-                            }
-                          }
+                          setSheet(() => names = next);
+                          persist(next, keepName);
                         },
                         children: [
-                          for (final (i, a) in accounts.indexed)
+                          for (final (i, name) in names.indexed)
                             ReorderableDelayedDragStartListener(
-                              key: ValueKey(a.id),
+                              key: ValueKey(name),
                               index: i,
                               child: card(
-                                a.name,
-                                _paymentIconOf(a.name),
-                                _paymentColorOf(a.name),
-                                selectedName == a.name,
-                                () => choose(a.name, sheetContext),
+                                name,
+                                _paymentIconOf(name),
+                                _paymentColorOf(name),
+                                selectedName() == name,
+                                () => choose(name, sheetContext),
                                 trailing: ReorderableDragStartListener(
                                   index: i,
                                   child: Padding(
@@ -4904,13 +4916,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                         ],
                       ),
-                      for (final name in others)
+                      if (_paymentIcons.containsKey(reserved))
                         card(
-                          name,
-                          _paymentIconOf(name),
-                          _paymentColorOf(name),
-                          selectedName == name,
-                          () => choose(name, sheetContext),
+                          reserved,
+                          _paymentIconOf(reserved),
+                          _paymentColorOf(reserved),
+                          selectedName() == reserved,
+                          () => choose(reserved, sheetContext),
                         ),
                     ],
                   ),

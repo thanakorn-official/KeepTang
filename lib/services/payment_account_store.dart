@@ -142,9 +142,34 @@ class PaymentAccountStore {
     // Accounts come first in their own order (that is the order the
     // dashboard lists them); names that only exist in the old list follow.
     final ordered = <String>[for (final a in after) a.name];
+    final beforeNames = [for (final a in before) a.name];
+    // Nothing changed about the accounts themselves: leave the order the
+    // user gave the list (it may mix accounts and old names).
+    final untouched = beforeNames.length == ordered.length &&
+        [for (var i = 0; i < ordered.length; i++) beforeNames[i] == ordered[i]]
+            .every((same) => same);
+    if (untouched && raw != null) {
+      names.add(reservedName);
+      await prefs.setString(key, jsonEncode(names));
+      return;
+    }
     names = [...ordered, ...names.where((n) => !ordered.contains(n))];
     names.add(reservedName);
     await prefs.setString(key, jsonEncode(names));
+  }
+
+  /// The order the main page lists payment names in (accounts and old names
+  /// together). "Unspecified" always stays last.
+  static Future<void> saveNameOrder(List<String> names) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cleaned = [
+      for (final n in names)
+        if (n != reservedName) n,
+      reservedName,
+    ];
+    await prefs.setString(GuestService.workspacePreferenceKey(_paymentsListKey),
+        jsonEncode(cleaned));
+    await GuestService.saveCustomSettings();
   }
 
   static const _iconsKey = 'app_payment_icon_codes';
