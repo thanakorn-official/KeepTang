@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/payment_account.dart';
+import '../utils/money.dart';
 import 'guest_service.dart';
 
 /// Persists typed payment accounts and the append-only balance ledger in the
@@ -163,6 +164,41 @@ class PaymentAccountStore {
       ];
     } catch (_) {
       return [];
+    }
+  }
+
+  /// Net balance (satang) of the transactions recorded under each of
+  /// [names]: income adds, expense subtracts (a transfer leg counts like any
+  /// other leg). A name with no transaction is 0.
+  static Map<String, int> balancesFromTransactions(
+      Iterable<Map<String, dynamic>> docs, Set<String> names) {
+    final totals = {for (final n in names) n: 0};
+    for (final d in docs) {
+      final name = d['paymentMethod']?.toString();
+      final amount = d['amount'];
+      if (name == null || !totals.containsKey(name) || amount is! num) {
+        continue;
+      }
+      final satang = Money.fromBaht(amount);
+      final expense = d['isExpense'] == 1 || d['isExpense'] == true;
+      totals[name] = totals[name]! + (expense ? -satang : satang);
+    }
+    return totals;
+  }
+
+  /// Reads the transactions once and returns [balancesFromTransactions].
+  /// Empty when they cannot be read (offline, timeout); the caller then
+  /// starts the account at 0 rather than guessing.
+  static Future<Map<String, int>> loadLegacyBalances(Set<String> names) async {
+    if (names.isEmpty) return {};
+    try {
+      final snap = await GuestService.activeDocument
+          .collection('transactions')
+          .get()
+          .timeout(const Duration(seconds: 20));
+      return balancesFromTransactions(snap.docs.map((d) => d.data()), names);
+    } catch (_) {
+      return {};
     }
   }
 

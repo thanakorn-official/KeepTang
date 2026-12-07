@@ -31,6 +31,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   Map<String, int> _icons = {};
   Map<String, int> _colors = {};
   List<String> _legacyNames = [];
+  Map<String, int> _legacyBalances = {};
   bool _loading = true;
   String? _error;
 
@@ -45,6 +46,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     final ledger = await PaymentAccountStore.loadLedger();
     final styles = await PaymentAccountStore.loadStyles();
     final legacy = await PaymentAccountStore.loadLegacyOnlyNames();
+    final legacyBalances =
+        await PaymentAccountStore.loadLegacyBalances(legacy.toSet());
     if (mounted) {
       setState(() {
         _accounts = accounts;
@@ -52,6 +55,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         _icons = styles.icons;
         _colors = styles.colors;
         _legacyNames = legacy;
+        _legacyBalances = legacyBalances;
         _loading = false;
       });
     }
@@ -114,7 +118,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         id: PaymentAccountStore.newId('acc'),
         type: PaymentAccountType.bank,
         name: name,
-        balanceSatang: 0,
+        // The balance the old account already had, from its transactions.
+        balanceSatang: _legacyBalances[name] ?? 0,
       ),
       validator: _validate,
       lockName: true,
@@ -481,8 +486,12 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                         title: Text(name,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(T.get('obLegacyHint'),
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                            _legacyBalances.containsKey(name)
+                                ? '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}'
+                                : T.get('obLegacyHint'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
                         trailing: const Icon(Icons.add_circle_outline),
                         onTap: () => _adopt(name),
                       ),
