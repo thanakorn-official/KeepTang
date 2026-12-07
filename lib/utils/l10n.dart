@@ -31,6 +31,7 @@ class T {
       'slipInboxIncomplete': 'แก้ยอดเงินของสลิปที่เลือกให้ถูกต้องก่อน',
       'slipInboxSaving': 'กำลังเพิ่มรายการที่เลือก...',
       'slipTransactionTitle': 'รายการจากสลิป',
+      'slipFixedTitle': 'จากสลิป',
       'slipPhotoPermissionDenied':
           'กรุณาอนุญาตให้เข้าถึงรูปภาพเพื่อค้นหาสลิปใหม่',
       'slipInboxFailed': 'จัดการรายการสลิปไม่สำเร็จ',
@@ -553,6 +554,7 @@ class T {
       'slipInboxIncomplete': 'Correct the amount for selected slips first.',
       'slipInboxSaving': 'Adding selected transactions...',
       'slipTransactionTitle': 'Slip transaction',
+      'slipFixedTitle': 'From slip',
       'slipPhotoPermissionDenied':
           'Allow photo access to find slips in recent photos.',
       'slipInboxFailed': 'Could not manage slip inbox.',

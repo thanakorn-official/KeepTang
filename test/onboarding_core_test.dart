@@ -271,7 +271,7 @@ void main() {
       expect(r.newFromAccount?.bankName, 'KBank');
       expect(r.newFromAccount?.type, PaymentAccountType.bank);
     });
-    test('two accounts at the same bank are not guessed', () {
+    test('slips of one bank are merged into one account', () {
       final r = SlipImportPlanner.plan(
         ocr: ocr(),
         rawText: text,
@@ -279,7 +279,32 @@ void main() {
         existing: [],
         fallbackAt: DateTime(2026),
       );
-      expect(r.fromAccount, isNull);
+      expect(r.fromAccount?.id, '1');
+    });
+    test('a matching account suffix still picks that account of the bank', () {
+      final r = SlipImportPlanner.plan(
+        ocr: ocr(),
+        rawText:
+            'จาก\nนาย ก\nกสิกรไทย\nxxx-x-x0597-x\nไปยัง\nนาย ข\nไทยพาณิชย์',
+        accounts: [
+          acct('1', 'K1', 'KBank', suffix: '1111'),
+          acct('2', 'K2', 'KBank', suffix: '0597'),
+        ],
+        existing: [],
+        fallbackAt: DateTime(2026),
+      );
+      expect(r.fromAccount?.id, '2');
+    });
+    test('a new bank is proposed once, without an account suffix', () {
+      final r = SlipImportPlanner.plan(
+        ocr: ocr(),
+        rawText: text,
+        accounts: [],
+        existing: [],
+        fallbackAt: DateTime(2026),
+      );
+      expect(r.newFromAccount?.bankName, 'KBank');
+      expect(r.newFromAccount?.accountSuffix, isNull);
     });
     test('missing amount / reference / time are marked for review', () {
       final r = SlipImportPlanner.plan(

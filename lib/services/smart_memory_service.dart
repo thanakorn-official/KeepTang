@@ -197,6 +197,8 @@ class SmartMemory {
   static final _placeholderKeys = {
     normalize('รายการจากสลิป'),
     normalize('Slip transaction'),
+    normalize('จากสลิป'),
+    normalize('From slip'),
   };
 
   /// Records one saved transaction. Amount, category, payment and store

@@ -15,7 +15,6 @@ import '../models/payment_account.dart';
 import '../models/transaction_model.dart';
 import '../services/duplicate_detector.dart';
 import '../services/guest_service.dart';
-import '../services/onboarding_service.dart';
 import '../services/payment_account_store.dart';
 import '../services/slip_import_planner.dart';
 import '../services/slip_reader_service.dart';
@@ -39,7 +38,7 @@ class _Item {
         kind = plan.kind,
         amountSatang = plan.amountSatang,
         at = plan.at,
-        title = plan.title,
+        title = T.get('slipFixedTitle'),
         from = plan.fromAccount,
         to = plan.toAccount,
         newFrom = plan.newFromAccount,
@@ -157,7 +156,6 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   final List<PaymentAccount> _manualAccounts = [];
   List<PaymentAccount> _accounts = [];
   final List<DuplicateProbe> _existing = [];
-  Map<String, CategoryKind> _kinds = {};
   List<String> _categories = [];
   bool _loading = true;
   bool _loadFailed = false;
@@ -194,7 +192,6 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     final staged = widget.staged;
     if (staged != null) {
       _accounts = [...staged.accounts];
-      _kinds = staged.kinds;
       _categories = [...staged.categories, PaymentAccountStore.reservedName];
       _existing
         ..clear()
@@ -205,7 +202,6 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       _accounts = await PaymentAccountStore.load(prefs);
-      _kinds = await OnboardingService.loadKinds();
       final raw = prefs.getString(
           GuestService.workspacePreferenceKey('app_categories_list'));
       _categories = raw == null
@@ -239,14 +235,10 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  String _defaultCategory(SlipKind kind) {
-    final want =
-        kind == SlipKind.income ? CategoryKind.income : CategoryKind.expense;
-    for (final c in _categories) {
-      if (_kinds[c] == want) return c;
-    }
-    return PaymentAccountStore.reservedName;
-  }
+  /// Every slip lands in the same category (the reserved "unspecified" one),
+  /// whatever its kind, so imported slips are easy to find and review later.
+  /// The user can still change it per item.
+  String _defaultCategory(SlipKind kind) => PaymentAccountStore.reservedName;
 
   Future<void> _processPaths(List<(String, DateTime?)> files) =>
       _process(files.length, (i) async => files[i]);
@@ -887,9 +879,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           final toName = nameOf(item.to, item.newTo);
           final transferId = PaymentAccountStore.newId('tr');
           docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
-            'title': item.title.isEmpty
-                ? '${T.get('transferredOut')} $toName'
-                : item.title,
+            'title': item.title.isEmpty ? T.get('slipFixedTitle') : item.title,
             'amount': amount,
             'date': item.at.toIso8601String(),
             'isExpense': 1,
@@ -901,9 +891,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           // Only the outgoing leg carries the bank reference, so a re-import
           // matches exactly one existing transaction.
           docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
-            'title': item.title.isEmpty
-                ? '${T.get('transferredIn')} $fromName'
-                : item.title,
+            'title': item.title.isEmpty ? T.get('slipFixedTitle') : item.title,
             'amount': amount,
             'date': item.at.toIso8601String(),
             'isExpense': 0,
@@ -915,8 +903,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         } else {
           final expense = item.kind == SlipKind.expense;
           docs.add(StagedTransaction(PaymentAccountStore.newId('tx'), {
-            'title':
-                item.title.isEmpty ? T.get('slipTransactionTitle') : item.title,
+            'title': item.title.isEmpty ? T.get('slipFixedTitle') : item.title,
             'amount': amount,
             'date': item.at.toIso8601String(),
             'isExpense': expense ? 1 : 0,

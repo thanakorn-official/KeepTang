@@ -88,12 +88,14 @@ class SlipImportPlanner {
             a.type != PaymentAccountType.cash &&
             (a.bankName ?? '').toLowerCase() == bank.toLowerCase())
         .toList();
+    if (sameBank.isEmpty) return null;
+    // Slips of one bank are kept together: the account whose suffix matches
+    // when there is one, otherwise the first account of that bank.
     if (suffix != null) {
       final bySuffix = sameBank.where((a) => a.accountSuffix == suffix);
-      if (bySuffix.length == 1) return bySuffix.first;
+      if (bySuffix.isNotEmpty) return bySuffix.first;
     }
-    // Reuse only when unambiguous; two accounts at one bank need review.
-    return sameBank.length == 1 ? sameBank.first : null;
+    return sameBank.first;
   }
 
   static String _normName(String? name) => (name ?? '')
@@ -104,12 +106,13 @@ class SlipImportPlanner {
   static NewAccountProposal? _propose(String? bank, String? suffix) {
     // PromptPay is a rail, not an account; cash is never inferred from slips.
     if (bank == null || bank == 'PromptPay') return null;
+    // One proposal per bank: the account suffix is deliberately dropped so
+    // every slip of a bank is merged into a single new account.
     return NewAccountProposal(
       bankName: bank,
       type: _walletBanks.contains(bank)
           ? PaymentAccountType.eWallet
           : PaymentAccountType.bank,
-      accountSuffix: suffix,
     );
   }
 

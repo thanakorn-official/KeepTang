@@ -166,6 +166,15 @@ void main() {
             isExpense: true,
             at: DateTime(2026, 3, 2));
       expect(m.isEmpty, isTrue);
+      // The fixed title the slip import now uses is a placeholder too.
+      for (final t in ['จากสลิป', 'From slip']) {
+        m.learn(
+            title: t,
+            amountSatang: 20000,
+            isExpense: true,
+            at: DateTime(2026, 3, 2));
+      }
+      expect(m.isEmpty, isTrue);
       // A copy saved by an older version is cleaned when it is loaded.
       final old = SmartMemory.decode(
           '{"boot":true,"items":[{"key":"${SmartMemory.normalize('รายการจากสลิป')}","title":"รายการจากสลิป","isExpense":true,"uses":3,"prices":{"20000":3}}]}');
