@@ -3456,6 +3456,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       final percentage = totalSum > 0 ? (entry.value / totalSum * 100) : 0.0;
       final isSelected = entry.key == selectedCategory;
       final isDimmed = selectedCategory != null && !isSelected;
+      // The label must fit inside its slice: arc length at the badge's
+      // radius (centre hole 54 + half the ring) is what is available.
+      final sliceRadius = isSelected ? 72.0 : 65.0;
+      final arcWidth =
+          2 * 3.141592653589793 * (54 + sliceRadius / 2) * percentage / 100;
+      final showLabel = arcWidth >= (byAccount ? 46 : 26);
       return PieChartSectionData(
         color: colorOf(entry.key).withValues(alpha: isDimmed ? 0.2 : 1),
         value: entry.value,
@@ -3469,21 +3475,22 @@ class _DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Icon(iconOf(entry.key), color: Colors.white, size: 18),
                   const SizedBox(height: 2),
-                  SizedBox(
-                    width: 68,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                          byAccount
-                              ? fullAmount
-                                  .format(signedBalances[entry.key] ?? 0)
-                              : '${percentage.toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white)),
+                  if (showLabel)
+                    SizedBox(
+                      width: (arcWidth - 8).clamp(0.0, 76.0),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                            byAccount
+                                ? fullAmount
+                                    .format(signedBalances[entry.key] ?? 0)
+                                : '${percentage.toStringAsFixed(0)}%',
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white)),
+                      ),
                     ),
-                  ),
                 ],
               )
             : const SizedBox.shrink(),
