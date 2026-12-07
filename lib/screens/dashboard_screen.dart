@@ -24,6 +24,7 @@ import '../services/slip_ocr_parser.dart';
 import '../services/transaction_list_query.dart';
 import '../utils/category_style.dart';
 import '../utils/l10n.dart';
+import '../utils/money.dart';
 import 'settings_screen.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/dashboard_skeleton.dart';
@@ -855,6 +856,22 @@ class _DashboardScreenState extends State<DashboardScreen>
 
             final selectedCount =
                 _slipDrafts.where((draft) => draft.selected).length;
+
+            Future<void> setAllSelected(bool value) async {
+              final updated = [
+                for (final d in _slipDrafts) d.copyWith(selected: value)
+              ];
+              try {
+                await _slipInbox.saveDrafts(updated);
+                if (sheetContext.mounted) {
+                  setState(() => _slipDrafts = updated);
+                  setSheetState(() {});
+                }
+              } catch (error) {
+                debugPrint('Could not update slip selection: $error');
+              }
+            }
+
             return SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) => SizedBox(
@@ -863,25 +880,50 @@ class _DashboardScreenState extends State<DashboardScreen>
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Column(
                       children: [
-                        ScrambleText(
-                          T.get('slipInboxTitle'),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 8),
+                        Row(children: [
+                          Expanded(
+                            child: ScrambleText(
+                              T.get('slipInboxTitle'),
+                              style: const TextStyle(
+                                  fontSize: 22, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (_slipDrafts.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: .14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text('${_slipDrafts.length}',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary)),
+                            ),
+                        ]),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
+                              child: FilledButton.tonalIcon(
                                 onPressed: isProcessing || !canScanSlips
                                     ? null
                                     : chooseGalleryImages,
                                 icon: const Icon(Icons.photo_library_outlined),
-                                label:
-                                    ScrambleText(T.get('chooseMultipleSlips')),
+                                label: ScrambleText(
+                                    T.get('chooseMultipleSlips'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            IconButton(
+                            const SizedBox(width: 10),
+                            IconButton.filledTonal(
                               tooltip: T.get('takeSlipPhoto'),
                               onPressed: isProcessing || !canScanSlips
                                   ? null
@@ -891,11 +933,33 @@ class _DashboardScreenState extends State<DashboardScreen>
                           ],
                         ),
                         if (canScanSlips)
-                          TextButton.icon(
-                            onPressed: isProcessing ? null : scanRecentImages,
-                            icon: const Icon(Icons.manage_search_rounded),
-                            label: ScrambleText(T.get('slipGalleryScanRecent')),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: isProcessing ? null : scanRecentImages,
+                              icon: const Icon(Icons.manage_search_rounded),
+                              label:
+                                  ScrambleText(T.get('slipGalleryScanRecent')),
+                            ),
                           ),
+                        if (_slipDrafts.isNotEmpty)
+                          Row(children: [
+                            TextButton.icon(
+                              onPressed: isProcessing ||
+                                      selectedCount == _slipDrafts.length
+                                  ? null
+                                  : () => setAllSelected(true),
+                              icon: const Icon(Icons.done_all, size: 18),
+                              label: Text(T.get('obSelectAll')),
+                            ),
+                            TextButton.icon(
+                              onPressed: isProcessing || selectedCount == 0
+                                  ? null
+                                  : () => setAllSelected(false),
+                              icon: const Icon(Icons.deselect, size: 18),
+                              label: Text(T.get('obClearSelection')),
+                            ),
+                          ]),
                         if (isProcessing) ...[
                           const LinearProgressIndicator(),
                           const SizedBox(height: 6),
@@ -925,115 +989,206 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   datePattern,
                                   languageNotifier.value,
                                 ).format(draft.date);
+                                final scheme = Theme.of(context).colorScheme;
+                                Future<void> toggle(bool? value) async {
+                                  final updatedDrafts = [..._slipDrafts];
+                                  updatedDrafts[index] = draft.copyWith(
+                                    selected: value ?? false,
+                                  );
+                                  try {
+                                    await _slipInbox.saveDrafts(updatedDrafts);
+                                    if (sheetContext.mounted) {
+                                      setState(
+                                          () => _slipDrafts = updatedDrafts);
+                                      setSheetState(() {});
+                                    }
+                                  } catch (error) {
+                                    debugPrint(
+                                      'Could not update slip selection: $error',
+                                    );
+                                    if (sheetContext.mounted) {
+                                      ScaffoldMessenger.of(sheetContext)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content:
+                                              ScrambleText(T.get('saveError')),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                }
+
                                 return Card(
-                                  child: ListTile(
-                                    leading: SizedBox(
-                                      width: 92,
-                                      child: Row(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  clipBehavior: Clip.antiAlias,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                    side: BorderSide(
+                                      color: draft.selected
+                                          ? scheme.primary
+                                          : scheme.outlineVariant
+                                              .withValues(alpha: .5),
+                                      width: draft.selected ? 1.6 : 1,
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    onTap: isProcessing
+                                        ? null
+                                        : () => editDraft(draft),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          12, 12, 4, 4),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Checkbox(
-                                            value: draft.selected,
-                                            onChanged: isProcessing
-                                                ? null
-                                                : (value) async {
-                                                    final updatedDrafts = [
-                                                      ..._slipDrafts
-                                                    ];
-                                                    updatedDrafts[index] =
-                                                        draft.copyWith(
-                                                      selected: value ?? false,
-                                                    );
-                                                    try {
-                                                      await _slipInbox
-                                                          .saveDrafts(
-                                                              updatedDrafts);
-                                                      if (sheetContext
-                                                          .mounted) {
-                                                        setState(() =>
-                                                            _slipDrafts =
-                                                                updatedDrafts);
-                                                        setSheetState(() {});
-                                                      }
-                                                    } catch (error) {
-                                                      debugPrint(
-                                                        'Could not update slip selection: $error',
-                                                      );
-                                                      if (sheetContext
-                                                          .mounted) {
-                                                        ScaffoldMessenger.of(
-                                                                sheetContext)
-                                                            .showSnackBar(
-                                                          SnackBar(
-                                                            content:
-                                                                ScrambleText(
-                                                              T.get(
-                                                                  'saveError'),
-                                                            ),
-                                                          ),
-                                                        );
-                                                      }
-                                                    }
-                                                  },
-                                          ),
-                                          GestureDetector(
-                                            onTap: isProcessing
-                                                ? null
-                                                : () => _showSlipImagePreview(
-                                                      sheetContext,
-                                                      draft.imagePath,
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              GestureDetector(
+                                                onTap: isProcessing
+                                                    ? null
+                                                    : () =>
+                                                        _showSlipImagePreview(
+                                                          sheetContext,
+                                                          draft.imagePath,
+                                                        ),
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  child: Image.file(
+                                                    File(draft.imagePath),
+                                                    width: 56,
+                                                    height: 68,
+                                                    cacheWidth: 168,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder:
+                                                        (_, __, ___) =>
+                                                            const SizedBox(
+                                                      width: 56,
+                                                      height: 68,
+                                                      child: Icon(
+                                                        Icons
+                                                            .receipt_long_outlined,
+                                                        size: 32,
+                                                      ),
                                                     ),
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              child: Image.file(
-                                                File(draft.imagePath),
-                                                width: 34,
-                                                height: 42,
-                                                cacheWidth: 144,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const Icon(
-                                                  Icons.receipt_long_outlined,
-                                                  size: 32,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      draft.amount == null
+                                                          ? T.get(
+                                                              'slipInboxMissingAmount')
+                                                          : '${Money.symbol}${NumberFormat('#,##0.00').format(draft.amount)}',
+                                                      style: TextStyle(
+                                                        fontSize: 20,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color:
+                                                            draft.amount == null
+                                                                ? scheme.error
+                                                                : null,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 3),
+                                                    Row(children: [
+                                                      Icon(Icons.schedule,
+                                                          size: 14,
+                                                          color: scheme
+                                                              .onSurfaceVariant),
+                                                      const SizedBox(width: 4),
+                                                      Flexible(
+                                                        child: Text(
+                                                          formattedDate,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                              fontSize: 12.5,
+                                                              color: scheme
+                                                                  .onSurfaceVariant),
+                                                        ),
+                                                      ),
+                                                    ]),
+                                                    const SizedBox(height: 3),
+                                                    Text(
+                                                      draft.title.trim().isEmpty
+                                                          ? T.get(
+                                                              'slipTransactionTitle')
+                                                          : draft.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                          fontSize: 13.5,
+                                                          fontWeight:
+                                                              FontWeight.w600),
+                                                    ),
+                                                    if (draft.referenceNumber
+                                                            ?.isNotEmpty ==
+                                                        true)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 3),
+                                                        child: Text(
+                                                          '${T.get('transactionReferenceShort')} ${draft.referenceNumber}',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                              fontSize: 12,
+                                                              color: scheme
+                                                                  .onSurfaceVariant),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Checkbox(
+                                                value: draft.selected,
+                                                onChanged: isProcessing
+                                                    ? null
+                                                    : toggle,
+                                              ),
+                                            ],
+                                          ),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.end,
+                                            children: [
+                                              TextButton.icon(
+                                                onPressed: isProcessing
+                                                    ? null
+                                                    : () => editDraft(draft),
+                                                icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                    size: 18),
+                                                label:
+                                                    ScrambleText(T.get('edit')),
+                                              ),
+                                              IconButton(
+                                                tooltip: T.get('delete'),
+                                                onPressed: isProcessing
+                                                    ? null
+                                                    : () => deleteDraft(draft),
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                  color: Colors.red,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    title: Text(
-                                      draft.title.trim().isEmpty
-                                          ? T.get('slipTransactionTitle')
-                                          : draft.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      '${draft.amount == null ? T.get('slipInboxMissingAmount') : NumberFormat('#,##0.00').format(draft.amount)}  •  $formattedDate'
-                                      '${draft.referenceNumber?.isNotEmpty == true ? '\n${T.get('transactionReferenceShort')} ${draft.referenceNumber}' : ''}',
-                                    ),
-                                    trailing: Wrap(
-                                      spacing: 0,
-                                      children: [
-                                        IconButton(
-                                          tooltip: T.get('edit'),
-                                          onPressed: isProcessing
-                                              ? null
-                                              : () => editDraft(draft),
-                                          icon: const Icon(Icons.edit_outlined),
-                                        ),
-                                        IconButton(
-                                          tooltip: T.get('delete'),
-                                          onPressed: isProcessing
-                                              ? null
-                                              : () => deleteDraft(draft),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.red,
-                                          ),
-                                        ),
-                                      ],
                                     ),
                                   ),
                                 );
@@ -2379,8 +2534,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         ? tx.paymentMethod
         : _paymentIcons.keys.first;
 
-    showDialog(
+    final editColor = tx.category == 'transfer'
+        ? Colors.blue
+        : tx.isExpense
+            ? Colors.red
+            : Colors.green;
+    showSafeSheet<void>(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setStateDialog) {
           Future<void> readSlipDetails() async {
@@ -2427,139 +2589,214 @@ class _DashboardScreenState extends State<DashboardScreen>
             }
           }
 
-          return AlertDialog(
-            title: ScrambleText(T.get('edit')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                      initialValue: title,
-                      onChanged: (value) => title = value,
-                      textInputAction: TextInputAction.next,
-                      decoration:
-                          InputDecoration(labelText: T.get('titleLabel'))),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                      initialValue: amountText,
-                      onChanged: (value) => amountText = value,
-                      decoration:
-                          InputDecoration(labelText: T.get('amountLabel')),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      textInputAction: TextInputAction.next),
-                  const SizedBox(height: 16),
-                  _buildDateTimeControls(
-                    pickerContext: context,
-                    value: transactionDate,
-                    enabled: !isReadingSlip && !isSaving,
-                    onDateEdited: () => dateEdited = true,
-                    onTimeEdited: () => timeEdited = true,
-                    onChanged: (value) =>
-                        setStateDialog(() => transactionDate = value),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildCategoryField(
-                    selected: selectedCategory,
-                    setModalState: setStateDialog,
-                    onChanged: (val) =>
-                        setStateDialog(() => selectedCategory = val!),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildPaymentField(
-                    selected: selectedPaymentMethod,
-                    setModalState: setStateDialog,
-                    onChanged: (val) =>
-                        setStateDialog(() => selectedPaymentMethod = val!),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildReferenceNumberField(
-                    referenceField,
-                    initialValue: tx.referenceNumber,
-                    enabled: !isReadingSlip && !isSaving,
-                  ),
-                  if (_supportsSlipOcr)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        onPressed:
-                            isReadingSlip || isSaving ? null : readSlipDetails,
-                        icon: const Icon(Icons.document_scanner_outlined),
-                        label:
-                            ScrambleText(T.get('readSlipDateTimeAndReference')),
-                      ),
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+                20, 0, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(T.get('edit'),
+                            style: const TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 14),
+                        // Amount first and large, tinted by the kind of transaction.
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: LinearGradient(
+                              colors: [
+                                editColor.withValues(alpha: .16),
+                                editColor.withValues(alpha: .05)
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            border: Border.all(
+                                color: editColor.withValues(alpha: .35)),
+                          ),
+                          child: Column(children: [
+                            Text(T.get('amountLabel'),
+                                style: TextStyle(
+                                    color: editColor,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13)),
+                            TextFormField(
+                              initialValue: amountText,
+                              onChanged: (value) => amountText = value,
+                              textAlign: TextAlign.center,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textInputAction: TextInputAction.next,
+                              style: TextStyle(
+                                  fontSize: 38,
+                                  fontWeight: FontWeight.w800,
+                                  color: editColor),
+                              decoration: InputDecoration(
+                                prefixText: '${Money.symbol} ',
+                                prefixStyle: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                    color: editColor),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                            initialValue: title,
+                            onChanged: (value) => title = value,
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                                labelText: T.get('titleLabel'),
+                                prefixIcon: const Icon(Icons.edit_outlined))),
+                        const SizedBox(height: 14),
+                        _buildDateTimeControls(
+                          pickerContext: context,
+                          value: transactionDate,
+                          enabled: !isReadingSlip && !isSaving,
+                          onDateEdited: () => dateEdited = true,
+                          onTimeEdited: () => timeEdited = true,
+                          onChanged: (value) =>
+                              setStateDialog(() => transactionDate = value),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildCategoryField(
+                          selected: selectedCategory,
+                          setModalState: setStateDialog,
+                          onChanged: (val) =>
+                              setStateDialog(() => selectedCategory = val!),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildPaymentField(
+                          selected: selectedPaymentMethod,
+                          setModalState: setStateDialog,
+                          onChanged: (val) => setStateDialog(
+                              () => selectedPaymentMethod = val!),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildReferenceNumberField(
+                          referenceField,
+                          initialValue: tx.referenceNumber,
+                          enabled: !isReadingSlip && !isSaving,
+                        ),
+                        if (_supportsSlipOcr)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: isReadingSlip || isSaving
+                                  ? null
+                                  : readSlipDetails,
+                              icon: const Icon(Icons.document_scanner_outlined),
+                              label: ScrambleText(
+                                  T.get('readSlipDateTimeAndReference')),
+                            ),
+                          ),
+                        if (slipMessage != null)
+                          Text(
+                            slipMessage!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SelectableText(
+                            '${T.get('firebaseDocumentId')} ${tx.id}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant),
+                          ),
+                        ),
+                      ],
                     ),
-                  if (slipMessage != null)
-                    Text(
-                      slipMessage!,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SelectableText(
-                      '${T.get('firebaseDocumentId')} ${tx.id}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                // Always visible, however long the form is.
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: ScrambleText(T.get('cancel'))),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: isReadingSlip || isSaving
+                          ? null
+                          : () async {
+                              final referenceNumber =
+                                  referenceField.currentState?.value ??
+                                      tx.referenceNumber;
+                              final amount = double.tryParse(
+                                  amountText.replaceAll(',', ''));
+                              setStateDialog(() => isSaving = true);
+                              try {
+                                await _transactionsCollection
+                                    .doc(tx.id)
+                                    .update({
+                                  'title': title.trim(),
+                                  'amount': amount != null && amount.isFinite
+                                      ? amount
+                                      : tx.amount,
+                                  'date': transactionDate.toIso8601String(),
+                                  'category': selectedCategory,
+                                  'paymentMethod': selectedPaymentMethod,
+                                  ...TransactionModel.referenceFields(
+                                      referenceNumber),
+                                  'updatedAt': DateTime.now().toIso8601String(),
+                                });
+                                unawaited(_learnFromEdit(
+                                  tx,
+                                  title: title.trim(),
+                                  amount: amount != null && amount.isFinite
+                                      ? amount
+                                      : tx.amount,
+                                  date: transactionDate,
+                                  category: selectedCategory,
+                                  payment: selectedPaymentMethod,
+                                ));
+                                if (!ctx.mounted) return;
+                                if (ModalRoute.of(ctx)?.isCurrent == true) {
+                                  Navigator.pop(ctx);
+                                } else {
+                                  setStateDialog(() => isSaving = false);
+                                }
+                              } catch (_) {
+                                if (!ctx.mounted) return;
+                                setStateDialog(() => isSaving = false);
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(
+                                      content:
+                                          ScrambleText(T.get('saveError'))),
+                                );
+                              }
+                            },
+                      child: ScrambleText(T.get('save')),
                     ),
                   ),
-                ],
-              ),
+                ]),
+              ],
             ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: ScrambleText(T.get('cancel'))),
-              ElevatedButton(
-                onPressed: isReadingSlip || isSaving
-                    ? null
-                    : () async {
-                        final referenceNumber =
-                            referenceField.currentState?.value ??
-                                tx.referenceNumber;
-                        final amount =
-                            double.tryParse(amountText.replaceAll(',', ''));
-                        setStateDialog(() => isSaving = true);
-                        try {
-                          await _transactionsCollection.doc(tx.id).update({
-                            'title': title.trim(),
-                            'amount': amount != null && amount.isFinite
-                                ? amount
-                                : tx.amount,
-                            'date': transactionDate.toIso8601String(),
-                            'category': selectedCategory,
-                            'paymentMethod': selectedPaymentMethod,
-                            ...TransactionModel.referenceFields(
-                                referenceNumber),
-                            'updatedAt': DateTime.now().toIso8601String(),
-                          });
-                          unawaited(_learnFromEdit(
-                            tx,
-                            title: title.trim(),
-                            amount: amount != null && amount.isFinite
-                                ? amount
-                                : tx.amount,
-                            date: transactionDate,
-                            category: selectedCategory,
-                            payment: selectedPaymentMethod,
-                          ));
-                          if (!ctx.mounted) return;
-                          if (ModalRoute.of(ctx)?.isCurrent == true) {
-                            Navigator.pop(ctx);
-                          } else {
-                            setStateDialog(() => isSaving = false);
-                          }
-                        } catch (_) {
-                          if (!ctx.mounted) return;
-                          setStateDialog(() => isSaving = false);
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: ScrambleText(T.get('saveError'))),
-                          );
-                        }
-                      },
-                child: ScrambleText(T.get('save')),
-              ),
-            ],
           );
         },
       ),
