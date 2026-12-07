@@ -151,27 +151,18 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
               ),
             ),
             const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 170, minWidth: 140),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: .8)),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  children: [
-                    SkeletonBlock(width: 18, height: 18, radius: 9),
-                    SizedBox(width: 8),
-                    Expanded(child: SkeletonBlock(height: 12)),
-                    SizedBox(width: 8),
-                    SkeletonBlock(width: 14, height: 14, radius: 7),
-                  ],
-                ),
+            // The small account button of the real page.
+            Container(
+              width: 58,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: .8)),
+                borderRadius: BorderRadius.circular(14),
               ),
+              alignment: Alignment.center,
+              child: const SkeletonBlock(width: 22, height: 18, radius: 9),
             ),
           ],
         ),

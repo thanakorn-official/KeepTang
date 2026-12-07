@@ -17,6 +17,8 @@ import 'dart:io';
 import '../models/transaction_model.dart';
 import '../main.dart';
 import '../services/guest_service.dart';
+import '../services/payment_account_store.dart';
+import '../services/payment_chart_data.dart';
 import '../services/slip_image_store.dart';
 import '../services/slip_inbox_service.dart';
 import '../onboarding/slip_preview.dart';
@@ -33,9 +35,15 @@ import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, this.initialSnapshot});
+  const DashboardScreen(
+      {super.key, this.initialSnapshot, this.initialPaymentStyles});
 
   final QuerySnapshot? initialSnapshot;
+
+  /// Account icons and colours already read by the splash screen, so the first
+  /// frame of the chart is drawn with the right colours (otherwise it starts
+  /// red and changes once the settings load).
+  final PaymentStyles? initialPaymentStyles;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -209,6 +217,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     _dashboardScrollController.addListener(_handleDashboardScroll);
     _transactionsStream =
         _transactionsCollection.orderBy('date', descending: true).snapshots();
+    final styles = widget.initialPaymentStyles;
+    if (styles != null) {
+      _paymentIcons
+        ..clear()
+        ..addAll(styles.icons);
+      _paymentColors
+        ..clear()
+        ..addAll(styles.colors);
+    }
     _loadCustomSettings();
   }
 
@@ -3863,7 +3880,16 @@ class _DashboardScreenState extends State<DashboardScreen>
             (signedBalances[tx.paymentMethod] ?? 0.0) +
                 (tx.isExpense ? -tx.amount : tx.amount);
       }
-      for (final entry in signedBalances.entries) {
+      // Slices follow the order the user arranged the accounts in; names
+      // that are not accounts keep their place after them.
+      final order = _paymentIcons.keys.toList();
+      final entries = signedBalances.entries.toList()
+        ..sort((a, b) {
+          final ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+          return (ia < 0 ? order.length : ia)
+              .compareTo(ib < 0 ? order.length : ib);
+        });
+      for (final entry in entries) {
         if (entry.value != 0) categoryTotals[entry.key] = entry.value.abs();
       }
     } else {
@@ -4672,110 +4698,227 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// The small account button beside the profile: shows the chosen account's
+  /// icon; tapping it opens the account cards.
   Widget _buildPaymentPageSelector(List<String> payments) {
     final selectedIndex =
         _selectedPaymentPage.clamp(0, payments.length).toInt();
     final colors = Theme.of(context).colorScheme;
-    // Sits beside the profile, so it is compact: the closed state shows only
-    // the account's icon and name; the open menu keeps the full rows.
-    Widget closed(int index) {
-      final name = index == 0 ? T.get('allAccounts') : payments[index - 1];
-      final icon = index == 0
-          ? Icons.account_balance_wallet_outlined
-          : _paymentIconOf(payments[index - 1]);
-      final color =
-          index == 0 ? colors.primary : _paymentColorOf(payments[index - 1]);
-      return Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+    final all = selectedIndex == 0;
+    final name = all ? T.get('allAccounts') : payments[selectedIndex - 1];
+    final icon = all
+        ? Icons.account_balance_wallet_outlined
+        : _paymentIconOf(payments[selectedIndex - 1]);
+    final color = all ? colors.primary : _paymentColorOf(name);
+    return Tooltip(
+      message: name,
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .8)),
+        ),
+        child: InkWell(
+          customBorder:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          onTap: _showAccountSwitcher,
+          child: SizedBox(
+            width: 58,
+            height: 40,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: color),
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: colors.onSurfaceVariant),
+              ],
+            ),
           ),
-        ],
-      );
+        ),
+      ),
+    );
+  }
+
+  /// Account cards: pick the account the page shows, and drag to rearrange.
+  /// The order is saved with the accounts, so the chart and the pages on the
+  /// main page follow it at once.
+  Future<void> _showAccountSwitcher() async {
+    var accounts = await PaymentAccountStore.load();
+    if (!mounted) return;
+    final accountNames = {for (final a in accounts) a.name};
+    var payments = _paymentIcons.keys.toList();
+    final others = [
+      for (final p in payments)
+        if (!accountNames.contains(p)) p
+    ];
+    final colors = Theme.of(context).colorScheme;
+
+    Future<void> choose(String? name, BuildContext sheetContext) async {
+      final list = _paymentIcons.keys.toList();
+      final index = name == null ? 0 : list.indexOf(name) + 1;
+      if (index > 0 || name == null) {
+        _selectPaymentAccount(index,
+            slideDirection: index >= _selectedPaymentPage ? 1 : -1);
+      }
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.8)),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: selectedIndex,
-                isExpanded: true,
-                isDense: true,
-                borderRadius: BorderRadius.circular(14),
-                menuMaxHeight: 400,
-                icon: Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 20, color: colors.onSurfaceVariant),
-                selectedItemBuilder: (_) => [
-                  for (var i = 0; i <= payments.length; i++) closed(i),
-                ],
-                items: [
-                  DropdownMenuItem<int>(
-                    value: 0,
-                    // The menu is only as wide as the closed switcher, so text
-                    // shrinks with an ellipsis instead of being cut off.
-                    child: Row(
-                      children: [
-                        Icon(Icons.account_balance_wallet_outlined,
-                            size: 20, color: colors.primary),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            T.get('allAccounts'),
+    await showSafeSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) {
+          final selectedName = _selectedPaymentPage == 0
+              ? null
+              : payments[
+                  (_selectedPaymentPage - 1).clamp(0, payments.length - 1)];
+
+          Widget card(
+            String title,
+            IconData icon,
+            Color color,
+            bool selected,
+            VoidCallback onTap, {
+            Widget? trailing,
+            Key? key,
+          }) =>
+              Card(
+                key: key,
+                margin: const EdgeInsets.only(bottom: 8),
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: selected
+                        ? colors.primary
+                        : colors.outlineVariant.withValues(alpha: .5),
+                    width: selected ? 1.6 : 1,
+                  ),
+                ),
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: color.withValues(alpha: .16),
+                        child: Icon(icon, color: color, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
+                                fontSize: 16,
+                                fontWeight: selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600)),
+                      ),
+                      if (selected)
+                        Icon(Icons.check_circle, color: colors.primary),
+                      if (trailing != null) trailing,
+                    ]),
                   ),
-                  for (var index = 0; index < payments.length; index++)
-                    DropdownMenuItem<int>(
-                      value: index + 1,
-                      child: Row(
+                ),
+              );
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(T.get('switchAccount'),
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w800)),
+                if (accounts.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 10),
+                    child: Text(T.get('dragToReorder'),
+                        style: TextStyle(
+                            fontSize: 12, color: colors.onSurfaceVariant)),
+                  )
+                else
+                  const SizedBox(height: 10),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      card(
+                        T.get('allAccounts'),
+                        Icons.account_balance_wallet_outlined,
+                        colors.primary,
+                        _selectedPaymentPage == 0,
+                        () => choose(null, sheetContext),
+                      ),
+                      ReorderableListView(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        onReorderItem: (oldIndex, newIndex) async {
+                          final keepName = selectedName;
+                          final next = [...accounts];
+                          next.insert(newIndex, next.removeAt(oldIndex));
+                          setSheet(() => accounts = next);
+                          try {
+                            await PaymentAccountStore.saveAccounts(next);
+                            await _loadCustomSettings();
+                            if (!mounted) return;
+                            // The selection stays on the same account.
+                            final list = _paymentIcons.keys.toList();
+                            setState(() => _selectedPaymentPage =
+                                keepName == null
+                                    ? 0
+                                    : list.indexOf(keepName) + 1);
+                            setSheet(() => payments = list);
+                          } catch (_) {
+                            if (sheetContext.mounted) {
+                              ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                  SnackBar(content: Text(T.get('saveError'))));
+                            }
+                          }
+                        },
                         children: [
-                          Icon(_paymentIconOf(payments[index]),
-                              size: 20,
-                              color: _paymentColorOf(payments[index])),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              payments[index],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          for (final (i, a) in accounts.indexed)
+                            ReorderableDelayedDragStartListener(
+                              key: ValueKey(a.id),
+                              index: i,
+                              child: card(
+                                a.name,
+                                _paymentIconOf(a.name),
+                                _paymentColorOf(a.name),
+                                selectedName == a.name,
+                                () => choose(a.name, sheetContext),
+                                trailing: ReorderableDragStartListener(
+                                  index: i,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Icon(Icons.drag_indicator,
+                                        color: colors.onSurfaceVariant),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
                         ],
                       ),
-                    ),
-                ],
-                onChanged: (index) {
-                  if (index == null) return;
-                  _selectPaymentAccount(
-                    index,
-                    slideDirection: index >= selectedIndex ? 1 : -1,
-                  );
-                },
-              ),
+                      for (final name in others)
+                        card(
+                          name,
+                          _paymentIconOf(name),
+                          _paymentColorOf(name),
+                          selectedName == name,
+                          () => choose(name, sheetContext),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -4852,11 +4995,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           if (trailing != null) ...[
             const SizedBox(width: 8),
-            // The account switcher lives beside the profile.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 170, minWidth: 140),
-              child: trailing,
-            ),
+            // The account button lives beside the profile.
+            trailing,
           ],
         ],
       ),
