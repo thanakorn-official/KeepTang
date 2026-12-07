@@ -562,22 +562,42 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                       .copyWith(prefixText: '${Money.symbol} '),
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.event),
-                  label: Text(DateFormat('d MMM y HH:mm').format(at)),
-                  onPressed: () async {
-                    final d = await showDatePicker(
-                        context: ctx,
-                        initialDate: at,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime.now().add(const Duration(days: 1)));
-                    if (d == null || !ctx.mounted) return;
-                    final t = await showTimePicker(
-                        context: ctx, initialTime: TimeOfDay.fromDateTime(at));
-                    setLocal(() => at = DateTime(d.year, d.month, d.day,
-                        t?.hour ?? at.hour, t?.minute ?? at.minute));
-                  },
-                ),
+                // Date and time are separate: the time can be corrected
+                // without picking a date first.
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.event),
+                      label: Text(DateFormat('d MMM y').format(at)),
+                      onPressed: () async {
+                        final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: at,
+                            firstDate: DateTime(2000),
+                            lastDate:
+                                DateTime.now().add(const Duration(days: 1)));
+                        if (d == null || !ctx.mounted) return;
+                        setLocal(() => at = DateTime(
+                            d.year, d.month, d.day, at.hour, at.minute));
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.schedule),
+                      label: Text(DateFormat('HH:mm').format(at)),
+                      onPressed: () async {
+                        final t = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(at));
+                        if (t == null || !ctx.mounted) return;
+                        setLocal(() => at = DateTime(
+                            at.year, at.month, at.day, t.hour, t.minute));
+                      },
+                    ),
+                  ),
+                ]),
                 const SizedBox(height: 12),
                 if (kind != SlipKind.income)
                   accountPicker(T.get('obFromAccount'), from,

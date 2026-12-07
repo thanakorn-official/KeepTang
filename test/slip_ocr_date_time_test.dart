@@ -248,6 +248,31 @@ Transaction Time: 11:42 PM
     );
   });
 
+  group('PaoTang header dates (real Tesseract output)', () {
+    DateTime? read(String line) =>
+        SlipOcrParser.parse('ทํารายการสําเร็จ\n$line\nจํานวนเงิน 100 บาท').date;
+
+    test('two-digit Buddhist year with a garbled month', () {
+      expect(read('29 W.Y. 69 14:02'), DateTime(2026, 11, 29, 14, 2));
+      expect(read('29 พ.ย. 69 14:02'), DateTime(2026, 11, 29, 14, 2));
+      expect(read('11 NY. 69 09:03'), DateTime(2026, 9, 11, 9, 3));
+      expect(read('20 GA. 69 18:51'), DateTime(2026, 10, 20, 18, 51));
+    });
+
+    test('the letter O inside the clock is a zero', () {
+      expect(read('03 ส.ค. 69 O1:30'), DateTime(2026, 8, 3, 1, 30));
+    });
+
+    test('a stray digit before the month does not become the day', () {
+      // "19 ต๓ต.ค." must not be read as "3 ต.ค.".
+      expect(read('19 ต๓ต.ค. 69 09:09'), DateTime(2026, 10, 19, 9, 9));
+    });
+
+    test('an ambiguous month is left unread, not guessed', () {
+      expect(read('7 a.A. 69 12:33'), isNull);
+    });
+  });
+
   group('garbled Thai month abbreviations (real Tesseract output)', () {
     DateTime? read(String line) =>
         SlipOcrParser.parse('truemoney\n$line\nจำนวน 100.00 บาท').date;

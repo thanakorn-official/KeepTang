@@ -8,7 +8,9 @@ import '../lib/services/slip_ocr_parser.dart';
 
 void main(List<String> args) {
   if (args.isNotEmpty && args.first == '--dates') return datesMain(args[1]);
-  if (args.isNotEmpty && args.first == '--coverage') return coverageMain(args[1]);
+  if (args.isNotEmpty && args.first == '--coverage') {
+    return coverageMain(args[1]);
+  }
   final dir = Directory(args.isEmpty ? 'ocr' : args.first);
   var total = 0, exact = 0, wrong = 0, none = 0, ocrHasIt = 0;
   final misses = <String>[];
@@ -52,21 +54,26 @@ void main(List<String> args) {
 /// Run: dart run tool/slip_bench.dart --dates <ocr dir>
 void datesMain(String dirPath) {
   final dir = Directory(dirPath);
-  for (final app in ['TrueMoney', 'Rabbit']) {
+  for (final app in ['TrueMoney', 'Rabbit', 'PaoTang']) {
     var total = 0, ok = 0;
     final bad = <String>[];
     for (final f in dir.listSync().whereType<File>()) {
       final name = f.uri.pathSegments.last;
       if (!name.startsWith('${app}__')) continue;
-      final m = app == 'TrueMoney'
-          ? RegExp(r'(\d{4})-(\d\d)-(\d\d)_(\d\d)\.(\d\d)').firstMatch(name)
-          : RegExp(r'Slip(\d{4})-(\d\d)-(\d\d)T(\d\d)_(\d\d)').firstMatch(name);
+      final m = app == 'PaoTang'
+          ? RegExp(r'PaoTang_(\d{4})_(\d\d)_(\d\d) (\d\d)_(\d\d)')
+              .firstMatch(name)
+          : app == 'TrueMoney'
+              ? RegExp(r'(\d{4})-(\d\d)-(\d\d)_(\d\d)\.(\d\d)').firstMatch(name)
+              : RegExp(r'Slip(\d{4})-(\d\d)-(\d\d)T(\d\d)_(\d\d)')
+                  .firstMatch(name);
       if (m == null) continue;
       total++;
       final exp = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!),
           int.parse(m[4]!), int.parse(m[5]!));
       final got = SlipOcrParser.parse(f.readAsStringSync()).date;
-      if (got != null && got.difference(exp).abs() <= const Duration(seconds: 60)) {
+      if (got != null &&
+          got.difference(exp).abs() <= const Duration(seconds: 60)) {
         ok++;
       } else {
         bad.add('$exp -> $got');
@@ -93,8 +100,8 @@ void coverageMain(String dirPath) {
     if (r.date != null) s[2]++;
     if (r.amount == null) missing.add(name);
   }
-  stats.forEach((app, s) =>
-      print('$app: ${s[0]} slips, amount ${s[1]}, date ${s[2]}'));
+  stats.forEach(
+      (app, s) => print('$app: ${s[0]} slips, amount ${s[1]}, date ${s[2]}'));
   for (final n in missing) {
     print("no amount: $n");
   }
