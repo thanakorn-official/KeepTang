@@ -194,11 +194,14 @@ class PaymentAccountStore {
 
   /// Net balance (satang) of the transactions recorded under each of
   /// [names]: income adds, expense subtracts (a transfer leg counts like any
-  /// other leg). A name with no transaction is 0.
+  /// other leg). A name with no transaction is 0. Deleted (in the trash) and
+  /// hidden entries are left out, exactly as the dashboard's own balance
+  /// leaves them out, so the two always agree.
   static Map<String, int> balancesFromTransactions(
       Iterable<Map<String, dynamic>> docs, Set<String> names) {
     final totals = {for (final n in names) n: 0};
     for (final d in docs) {
+      if (d['deletedAt'] != null || d['hiddenFromDashboard'] == true) continue;
       final name = d['paymentMethod']?.toString();
       final amount = d['amount'];
       if (name == null || !totals.containsKey(name) || amount is! num) {

@@ -9,6 +9,19 @@ void main() {
       {'paymentMethod': 'Make', 'amount': 250.5, 'isExpense': 1},
       {'paymentMethod': 'Make', 'amount': 0.1, 'isExpense': true},
       {'paymentMethod': 'Cash', 'amount': 40, 'isExpense': 1},
+      // In the trash or hidden: the dashboard does not count them either.
+      {
+        'paymentMethod': 'Make',
+        'amount': 5000,
+        'isExpense': 1,
+        'deletedAt': '2026-01-01T00:00:00.000'
+      },
+      {
+        'paymentMethod': 'Cash',
+        'amount': 77,
+        'isExpense': 0,
+        'hiddenFromDashboard': true
+      },
       {'paymentMethod': 'Other', 'amount': 999, 'isExpense': 0},
       {'paymentMethod': 'Make', 'amount': 'bad', 'isExpense': 0},
       {'amount': 5, 'isExpense': 0},
