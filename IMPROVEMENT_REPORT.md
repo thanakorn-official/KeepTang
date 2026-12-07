@@ -52,3 +52,30 @@ Measured with **Tesseract text only**, not the app's ML Kit pipeline, so these n
 - Light haptics on applying a quick-add line and on a successful save.
 - `pubspec.yaml`: four `any` dependency versions pinned to the versions already in `pubspec.lock` (no version changed).
 - `flutter doctor`: Android toolchain fine; Chrome is not installed (not a target of this app).
+
+## Update: why K PLUS references were missed, and the fix (re-measured on the emulator)
+Causes, found by reading the OCR text of the misses:
+1. Top-up and bill-payment slips print an 18-digit code (no letters); the parser only knew the 12 digits + 3 letters + 5 digits shape.
+2. The letter O read for 0 (`ATFO1101`) was rejected before it could be repaired.
+3. Newer slips have no label; the code sits next to "ตรวจสอบสลิป".
+4. The code is printed over a textured background, so the general OCR often drops or misreads digits.
+
+Changes: the code is recognised by its shape (the first 12 digits are a timestamp: `0`, year, day of year, HHMMSS, which is checked), look-alike letters/digits are repaired, and the lower part of the slip is read again natively (crop, contrast stretch, three thresholds, English model) with a vote between the passes. The extra pass runs only for slips that print "ตรวจสอบสลิป" or "เลขที่รายการ" (74 of 79 K PLUS texts, 0 of 95 PaoTang), because it costs about as much as the first read.
+
+Garbled Thai month abbreviations (`ค.ุย.` for ก.ย., `W.A.` for พ.ค., `๓.ค.` for ต.ค.) are resolved by matching look-alike consonants; ambiguous ones (ม.ค./มี.ค., เม.ย./มิ.ย.) are decided by the vowel mark or left empty.
+
+Measured with the app's own reader on the Pixel 6 emulator, same 296 slips as above (file names as ground truth):
+| | before | after |
+|---|---|---|
+| K PLUS reference exact | 9 / 62 (21 / 62 replayed) | 75 / 78 (96.2 %) |
+| TrueMoney date and time | 14 / 24 | 23 / 24 |
+| Rabbit date and time | 20 / 21 | 19 / 20 |
+
+Still wrong: `DTF01091` read as `DTFO10` (digits lost), `BQR04793` read as `BQR00479` (digits shifted), and one code not found. They are left as read, not guessed.
+Caveats: the thresholds were tuned on this same sample set, so the figures are optimistic for unseen slips. A K PLUS slip now takes about 7 s in a debug build on the emulator (release is faster; not measured). Other apps (Dime, PaoTang, Krungthai) were not measured for references because their file names are not the printed reference.
+
+Offline helper: `dart run tool/slip_bench.dart <dir of OCR texts>` (reference), `--dates` (TrueMoney/Rabbit), `--coverage`.
+
+## Update: refactor and accessibility
+- Filtering, searching, sorting and grouping of the dashboard list moved out of the 4,800-line `dashboard_screen.dart` into `lib/services/transaction_list_query.dart`; default category / payment icons and colours into `lib/utils/category_style.dart`. 12 new unit tests (`test/transaction_list_query_test.dart`). The screen now delegates; its behaviour is unchanged. It is still about 4,500 lines.
+- The only icon-only back button without a tooltip got one (the other two IconButtons without a tooltip are disabled placeholders in the loading skeleton).

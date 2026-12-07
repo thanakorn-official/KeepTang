@@ -1353,6 +1353,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             leading: widget.onClose == null
                 ? null
                 : IconButton(
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     icon: const Icon(Icons.arrow_back),
                     onPressed: widget.onClose,
                   ),

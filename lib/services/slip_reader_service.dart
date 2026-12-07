@@ -57,8 +57,19 @@ class SlipReaderService {
   /// field the general passes miss most (and misread most), so the lower part
   /// of the slip is read again with contrast stretching. Two passes that agree
   /// replace the general reading; a lone pass only fills a gap.
+  static final _bankCodeShape = RegExp(r'^\d{12}[A-Z]{3}\d{5}$|^\d{18}$');
+  static final _bankSlipCue = RegExp(r'ตรวจสอบส|เลขที่\s*รายการ');
+
   static Future<SlipOcrResult> withCodePass(
-      SlipOcrResult result, String imagePath) async {
+      SlipOcrResult result, String imagePath,
+      {String readText = ''}) async {
+    // The extra pass costs about as much as reading the whole slip, so only
+    // slips that print a K PLUS style footer or label get it.
+    final text = '${result.rawText ?? ''}\n$readText';
+    final current = result.transactionNumber ?? '';
+    if (!_bankSlipCue.hasMatch(text) && !_bankCodeShape.hasMatch(current)) {
+      return result;
+    }
     try {
       final texts = await ThaiSlipOcr.recognizeCode(imagePath);
       if (texts == null || texts.isEmpty) return result;
@@ -90,11 +101,13 @@ class SlipReaderService {
         final thai =
             thaiTexts.map(SlipOcrParser.parse).reduce(SlipOcrParser.merge);
         return SlipReadResult(
-            await withCodePass(SlipOcrParser.merge(thai, latin), imagePath),
+            await withCodePass(SlipOcrParser.merge(thai, latin), imagePath,
+                readText: thaiTexts.join('\n')),
             thaiTexts.first);
       }
       final enriched = await enrichWithThai(latin, imagePath);
-      return SlipReadResult(await withCodePass(enriched, imagePath), text);
+      return SlipReadResult(
+          await withCodePass(enriched, imagePath, readText: text), text);
     } catch (_) {
       final thai = await readThai(imagePath);
       return thai == null ? null : SlipReadResult(thai, '');
