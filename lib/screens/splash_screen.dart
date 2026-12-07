@@ -326,36 +326,40 @@ class _SplashScreenState extends State<SplashScreen>
       child: Hero(
         tag: 'keepTangDashboardPieChart',
         flightShuttleBuilder: _buildPieChartFlightShuttle,
-        child: SizedBox.square(
-          dimension: 220,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Every frame comes from the one controller, so the chart's own
-              // implicit animation is off (it would restart on each frame).
-              AnimatedBuilder(
-                animation: _slices,
-                builder: (context, _) => PieChart(
-                  PieChartData(
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 54,
-                    sections: _buildChartSections(
-                      theme.colorScheme.surfaceContainerHighest,
+        // A Material so the centre text has no "no Material" underline.
+        child: Material(
+          type: MaterialType.transparency,
+          child: SizedBox.square(
+            dimension: 220,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Every frame comes from the one controller, so the chart's own
+                // implicit animation is off (it would restart on each frame).
+                AnimatedBuilder(
+                  animation: _slices,
+                  builder: (context, _) => PieChart(
+                    PieChartData(
+                      sectionsSpace: 2,
+                      centerSpaceRadius: 54,
+                      sections: _buildChartSections(
+                        theme.colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                    duration: Duration.zero,
+                  ),
+                ),
+                IgnorePointer(
+                  child: SizedBox(
+                    width: 104,
+                    child: AnimatedBuilder(
+                      animation: _slices,
+                      builder: (context, _) => _buildLoadingCenter(context),
                     ),
                   ),
-                  duration: Duration.zero,
                 ),
-              ),
-              IgnorePointer(
-                child: SizedBox(
-                  width: 104,
-                  child: AnimatedBuilder(
-                    animation: _slices,
-                    builder: (context, _) => _buildLoadingCenter(context),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

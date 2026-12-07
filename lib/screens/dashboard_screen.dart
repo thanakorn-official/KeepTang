@@ -4097,71 +4097,81 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Column(
       children: [
-        Hero(
-          tag: 'keepTangDashboardPieChart',
-          child: SizedBox(
-            height: 220,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PieChart(
-                  PieChartData(
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 54,
-                    sections: sections,
-                    pieTouchData: PieTouchData(
-                      touchCallback: (event, response) {
-                        if (event is! FlTapUpEvent) return;
-                        final index =
-                            response?.touchedSection?.touchedSectionIndex;
-                        if (index == null ||
-                            index < 0 ||
-                            index >= categoryTotals.length) {
-                          return;
-                        }
-                        final category = categoryTotals.keys.elementAt(index);
-                        final focusedCategoryAtPointerDown =
-                            _focusedCategoryAtPointerDown;
-                        _focusedCategoryAtPointerDown = null;
-                        setState(() {
-                          _selectedChartCategory =
-                              focusedCategoryAtPointerDown == category
-                                  ? null
-                                  : category;
-                        });
-                      },
+        // The same square as the splash's chart, so the hand-over between the
+        // two is a plain cross-fade in place (no stretching), and a Material
+        // so the centre text never gets the yellow "no Material" underline
+        // while it flies.
+        Center(
+          child: Hero(
+            tag: 'keepTangDashboardPieChart',
+            child: Material(
+              type: MaterialType.transparency,
+              child: SizedBox.square(
+                dimension: 220,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 54,
+                        sections: sections,
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, response) {
+                            if (event is! FlTapUpEvent) return;
+                            final index =
+                                response?.touchedSection?.touchedSectionIndex;
+                            if (index == null ||
+                                index < 0 ||
+                                index >= categoryTotals.length) {
+                              return;
+                            }
+                            final category =
+                                categoryTotals.keys.elementAt(index);
+                            final focusedCategoryAtPointerDown =
+                                _focusedCategoryAtPointerDown;
+                            _focusedCategoryAtPointerDown = null;
+                            setState(() {
+                              _selectedChartCategory =
+                                  focusedCategoryAtPointerDown == category
+                                      ? null
+                                      : category;
+                            });
+                          },
+                        ),
+                      ),
+                      duration: const Duration(milliseconds: 360),
+                      curve: Curves.easeInOutCubic,
                     ),
-                  ),
-                  duration: const Duration(milliseconds: 360),
-                  curve: Curves.easeInOutCubic,
-                ),
-                IgnorePointer(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.92, end: 1).animate(
-                          CurvedAnimation(
-                            parent: animation,
-                            curve: Curves.easeOutCubic,
+                    IgnorePointer(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.92, end: 1).animate(
+                              CurvedAnimation(
+                                parent: animation,
+                                curve: Curves.easeOutCubic,
+                              ),
+                            ),
+                            child: child,
                           ),
                         ),
-                        child: child,
+                        child: SizedBox(
+                          key: ValueKey<String>(
+                            _selectedTransactionIds.isNotEmpty
+                                ? 'selected-net'
+                                : '${byAccount ? 'account' : 'category'}-${selectedCategory ?? 'all'}',
+                          ),
+                          width: 104,
+                          child: centerContent,
+                        ),
                       ),
                     ),
-                    child: SizedBox(
-                      key: ValueKey<String>(
-                        _selectedTransactionIds.isNotEmpty
-                            ? 'selected-net'
-                            : '${byAccount ? 'account' : 'category'}-${selectedCategory ?? 'all'}',
-                      ),
-                      width: 104,
-                      child: centerContent,
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
