@@ -1123,8 +1123,8 @@ class SlipOcrParser {
         labelLine + 1 < lines.length) {
       final below =
           lines[labelLine + 1].replaceFirst(_referenceValuePrefix, '');
-      final code = _kPlusReference.firstMatch(below.trimLeft())?.group(1);
-      if (code != null) return code;
+      final code = _kPlusReference.firstMatch(below)?.group(1);
+      if (code != null) return repairBankCode(code);
     }
     if (fragment == null) return null;
 
@@ -1213,8 +1213,12 @@ class SlipOcrParser {
     return fragment;
   }
 
-  static final _kPlusReference =
-      RegExp(r'^(\d{12}[A-Z]{3}\d{5})(?![A-Za-z0-9])');
+  /// Either 12 digits + 3 letters + 5 digits (transfers) or 18 digits
+  /// (top-ups and bill payments). OCR may read 0 as O, so O is allowed in the
+  /// digit groups and repaired afterwards. Found anywhere on the line because
+  /// stray icons or QR art often sit before it.
+  static final _kPlusReference = RegExp(
+      r'(?<![A-Za-z0-9])([0-9Oo]{12}[A-Za-z]{3}[0-9Oo]{5}|\d{18})(?![A-Za-z0-9])');
 
   /// K PLUS codes are 12 digits, 3 letters and 5 digits. OCR often reads the
   /// digit 0 as the letter O inside the digit groups; fix only that, and only

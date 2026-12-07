@@ -159,4 +159,32 @@ $code
     expect(SlipOcrParser.repairBankCode('015123021815BPM1423'),
         '015123021815BPM1423');
   });
+
+  test('K PLUS top-up slip: 18-digit code under a noisy label (real OCR)', () {
+    final result = SlipOcrParser.parse('''
+เติมเงินสําเร็จ                  kX
+3 4.A.68 11:23 U.                           +
+นาย ธนากรร        Wa
+ธ.กสิกรไทย      ์        =
+XxXx-x-x0597-x     S   aati
+บริษัท บางกอก สมาร์ทการ์ด ซิสเทม
+0000202508030002686 ' | i
+0884012875428      เห
+เลขที่รายการ:   ร ล      1 41
+2000 015215112341502918    [๒] Ba ie [๒]
+งบ100.00 User sre  ae ;
+''');
+    expect(result.referenceNumber, '015215112341502918');
+  });
+
+  test('K PLUS transfer slip: O in the digit group is repaired (real OCR)', () {
+    final result = SlipOcrParser.parse('''
+โอนเงินสำเร็จ
+21 พ.ย. 68 10:15 น.
+จำนวน: 100.00 บาท
+รหัสอ้างอิง:
+016144103412CTFO1514
+''');
+    expect(result.referenceNumber, '016144103412CTF01514');
+  });
 }
