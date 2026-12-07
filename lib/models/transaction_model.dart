@@ -86,6 +86,14 @@ class TransactionModel {
     };
   }
 
+  /// True when [date] falls on a day after today: such an entry is a
+  /// forward (advance) transaction and starts hidden from the dashboard.
+  static bool isFutureDay(DateTime date, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    return DateTime(date.year, date.month, date.day)
+        .isAfter(DateTime(n.year, n.month, n.day));
+  }
+
   static Map<String, String> referenceFields(String value) {
     final number = value.trim();
     return {

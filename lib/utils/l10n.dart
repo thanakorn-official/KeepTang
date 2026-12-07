@@ -11,6 +11,8 @@ class T {
       'history': 'รายการย้อนหลัง',
       'swipeToDelete': '(ปัดซ้ายที่รายการเพื่อลบ)',
       'hideFromDashboard': 'ซ่อนจาก Dashboard',
+      'futureHiddenNote':
+          'เป็นรายการล่วงหน้า ซ่อนจากแดชบอร์ดให้อัตโนมัติ (ปัดขวาที่รายการเพื่อแสดง)',
       'showOnDashboard': 'แสดงใน Dashboard',
       'shownOnDashboard': 'แสดงใน Dashboard แล้ว',
       'noData': 'ยังไม่มีข้อมูลการทำรายการ',
@@ -545,6 +547,8 @@ class T {
       'history': 'Transaction History',
       'swipeToDelete': '(Swipe left to delete)',
       'hideFromDashboard': 'Hide from dashboard',
+      'futureHiddenNote':
+          'A future date: hidden from the dashboard automatically (swipe right on it to show)',
       'showOnDashboard': 'Show on dashboard',
       'shownOnDashboard': 'Shown on dashboard',
       'noData': 'No transactions yet',

@@ -932,6 +932,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                         await SlipImageStore.saveFile(draft.imagePath);
                     batch.set(reference, {
                       if (slipName != null) 'slipImage': slipName,
+                      if (TransactionModel.isFutureDay(draft.date))
+                        'hiddenFromDashboard': true,
                       'title': draft.title.trim().isEmpty
                           ? T.get('slipTransactionTitle')
                           : draft.title.trim(),
@@ -2920,6 +2922,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   'date': transactionDate.toIso8601String(),
                                   'category': selectedCategory,
                                   'paymentMethod': selectedPaymentMethod,
+                                  if (TransactionModel.isFutureDay(
+                                      transactionDate))
+                                    'hiddenFromDashboard': true,
                                   ...TransactionModel.referenceFields(
                                       referenceNumber),
                                   'updatedAt': DateTime.now().toIso8601String(),
@@ -3737,10 +3742,18 @@ class _DashboardScreenState extends State<DashboardScreen>
         final slipName = tx.slipImage == null
             ? null
             : await SlipImageStore.saveBytes(tx.slipImage!);
+        // A date after today makes it a forward entry: hidden from the
+        // dashboard (and its totals) until the user shows it.
+        final future = TransactionModel.isFutureDay(tx.date);
         final ref = {
           ...TransactionModel.referenceFields(tx.reference),
           if (slipName != null) 'slipImage': slipName,
+          if (future) 'hiddenFromDashboard': true,
         };
+        if (future && mounted) {
+          ScaffoldMessenger.of(this.context)
+              .showSnackBar(SnackBar(content: Text(T.get('futureHiddenNote'))));
+        }
         if (tx.kind == TxKind.transfer) {
           final from = tx.payment ?? '';
           final to = tx.toPayment ?? '';
