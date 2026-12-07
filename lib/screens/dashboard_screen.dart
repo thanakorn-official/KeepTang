@@ -4632,8 +4632,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         .toList();
     final allFilteredTx =
         isSelecting ? selectedTransactions : filteredScopeTransactions;
-    final filteredForStats =
-        allFilteredTx.where((tx) => tx.category != 'transfer').toList();
+    // All accounts: a transfer is money moving between your own accounts, so
+    // both of its legs cancel and are left out. One account: its transfer
+    // legs are real money in or out of that account, so they count (a
+    // transfer out as expense, a transfer in as income).
+    final filteredForStats = paymentScope == null
+        ? allFilteredTx.where((tx) => tx.category != 'transfer').toList()
+        : allFilteredTx;
 
     final totalIncome = filteredForStats
         .where((tx) => !tx.isExpense)
