@@ -33,7 +33,6 @@ import 'steps/payment_sheet.dart';
 import 'onboarding_widgets.dart';
 import 'slip_permission_panel.dart';
 import '../widgets/scramble_text.dart';
-import '../widgets/sheet_widgets.dart';
 
 class _Item {
   _Item(this.plan, this.name, this.imagePath, this.rawText)
@@ -522,161 +521,211 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
 
         return Padding(
           padding: EdgeInsets.fromLTRB(
-              24, 0, 24, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SheetHeader(
-                  icon: Icons.edit_note_rounded,
-                  title: T.get('obEdit'),
-                ),
-                SegmentedButton<SlipKind>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                        value: SlipKind.expense,
-                        label: ScrambleText(T.get('expense'))),
-                    ButtonSegment(
-                        value: SlipKind.income,
-                        label: ScrambleText(T.get('income'))),
-                    ButtonSegment(
-                        value: SlipKind.transfer,
-                        label: ScrambleText(T.get('transfer'))),
-                  ],
-                  selected: {kind},
-                  onSelectionChanged: (s) => setLocal(() {
-                    kind = s.first;
-                    if (kind != SlipKind.transfer) {
-                      category = _defaultCategory(kind);
-                    }
-                  }),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amount,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: obDecoration(T.get('amountLabel'), error: err)
-                      .copyWith(prefixText: '${Money.symbol} '),
-                ),
-                const SizedBox(height: 12),
-                // Date and time are separate: the time can be corrected
-                // without picking a date first.
-                Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.event),
-                      label: Text(DateFormat('d MMM y').format(at)),
-                      onPressed: () async {
-                        final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: at,
-                            firstDate: DateTime(2000),
-                            lastDate:
-                                DateTime.now().add(const Duration(days: 1)));
-                        if (d == null || !ctx.mounted) return;
-                        setLocal(() => at = DateTime(
-                            d.year, d.month, d.day, at.hour, at.minute));
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.schedule),
-                      label: Text(DateFormat('HH:mm').format(at)),
-                      onPressed: () async {
-                        final t = await showTimePicker(
-                            context: ctx,
-                            initialTime: TimeOfDay.fromDateTime(at));
-                        if (t == null || !ctx.mounted) return;
-                        setLocal(() => at = DateTime(
-                            at.year, at.month, at.day, t.hour, t.minute));
-                      },
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 12),
-                if (kind != SlipKind.income)
-                  accountPicker(T.get('obFromAccount'), from,
-                      item.plan.newFromAccount, keepNewFrom, (a, n) {
-                    from = a;
-                    keepNewFrom = n;
-                  }),
-                if (kind == SlipKind.transfer) const SizedBox(height: 12),
-                if (kind != SlipKind.expense)
-                  accountPicker(T.get('obToAccount'), to,
-                      item.plan.newToAccount, keepNewTo, (a, n) {
-                    to = a;
-                    keepNewTo = n;
-                  }),
-                if (kind != SlipKind.transfer) ...[
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue:
-                        _categories.contains(category) ? category : null,
-                    decoration: obDecoration(T.get('categoryLabel')),
-                    items: [
-                      for (final c in _categories)
-                        DropdownMenuItem(value: c, child: Text(c)),
-                    ],
-                    onChanged: (v) => setLocal(() => category = v ?? category),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextField(
-                    controller: title,
-                    decoration: obDecoration(T.get('titleLabel'))),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: reference,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: obDecoration(T.get('transactionReference'))
-                      .copyWith(prefixIcon: const Icon(Icons.tag)),
-                ),
-                if (item.rawText.trim().isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => showDialog<void>(
-                        context: ctx,
-                        builder: (d) => AlertDialog(
-                          title: Text(T.get('obRawText')),
-                          content: SingleChildScrollView(
-                              child: SelectableText(item.rawText)),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(d),
-                                child: Text(T.get('obClose'))),
-                          ],
+              20, 0, 20, 12 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        SlipThumb(
+                            path: item.imagePath,
+                            bank: item.plan.issuerBank,
+                            size: 60),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(T.get('obEdit'),
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800)),
+                              if (item.plan.issuerBank != null)
+                                Text(item.plan.issuerBank!,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: accountColor(
+                                            PaymentAccountType.bank,
+                                            item.plan.issuerBank))),
+                            ],
+                          ),
                         ),
+                      ]),
+                      const SizedBox(height: 14),
+                      SegmentedButton<SlipKind>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                              value: SlipKind.expense,
+                              label: ScrambleText(T.get('expense'))),
+                          ButtonSegment(
+                              value: SlipKind.income,
+                              label: ScrambleText(T.get('income'))),
+                          ButtonSegment(
+                              value: SlipKind.transfer,
+                              label: ScrambleText(T.get('transfer'))),
+                        ],
+                        selected: {kind},
+                        onSelectionChanged: (s) => setLocal(() {
+                          kind = s.first;
+                          if (kind != SlipKind.transfer) {
+                            category = _defaultCategory(kind);
+                          }
+                        }),
                       ),
-                      icon: const Icon(Icons.text_snippet_outlined, size: 18),
-                      label: Text(T.get('obRawText')),
-                    ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: amount,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 30, fontWeight: FontWeight.w800),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration:
+                            obDecoration(T.get('amountLabel'), error: err)
+                                .copyWith(prefixText: '${Money.symbol} '),
+                      ),
+                      const SizedBox(height: 12),
+                      // Date and time are separate: the time can be corrected
+                      // without picking a date first.
+                      Row(children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.event),
+                            label: Text(DateFormat('d MMM y').format(at)),
+                            onPressed: () async {
+                              final d = await showDatePicker(
+                                  context: ctx,
+                                  initialDate: at,
+                                  firstDate: DateTime(2000),
+                                  lastDate: DateTime.now()
+                                      .add(const Duration(days: 1)));
+                              if (d == null || !ctx.mounted) return;
+                              setLocal(() => at = DateTime(
+                                  d.year, d.month, d.day, at.hour, at.minute));
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.schedule),
+                            label: Text(DateFormat('HH:mm').format(at)),
+                            onPressed: () async {
+                              final t = await showTimePicker(
+                                  context: ctx,
+                                  initialTime: TimeOfDay.fromDateTime(at));
+                              if (t == null || !ctx.mounted) return;
+                              setLocal(() => at = DateTime(
+                                  at.year, at.month, at.day, t.hour, t.minute));
+                            },
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
+                      if (kind != SlipKind.income)
+                        accountPicker(T.get('obFromAccount'), from,
+                            item.plan.newFromAccount, keepNewFrom, (a, n) {
+                          from = a;
+                          keepNewFrom = n;
+                        }),
+                      if (kind == SlipKind.transfer) const SizedBox(height: 12),
+                      if (kind != SlipKind.expense)
+                        accountPicker(T.get('obToAccount'), to,
+                            item.plan.newToAccount, keepNewTo, (a, n) {
+                          to = a;
+                          keepNewTo = n;
+                        }),
+                      if (kind != SlipKind.transfer) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue:
+                              _categories.contains(category) ? category : null,
+                          decoration: obDecoration(T.get('categoryLabel')),
+                          items: [
+                            for (final c in _categories)
+                              DropdownMenuItem(value: c, child: Text(c)),
+                          ],
+                          onChanged: (v) =>
+                              setLocal(() => category = v ?? category),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      TextField(
+                          controller: title,
+                          decoration: obDecoration(T.get('titleLabel'))),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reference,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: obDecoration(T.get('transactionReference'))
+                            .copyWith(prefixIcon: const Icon(Icons.tag)),
+                      ),
+                      if (item.rawText.trim().isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => showDialog<void>(
+                              context: ctx,
+                              builder: (d) => AlertDialog(
+                                title: Text(T.get('obRawText')),
+                                content: SingleChildScrollView(
+                                    child: SelectableText(item.rawText)),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(d),
+                                      child: Text(T.get('obClose'))),
+                                ],
+                              ),
+                            ),
+                            icon: const Icon(Icons.text_snippet_outlined,
+                                size: 18),
+                            label: Text(T.get('obRawText')),
+                          ),
+                        ),
+                    ],
                   ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: () {
-                    final satang = Money.parse(amount.text);
-                    if (satang == null || satang == 0) {
-                      setLocal(() => err = T.get('obBalanceInvalid'));
-                      return;
-                    }
-                    if (kind == SlipKind.transfer &&
-                        from != null &&
-                        from?.id == to?.id) {
-                      setLocal(() => err = T.get('obReasonAccount'));
-                      return;
-                    }
-                    Navigator.pop(ctx, true);
-                  },
-                  child: ScrambleText(T.get('save')),
                 ),
-              ],
-            ),
+              ),
+              // Always visible, however long the form is.
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(T.get('cancel')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: () {
+                      final satang = Money.parse(amount.text);
+                      if (satang == null || satang == 0) {
+                        setLocal(() => err = T.get('obBalanceInvalid'));
+                        return;
+                      }
+                      if (kind == SlipKind.transfer &&
+                          from != null &&
+                          from?.id == to?.id) {
+                        setLocal(() => err = T.get('obReasonAccount'));
+                        return;
+                      }
+                      Navigator.pop(ctx, true);
+                    },
+                    child: ScrambleText(T.get('save')),
+                  ),
+                ),
+              ]),
+            ],
           ),
         );
       }),
@@ -1063,93 +1112,150 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       _ => (T.get('obImportReady'), scheme.primary),
     };
     final reasons = item.edited ? const <ReviewReason>{} : p.reviewReasons;
-    final kindKey = item.kind == SlipKind.transfer
-        ? 'obTxTransfer'
-        : item.kind == SlipKind.income
-            ? 'income'
-            : 'expense';
+    final (kindKey, kindIcon, kindColor) = switch (item.kind) {
+      SlipKind.transfer => ('obTxTransfer', Icons.swap_horiz, Colors.blue),
+      SlipKind.income => ('income', Icons.south_west, Colors.green),
+      SlipKind.expense => ('expense', Icons.north_east, Colors.red),
+    };
+    final picked = item.selected && !item.skipped;
+    final bankColor = accountColor(PaymentAccountType.bank, p.issuerBank);
+    // Who the money went to (or came from): the other party, not the user.
+    final other = item.kind == SlipKind.income ? p.sender : p.recipient;
+
+    Widget pill(IconData icon, String text, Color tint) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 13, color: tint),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600, color: tint)),
+            ),
+          ]),
+        );
+
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 10, top: 4),
-                child: SlipThumb(
-                    path: item.imagePath, bank: p.issuerBank, size: 52),
-              ),
-              if (!item.skipped)
-                Checkbox(
-                  value: item.selected,
-                  onChanged: item.amountSatang == null
-                      ? null
-                      : (v) => setState(() => item.selected = v ?? false),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: picked
+              ? scheme.primary
+              : scheme.outlineVariant.withValues(alpha: .5),
+          width: picked ? 1.6 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: item.skipped ? null : () => _edit(item),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SlipThumb(path: item.imagePath, bank: p.issuerBank, size: 56),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.amountSatang == null
+                            ? '-'
+                            : Money.format(item.amountSatang!,
+                                withSymbol: true),
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(children: [
+                        Icon(kindIcon, size: 14, color: kindColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${T.get(kindKey)} · ${DateFormat('d MMM y HH:mm').format(item.at)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12.5, color: scheme.onSurfaceVariant),
+                          ),
+                        ),
+                      ]),
+                      if (p.issuerBank != null) ...[
+                        const SizedBox(height: 3),
+                        Row(children: [
+                          Icon(Icons.account_balance,
+                              size: 13, color: bankColor),
+                          const SizedBox(width: 4),
+                          Text(p.issuerBank!,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: bankColor)),
+                        ]),
+                      ],
+                    ],
+                  ),
                 ),
-              Expanded(
-                child: Text(
-                  item.amountSatang == null
-                      ? '—'
-                      : Money.format(item.amountSatang!, withSymbol: true),
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800),
-                ),
+                if (!item.skipped)
+                  Checkbox(
+                    value: item.selected,
+                    onChanged: item.amountSatang == null
+                        ? null
+                        : (v) => setState(() => item.selected = v ?? false),
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  pill(
+                      switch (p.status) {
+                        SlipStatus.needsReview when !item.edited =>
+                          Icons.error_outline,
+                        SlipStatus.duplicate => Icons.content_copy,
+                        SlipStatus.notSlip => Icons.block,
+                        _ => Icons.check_circle_outline,
+                      },
+                      label,
+                      color),
+                  if (!item.skipped) ...[
+                    if (item.kind != SlipKind.income)
+                      pill(Icons.logout, _accountText(item.from, item.newFrom),
+                          scheme.onSurfaceVariant),
+                    if (item.kind != SlipKind.expense)
+                      pill(Icons.login, _accountText(item.to, item.newTo),
+                          scheme.onSurfaceVariant),
+                    if ((other ?? '').trim().isNotEmpty)
+                      pill(Icons.person_outline, other!.trim(),
+                          scheme.onSurfaceVariant),
+                  ],
+                ],
               ),
-              Chip(
-                label:
-                    Text(label, style: TextStyle(color: color, fontSize: 12)),
-                side: BorderSide(color: color),
-                visualDensity: VisualDensity.compact,
-              ),
-            ]),
-            if (item.reference.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                    '${T.get('transactionReferenceShort')} ${item.reference}',
-                    style: const TextStyle(fontSize: 12)),
-              ),
-            if (p.issuerBank != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 2),
-                child: Row(children: [
-                  Icon(Icons.account_balance,
-                      size: 15,
-                      color:
-                          accountColor(PaymentAccountType.bank, p.issuerBank)),
-                  const SizedBox(width: 4),
-                  Text('${T.get('obSlipBank')}: ${p.issuerBank}',
+              if (item.reference.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                      '${T.get('transactionReferenceShort')} ${item.reference}',
                       style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: accountColor(
-                              PaymentAccountType.bank, p.issuerBank))),
-                ]),
-              ),
-            Text(
-                '${T.get(kindKey)} · ${DateFormat('d MMM y HH:mm').format(item.at)}'),
-            if (!item.skipped) ...[
-              if (item.kind != SlipKind.income)
-                Text(
-                    '${T.get('obFromAccount')}: ${_accountText(item.from, item.newFrom)}'),
-              if (item.kind != SlipKind.expense)
-                Text(
-                    '${T.get('obToAccount')}: ${_accountText(item.to, item.newTo)}'),
-              if ((p.sender ?? '').isNotEmpty)
-                Text('${T.get('obSender')}: ${p.sender}'),
-              if ((p.recipient ?? '').isNotEmpty)
-                Text('${T.get('obRecipient')}: ${p.recipient}'),
-            ],
-            for (final r in reasons)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(children: [
-                  Icon(Icons.warning_amber_rounded,
-                      size: 16, color: Colors.orange.shade800),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child: ScrambleText(
+                          fontSize: 12, color: scheme.onSurfaceVariant)),
+                ),
+              if (reasons.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final r in reasons)
+                      pill(
+                          Icons.warning_amber_rounded,
                           T.get(switch (r) {
                             ReviewReason.missingAmount =>
                               'obReasonMissingAmount',
@@ -1161,18 +1267,89 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                             ReviewReason.possibleDuplicate =>
                               'obReasonPossibleDuplicate',
                           }),
-                          style: const TextStyle(fontSize: 12))),
-                ]),
-              ),
-            if (!item.skipped)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _edit(item),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: ScrambleText(T.get('obEdit')),
+                          Colors.orange.shade800),
+                  ]),
                 ),
+              if (!item.skipped)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _edit(item),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: ScrambleText(T.get('obEdit')),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Counts and bulk actions above the folders, so many slips can be handled
+  /// at once: select every slip that is ready, or clear the selection.
+  Widget _summaryBar() {
+    final scheme = Theme.of(context).colorScheme;
+    final live = _items.where((i) => !i.skipped).toList();
+    if (live.isEmpty) return const SizedBox.shrink();
+    final ready = live
+        .where((i) =>
+            i.amountSatang != null &&
+            (i.plan.status == SlipStatus.ready || i.edited))
+        .toList();
+    final review = live.length - ready.length;
+    final picked = live.where((i) => i.selected).length;
+    Widget count(IconData icon, String text, Color tint) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: tint),
+            const SizedBox(width: 4),
+            Text(text,
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: tint)),
+          ],
+        );
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(spacing: 16, runSpacing: 6, children: [
+              count(Icons.check_circle_outline,
+                  '${T.get('obImportReady')} ${ready.length}', scheme.primary),
+              if (review > 0)
+                count(
+                    Icons.error_outline,
+                    '${T.get('obImportNeedsReview')} $review',
+                    Colors.orange.shade800),
+            ]),
+            const SizedBox(height: 4),
+            Row(children: [
+              TextButton.icon(
+                onPressed: ready.isEmpty
+                    ? null
+                    : () => setState(() {
+                          for (final i in live) {
+                            i.selected = ready.contains(i);
+                          }
+                        }),
+                icon: const Icon(Icons.done_all, size: 18),
+                label: Text(T.get('obSelectReady')),
               ),
+              TextButton.icon(
+                onPressed: picked == 0
+                    ? null
+                    : () => setState(() {
+                          for (final i in live) {
+                            i.selected = false;
+                          }
+                        }),
+                icon: const Icon(Icons.deselect, size: 18),
+                label: Text(T.get('obClearSelection')),
+              ),
+            ]),
           ],
         ),
       ),
@@ -1445,6 +1622,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                                         '${T.get('slipOcrFailed')}: $_failed'),
                                   ),
                                 const SizedBox(height: 8),
+                                _summaryBar(),
                                 ..._folders(),
                               ],
                             ),
