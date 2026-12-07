@@ -1217,28 +1217,35 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                   ),
                 ),
                 if (!item.skipped)
-                  Checkbox(
-                    value: item.selected,
-                    onChanged: item.amountSatang == null
-                        ? null
-                        : (v) => setState(() => item.selected = v ?? false),
-                  ),
+                  Column(children: [
+                    Checkbox(
+                      value: item.selected,
+                      onChanged: item.amountSatang == null
+                          ? null
+                          : (v) => setState(() => item.selected = v ?? false),
+                    ),
+                    IconButton(
+                      tooltip: T.get('obEdit'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _edit(item),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                    ),
+                  ]),
               ]),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  pill(
-                      switch (p.status) {
-                        SlipStatus.needsReview when !item.edited =>
-                          Icons.error_outline,
-                        SlipStatus.duplicate => Icons.content_copy,
-                        SlipStatus.notSlip => Icons.block,
-                        _ => Icons.check_circle_outline,
-                      },
-                      label,
-                      color),
+                  if (reasons.isEmpty)
+                    pill(
+                        switch (p.status) {
+                          SlipStatus.duplicate => Icons.content_copy,
+                          SlipStatus.notSlip => Icons.block,
+                          _ => Icons.check_circle_outline,
+                        },
+                        label,
+                        color),
                   if (!item.skipped) ...[
                     if (item.kind != SlipKind.income)
                       pill(Icons.logout, _accountText(item.from, item.newFrom),
@@ -1255,10 +1262,17 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
               if (item.reference.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                      '${T.get('transactionReferenceShort')} ${item.reference}',
-                      style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant)),
+                  child: Row(children: [
+                    Icon(Icons.tag, size: 13, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(item.reference,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: scheme.onSurfaceVariant)),
+                    ),
+                  ]),
                 ),
               if (reasons.isNotEmpty)
                 Padding(
@@ -1280,15 +1294,6 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                           }),
                           Colors.orange.shade800),
                   ]),
-                ),
-              if (!item.skipped)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => _edit(item),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: ScrambleText(T.get('obEdit')),
-                  ),
                 ),
             ],
           ),
@@ -1323,44 +1328,39 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+        child: Row(
           children: [
-            Wrap(spacing: 16, runSpacing: 6, children: [
-              count(Icons.check_circle_outline,
-                  '${T.get('obImportReady')} ${ready.length}', scheme.primary),
-              if (review > 0)
-                count(
-                    Icons.error_outline,
-                    '${T.get('obImportNeedsReview')} $review',
-                    Colors.orange.shade800),
-            ]),
-            const SizedBox(height: 4),
-            Row(children: [
-              TextButton.icon(
-                onPressed: ready.isEmpty
-                    ? null
-                    : () => setState(() {
-                          for (final i in live) {
-                            i.selected = ready.contains(i);
-                          }
-                        }),
-                icon: const Icon(Icons.done_all, size: 18),
-                label: Text(T.get('obSelectReady')),
-              ),
-              TextButton.icon(
-                onPressed: picked == 0
-                    ? null
-                    : () => setState(() {
-                          for (final i in live) {
-                            i.selected = false;
-                          }
-                        }),
-                icon: const Icon(Icons.deselect, size: 18),
-                label: Text(T.get('obClearSelection')),
-              ),
-            ]),
+            Expanded(
+              child: Wrap(spacing: 14, runSpacing: 4, children: [
+                count(Icons.check_circle_outline, '${ready.length}',
+                    scheme.primary),
+                if (review > 0)
+                  count(Icons.error_outline, '$review', Colors.orange.shade800),
+              ]),
+            ),
+            IconButton(
+              tooltip: T.get('obSelectReady'),
+              onPressed: ready.isEmpty
+                  ? null
+                  : () => setState(() {
+                        for (final i in live) {
+                          i.selected = ready.contains(i);
+                        }
+                      }),
+              icon: const Icon(Icons.done_all),
+            ),
+            IconButton(
+              tooltip: T.get('obClearSelection'),
+              onPressed: picked == 0
+                  ? null
+                  : () => setState(() {
+                        for (final i in live) {
+                          i.selected = false;
+                        }
+                      }),
+              icon: const Icon(Icons.deselect),
+            ),
           ],
         ),
       ),

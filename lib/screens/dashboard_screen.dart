@@ -1043,7 +1043,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     overflow: TextOverflow.ellipsis),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                             IconButton.filledTonal(
                               tooltip: T.get('takeSlipPhoto'),
                               onPressed: isProcessing || !canScanSlips
@@ -1051,36 +1051,33 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   : takeSlipPhoto,
                               icon: const Icon(Icons.photo_camera_outlined),
                             ),
+                            if (canScanSlips) ...[
+                              const SizedBox(width: 6),
+                              IconButton.filledTonal(
+                                tooltip: T.get('slipGalleryScanRecent'),
+                                onPressed:
+                                    isProcessing ? null : scanRecentImages,
+                                icon: const Icon(Icons.manage_search_rounded),
+                              ),
+                            ],
+                            if (_slipDrafts.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              // One button: select everything, or clear.
+                              IconButton.filledTonal(
+                                tooltip: selectedCount == _slipDrafts.length
+                                    ? T.get('obClearSelection')
+                                    : T.get('obSelectAll'),
+                                onPressed: isProcessing
+                                    ? null
+                                    : () => setAllSelected(
+                                        selectedCount != _slipDrafts.length),
+                                icon: Icon(selectedCount == _slipDrafts.length
+                                    ? Icons.deselect
+                                    : Icons.done_all),
+                              ),
+                            ],
                           ],
                         ),
-                        if (canScanSlips)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: isProcessing ? null : scanRecentImages,
-                              icon: const Icon(Icons.manage_search_rounded),
-                              label:
-                                  ScrambleText(T.get('slipGalleryScanRecent')),
-                            ),
-                          ),
-                        if (_slipDrafts.isNotEmpty)
-                          Row(children: [
-                            TextButton.icon(
-                              onPressed: isProcessing ||
-                                      selectedCount == _slipDrafts.length
-                                  ? null
-                                  : () => setAllSelected(true),
-                              icon: const Icon(Icons.done_all, size: 18),
-                              label: Text(T.get('obSelectAll')),
-                            ),
-                            TextButton.icon(
-                              onPressed: isProcessing || selectedCount == 0
-                                  ? null
-                                  : () => setAllSelected(false),
-                              icon: const Icon(Icons.deselect, size: 18),
-                              label: Text(T.get('obClearSelection')),
-                            ),
-                          ]),
                         if (isProcessing) ...[
                           const LinearProgressIndicator(),
                           const SizedBox(height: 6),
@@ -1274,37 +1271,58 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                   ],
                                                 ),
                                               ),
-                                              Checkbox(
-                                                value: draft.selected,
-                                                onChanged: isProcessing
-                                                    ? null
-                                                    : toggle,
-                                              ),
-                                            ],
-                                          ),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.end,
-                                            children: [
-                                              TextButton.icon(
-                                                onPressed: isProcessing
-                                                    ? null
-                                                    : () => editDraft(draft),
-                                                icon: const Icon(
-                                                    Icons.edit_outlined,
-                                                    size: 18),
-                                                label:
-                                                    ScrambleText(T.get('edit')),
-                                              ),
-                                              IconButton(
-                                                tooltip: T.get('delete'),
-                                                onPressed: isProcessing
-                                                    ? null
-                                                    : () => deleteDraft(draft),
-                                                icon: const Icon(
-                                                  Icons.delete_outline,
-                                                  color: Colors.red,
-                                                ),
+                                              // Checkbox and the card's actions sit together
+                                              // inside the card: no separate text row.
+                                              Column(
+                                                children: [
+                                                  Checkbox(
+                                                    value: draft.selected,
+                                                    onChanged: isProcessing
+                                                        ? null
+                                                        : toggle,
+                                                  ),
+                                                  PopupMenuButton<String>(
+                                                    tooltip: T.get('edit'),
+                                                    enabled: !isProcessing,
+                                                    icon: const Icon(
+                                                        Icons.more_horiz),
+                                                    onSelected: (value) {
+                                                      if (value == 'edit') {
+                                                        editDraft(draft);
+                                                      } else {
+                                                        deleteDraft(draft);
+                                                      }
+                                                    },
+                                                    itemBuilder: (_) => [
+                                                      PopupMenuItem(
+                                                        value: 'edit',
+                                                        child: Row(children: [
+                                                          const Icon(
+                                                              Icons
+                                                                  .edit_outlined,
+                                                              size: 20),
+                                                          const SizedBox(
+                                                              width: 10),
+                                                          Text(T.get('edit')),
+                                                        ]),
+                                                      ),
+                                                      PopupMenuItem(
+                                                        value: 'delete',
+                                                        child: Row(children: [
+                                                          const Icon(
+                                                              Icons
+                                                                  .delete_outline,
+                                                              size: 20,
+                                                              color:
+                                                                  Colors.red),
+                                                          const SizedBox(
+                                                              width: 10),
+                                                          Text(T.get('delete')),
+                                                        ]),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
                                               ),
                                             ],
                                           ),
