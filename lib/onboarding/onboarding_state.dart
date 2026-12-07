@@ -276,9 +276,11 @@ class OnboardingState extends ChangeNotifier {
         p.id != editingId && p.name.toLowerCase() == trimmed.toLowerCase())) {
       return 'obPaymentNameDuplicate';
     }
-    // Balance is mandatory (0 is allowed) and may be negative for e.g. an
-    // overdrawn bank account is NOT supported: reject negatives.
-    if (Money.parse(balanceText) == null) return 'obBalanceInvalid';
+    // The balance is mandatory (0 is allowed) and may be negative (overdraft,
+    // credit card, money owed).
+    if (Money.parse(balanceText, allowNegative: true) == null) {
+      return 'obBalanceInvalid';
+    }
     return null;
   }
 

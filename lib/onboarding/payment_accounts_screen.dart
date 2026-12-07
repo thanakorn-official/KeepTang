@@ -77,7 +77,9 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         a.id != editingId && a.name.toLowerCase() == trimmed.toLowerCase())) {
       return 'obPaymentNameDuplicate';
     }
-    return Money.parse(balanceText) == null ? 'obBalanceInvalid' : null;
+    return Money.parse(balanceText, allowNegative: true) == null
+        ? 'obBalanceInvalid'
+        : null;
   }
 
   Future<void> _save(List<PaymentAccount> next) async {
@@ -541,7 +543,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
   }
 
   Future<void> _submit() async {
-    final satang = Money.parse(_balance.text);
+    final satang = Money.parse(_balance.text, allowNegative: true);
     setState(() {
       _balanceError = satang == null ? T.get('obBalanceInvalid') : null;
       _reasonError =
@@ -584,8 +586,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
             ),
             TextField(
               controller: _balance,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true, signed: true),
               decoration: obDecoration(T.get('obAdjustNewBalance'),
                   error: _balanceError),
             ),

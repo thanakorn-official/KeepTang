@@ -114,7 +114,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         bankName: _type == PaymentAccountType.cash || _bank.text.trim().isEmpty
             ? null
             : _bank.text.trim(),
-        balanceSatang: Money.parse(_balance.text)!,
+        balanceSatang: Money.parse(_balance.text, allowNegative: true)!,
         createdFromSlip: widget.initial?.createdFromSlip ?? false,
         iconCode: _iconCode,
         colorValue: _colorValue,
@@ -173,7 +173,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     final balanceError = _error == 'obBalanceInvalid' ? T.get(_error!) : null;
     final bankText =
         _type == PaymentAccountType.cash ? null : _bank.text.trim();
-    final satang = Money.parse(_balance.text) ?? 0;
+    final satang = Money.parse(_balance.text, allowNegative: true) ?? 0;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + inset),
       child: SingleChildScrollView(
@@ -240,8 +240,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             TextField(
               controller: _balance,
               enabled: !widget.lockBalance,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true, signed: true),
               textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _submit(),
