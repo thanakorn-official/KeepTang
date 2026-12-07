@@ -4566,8 +4566,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       slivers: [
         SliverToBoxAdapter(child: SizedBox(height: topInset)),
         SliverToBoxAdapter(
-            child: _buildUserProfileHeader(currentBalance: profileBalance)),
-        SliverToBoxAdapter(child: paymentSelector),
+            child: _buildUserProfileHeader(
+                currentBalance: profileBalance, trailing: paymentSelector)),
         if (isSelecting)
           SliverPersistentHeader(
             pinned: true,
@@ -4645,84 +4645,109 @@ class _DashboardScreenState extends State<DashboardScreen>
     final selectedIndex =
         _selectedPaymentPage.clamp(0, payments.length).toInt();
     final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border:
-              Border.all(color: colors.outlineVariant.withValues(alpha: 0.8)),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: selectedIndex,
-                  isExpanded: true,
-                  borderRadius: BorderRadius.circular(14),
-                  menuMaxHeight: 400,
-                  icon: Icon(Icons.keyboard_arrow_down_rounded,
-                      color: colors.onSurfaceVariant),
-                  items: [
+    // Sits beside the profile, so it is compact: the closed state shows only
+    // the account's icon and name; the open menu keeps the full rows.
+    Widget closed(int index) {
+      final name = index == 0 ? T.get('allAccounts') : payments[index - 1];
+      final icon = index == 0
+          ? Icons.account_balance_wallet_outlined
+          : _paymentIconOf(payments[index - 1]);
+      final color =
+          index == 0 ? colors.primary : _paymentColorOf(payments[index - 1]);
+      return Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.8)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                value: selectedIndex,
+                isExpanded: true,
+                isDense: true,
+                borderRadius: BorderRadius.circular(14),
+                menuMaxHeight: 400,
+                icon: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 20, color: colors.onSurfaceVariant),
+                selectedItemBuilder: (_) => [
+                  for (var i = 0; i <= payments.length; i++) closed(i),
+                ],
+                items: [
+                  DropdownMenuItem<int>(
+                    value: 0,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined,
+                            size: 20, color: colors.primary),
+                        const SizedBox(width: 10),
+                        ScrambleText(T.get('primaryPayment')),
+                        const SizedBox(width: 8),
+                        Text(
+                          '· ${T.get('allAccounts')}',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var index = 0; index < payments.length; index++)
                     DropdownMenuItem<int>(
-                      value: 0,
+                      value: index + 1,
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.account_balance_wallet_outlined,
-                              size: 20, color: colors.primary),
+                          Icon(_paymentIconOf(payments[index]),
+                              size: 20,
+                              color: _paymentColorOf(payments[index])),
                           const SizedBox(width: 10),
-                          ScrambleText(T.get('primaryPayment')),
-                          const SizedBox(width: 8),
                           Text(
-                            '· ${T.get('allAccounts')}',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            payments[index],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
-                    for (var index = 0; index < payments.length; index++)
-                      DropdownMenuItem<int>(
-                        value: index + 1,
-                        child: Row(
-                          children: [
-                            Icon(_paymentIconOf(payments[index]),
-                                size: 20,
-                                color: _paymentColorOf(payments[index])),
-                            const SizedBox(width: 10),
-                            Text(
-                              payments[index],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  onChanged: (index) {
-                    if (index == null) return;
-                    _selectPaymentAccount(
-                      index,
-                      slideDirection: index >= selectedIndex ? 1 : -1,
-                    );
-                  },
-                ),
+                ],
+                onChanged: (index) {
+                  if (index == null) return;
+                  _selectPaymentAccount(
+                    index,
+                    slideDirection: index >= selectedIndex ? 1 : -1,
+                  );
+                },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildUserProfileHeader({required double? currentBalance}) {
+  Widget _buildUserProfileHeader(
+      {required double? currentBalance, Widget? trailing}) {
     final username = GuestService.workspaceName?.trim() ?? '';
     final displayName = username.isEmpty ? T.get('guestMode') : username;
     final colors = Theme.of(context).colorScheme;
@@ -4791,6 +4816,14 @@ class _DashboardScreenState extends State<DashboardScreen>
               sizeCurve: Curves.easeInOutCubic,
             ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            // The account switcher lives beside the profile.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150, minWidth: 120),
+              child: trailing,
+            ),
+          ],
         ],
       ),
     );
@@ -4865,8 +4898,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                           return Column(
                             children: [
                               SizedBox(height: topInset),
-                              _buildUserProfileHeader(currentBalance: null),
-                              paymentSelector,
+                              _buildUserProfileHeader(
+                                  currentBalance: null,
+                                  trailing: paymentSelector),
                               Expanded(
                                 child: Center(
                                     child: ScrambleText(T.get('loadError'))),
