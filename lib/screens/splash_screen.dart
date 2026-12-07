@@ -25,7 +25,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   static const _defaultCategoryIcons = <String, IconData>{
     'อาหาร': Icons.restaurant,
     'เดินทาง': Icons.directions_car,
@@ -75,10 +76,17 @@ class _SplashScreenState extends State<SplashScreen> {
     Icons.category,
   ];
 
+  /// This month's totals per category, biggest first. The slices are drawn
+  /// from this fixed order and filled one after another by [_slices], so
+  /// nothing is reordered or restarted while the chart grows.
   final Map<String, double> _loadingTotals = {};
+  late final AnimationController _slices = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  );
+  double? _finalBalance;
   final Map<String, Color> _savedCategoryColors = {};
   final Map<String, int> _savedCategoryIconCodes = {};
-  double? _loadingBalance;
   bool _hasError = false;
   bool _openWorkspace = false;
   bool _resumeOnboarding = false;
@@ -92,6 +100,12 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
     _prepareAndNavigate();
+  }
+
+  @override
+  void dispose() {
+    _slices.dispose();
+    super.dispose();
   }
 
   Future<void> _prepareAndNavigate() async {
@@ -235,7 +249,7 @@ class _SplashScreenState extends State<SplashScreen> {
       balance += isExpense ? -amount.toDouble() : amount.toDouble();
     }
     if (!mounted) return;
-    setState(() => _loadingBalance = balance);
+    _finalBalance = balance;
 
     final transactions = <_LoadingTransaction>[];
     DateTime? latestDate;
@@ -272,25 +286,24 @@ class _SplashScreenState extends State<SplashScreen> {
         .toList();
     if (currentMonthTransactions.isEmpty) return;
 
-    final batchSize =
-        ((currentMonthTransactions.length + 11) ~/ 12).clamp(1, 1000000);
-
-    for (var start = 0;
-        start < currentMonthTransactions.length;
-        start += batchSize) {
-      if (!mounted) return;
-      final end = (start + batchSize).clamp(0, currentMonthTransactions.length);
-      setState(() {
-        for (final transaction
-            in currentMonthTransactions.sublist(start, end)) {
-          _loadingTotals.update(
-            transaction.category,
-            (total) => total + transaction.amount,
-            ifAbsent: () => transaction.amount,
-          );
-        }
-      });
-      await Future<void>.delayed(const Duration(milliseconds: 180));
+    final totals = <String, double>{};
+    for (final transaction in currentMonthTransactions) {
+      totals.update(transaction.category, (t) => t + transaction.amount,
+          ifAbsent: () => transaction.amount);
+    }
+    final sorted = totals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if (!mounted) return;
+    setState(() {
+      _loadingTotals
+        ..clear()
+        ..addEntries(sorted);
+    });
+    // One continuous 0 -> 1 run; with "remove animations" it is just there.
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _slices.value = 1;
+    } else {
+      await _slices.forward();
     }
   }
 
@@ -325,14 +338,23 @@ class _SplashScreenState extends State<SplashScreen> {
       ];
     }
 
-    return _loadingTotals.entries.map((entry) {
+    // The ring fills clockwise: slice i takes whatever part of the filled
+    // arc falls inside it; the rest of the ring stays as the empty track.
+    final filled = total * Curves.easeInOutCubic.transform(_slices.value);
+    final sections = <PieChartSectionData>[];
+    var start = 0.0;
+    for (final entry in _loadingTotals.entries) {
+      final shown = (filled - start).clamp(0.0, entry.value);
       final percentage = entry.value / total * 100;
-      return PieChartSectionData(
+      start += entry.value;
+      if (shown <= 0) continue;
+      sections.add(PieChartSectionData(
         color: _categoryColor(entry.key),
-        value: entry.value,
+        value: shown,
         title: '',
         radius: 65,
-        badgeWidget: percentage >= 6
+        // The label appears once its slice is (almost) complete.
+        badgeWidget: percentage >= 6 && shown >= entry.value * .98
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -351,15 +373,25 @@ class _SplashScreenState extends State<SplashScreen> {
               )
             : const SizedBox.shrink(),
         badgePositionPercentageOffset: 0.5,
-      );
-    }).toList();
+      ));
+    }
+    if (filled < total) {
+      sections.add(PieChartSectionData(
+        color: emptyColor,
+        value: total - filled,
+        title: '',
+        radius: 65,
+      ));
+    }
+    return sections;
   }
 
   void _retry() {
     setState(() {
       _hasError = false;
       _showDonut = false;
-      _loadingBalance = null;
+      _finalBalance = null;
+      _slices.value = 0;
       _loadingTotals.clear();
       _savedCategoryColors.clear();
       _savedCategoryIconCodes.clear();
@@ -394,13 +426,14 @@ class _SplashScreenState extends State<SplashScreen> {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            _loadingBalance == null
+            _finalBalance == null
                 ? '--'
                 : NumberFormat.currency(
                     locale: locale,
                     symbol: '\u0e3f',
                     decimalDigits: 2,
-                  ).format(_loadingBalance),
+                  ).format(_finalBalance! *
+                    Curves.easeInOutCubic.transform(_slices.value)),
             maxLines: 1,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
           ),
@@ -439,10 +472,6 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sections = _buildChartSections(
-      theme.colorScheme.surfaceContainerHighest,
-    );
-
     final chart = GestureDetector(
       onTap: _hasError ? _retry : null,
       child: Hero(
@@ -453,19 +482,28 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              PieChart(
-                PieChartData(
-                  sectionsSpace: 2,
-                  centerSpaceRadius: 54,
-                  sections: sections,
+              // Every frame comes from the one controller, so the chart's own
+              // implicit animation is off (it would restart on each frame).
+              AnimatedBuilder(
+                animation: _slices,
+                builder: (context, _) => PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 54,
+                    sections: _buildChartSections(
+                      theme.colorScheme.surfaceContainerHighest,
+                    ),
+                  ),
+                  duration: Duration.zero,
                 ),
-                duration: const Duration(milliseconds: 360),
-                curve: Curves.easeInOutCubic,
               ),
               IgnorePointer(
                 child: SizedBox(
                   width: 104,
-                  child: _buildLoadingCenter(context),
+                  child: AnimatedBuilder(
+                    animation: _slices,
+                    builder: (context, _) => _buildLoadingCenter(context),
+                  ),
                 ),
               ),
             ],

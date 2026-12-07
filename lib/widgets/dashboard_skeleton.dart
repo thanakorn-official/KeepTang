@@ -68,7 +68,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   }
 
   /// Section [i] of [n] fades and rises into place after the one before it.
-  Widget _section(int i, Widget child, {int n = 6}) {
+  Widget _section(int i, Widget child, {int n = 5}) {
     final start = i / (n + 2);
     final curve = CurvedAnimation(
       parent: _enter,
@@ -117,12 +117,11 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
             physics: const NeverScrollableScrollPhysics(),
             child: Column(
               children: [
-                _section(0, _profile()),
-                _section(1, _selector(scheme)),
-                _section(2, _overview(scheme)),
-                _section(3, _historyHeader()),
-                _section(4, _filters()),
-                _section(5, _list(scheme)),
+                _section(0, _profile(scheme)),
+                _section(1, _overview(scheme)),
+                _section(2, _historyHeader()),
+                _section(3, _filters()),
+                _section(4, _list(scheme)),
               ],
             ),
           ),
@@ -131,48 +130,50 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
     );
   }
 
-  Widget _profile() => const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+  /// Same row as the real dashboard: avatar, name / balance, and the account
+  /// switcher on the right.
+  Widget _profile(ColorScheme scheme) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
         child: Row(
           children: [
-            _Circle(52),
-            SizedBox(width: 12),
-            Expanded(
+            const _Circle(52),
+            const SizedBox(width: 12),
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SkeletonBlock(width: 120, height: 16),
+                  SkeletonBlock(width: 100, height: 16),
                   SizedBox(height: 6),
                   SkeletonBlock(width: 80, height: 10),
                   SizedBox(height: 6),
-                  SkeletonBlock(width: 150, height: 22),
+                  SkeletonBlock(width: 130, height: 22),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170, minWidth: 140),
+              child: Container(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: .8)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  children: [
+                    SkeletonBlock(width: 18, height: 18, radius: 9),
+                    SizedBox(width: 8),
+                    Expanded(child: SkeletonBlock(height: 12)),
+                    SizedBox(width: 8),
+                    SkeletonBlock(width: 14, height: 14, radius: 7),
+                  ],
+                ),
+              ),
+            ),
           ],
-        ),
-      );
-
-  Widget _selector(ColorScheme scheme) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            border:
-                Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Row(
-            children: [
-              _Circle(24),
-              SizedBox(width: 12),
-              SkeletonBlock(width: 130, height: 14),
-              Spacer(),
-              SkeletonBlock(width: 18, height: 18, radius: 9),
-            ],
-          ),
         ),
       );
 
@@ -220,18 +221,17 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
         padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Column(
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                SkeletonBlock(width: 70, height: 34, radius: 17),
-                SkeletonBlock(width: 84, height: 34, radius: 17),
-                SkeletonBlock(width: 64, height: 34, radius: 17),
-                SkeletonBlock(width: 76, height: 34, radius: 17),
+                Expanded(flex: 9, child: SkeletonBlock(height: 44, radius: 22)),
+                SizedBox(width: 10),
+                Expanded(flex: 8, child: SkeletonBlock(height: 44, radius: 22)),
+                SizedBox(width: 10),
+                Expanded(flex: 7, child: SkeletonBlock(height: 44, radius: 22)),
               ],
             ),
-            SizedBox(height: 8),
-            SkeletonBlock(height: 48, radius: 14),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 52, radius: 16),
           ],
         ),
       );
@@ -296,27 +296,23 @@ class _SummaryTile extends StatelessWidget {
   const _SummaryTile();
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 64,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => const SizedBox(
+        height: 56,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SkeletonBlock(width: 44, height: 10),
-            SizedBox(height: 8),
-            SkeletonBlock(width: 62, height: 14),
+            SkeletonBlock(width: 56, height: 12),
+            SizedBox(height: 10),
+            SkeletonBlock(width: 70, height: 18),
           ],
         ),
       );
 }
 
-/// A donut whose slices fill in one category colour after another, then
-/// start over: the placeholder for the category chart.
+/// The placeholder for the category chart: the ring's slices breathe gently
+/// while a soft highlight circles the ring. Every motion is periodic in [t]
+/// (t = 0 and t = 1 look identical), so the loop never jumps or restarts.
 class _RingPainter extends CustomPainter {
   _RingPainter(this.t, this.track);
   final double t;
@@ -327,37 +323,57 @@ class _RingPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     const inner = 54.0, thickness = 54.0;
     final rect = Rect.fromCircle(center: c, radius: inner + thickness / 2);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness
-      ..color = track.withValues(alpha: .6);
-    canvas.drawArc(rect, 0, math.pi * 2, false, base);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thickness
+        ..color = track.withValues(alpha: .6),
+    );
 
     // Slices share the circle unevenly, like a real month would.
     const shares = [.26, .18, .15, .13, .11, .09, .05, .03];
-    final fill = Curves.easeInOutCubic.transform((t * 1.25).clamp(0.0, 1.0));
-    final fade = t > .8 ? 1 - (t - .8) / .2 : 1.0;
+    final breathe = .5 + .5 * math.sin(2 * math.pi * t - math.pi / 2);
+    final alpha = .22 + .16 * breathe;
     var start = -math.pi / 2;
-    var used = 0.0;
     for (var i = 0; i < shares.length; i++) {
       final full = shares[i] * math.pi * 2;
-      final remaining = fill * math.pi * 2 - used * math.pi * 2;
-      final sweep = remaining.clamp(0.0, full);
-      if (sweep > 0) {
-        canvas.drawArc(
-          rect,
-          start,
-          math.max(0, sweep - .035),
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = thickness
-            ..color = _ringColors[i].withValues(alpha: .55 * fade),
-        );
-      }
+      canvas.drawArc(
+        rect,
+        start,
+        math.max(0, full - .035),
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = thickness
+          ..color = _ringColors[i].withValues(alpha: alpha),
+      );
       start += full;
-      used += shares[i];
     }
+
+    // A soft highlight that circles the ring at a constant speed.
+    final highlight = SweepGradient(
+      colors: [
+        Colors.white.withValues(alpha: 0),
+        Colors.white.withValues(alpha: .28),
+        Colors.white.withValues(alpha: 0),
+      ],
+      stops: const [0, .08, .16],
+      transform: GradientRotation(2 * math.pi * t - math.pi / 2),
+    ).createShader(rect);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thickness
+        ..shader = highlight,
+    );
   }
 
   @override
