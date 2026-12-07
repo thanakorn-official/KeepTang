@@ -33,7 +33,7 @@ internal class ThaiSlipTextRecognizer(private val context: Context) {
                 messenger.makeBackgroundTaskQueue(),
             ).apply {
                 setMethodCallHandler { call, result ->
-                    if (call.method != "recognizeThai") {
+                    if (call.method != "recognizeThai" && call.method != "recognizeCode") {
                         result.notImplemented()
                         return@setMethodCallHandler
                     }
@@ -43,7 +43,13 @@ internal class ThaiSlipTextRecognizer(private val context: Context) {
                         return@setMethodCallHandler
                     }
                     try {
-                        result.success(recognizer.recognize(File(path)))
+                        result.success(
+                            if (call.method == "recognizeCode") {
+                                recognizer.recognizeCode(File(path))
+                            } else {
+                                recognizer.recognize(File(path))
+                            },
+                        )
                     } catch (error: Exception) {
                         // Flutter will continue using its existing recognizer.
                         result.error("thai_ocr_failed", "Thai OCR was unavailable", null)
@@ -72,6 +78,82 @@ internal class ThaiSlipTextRecognizer(private val context: Context) {
                 return if (rows.isNotBlank() && rows != text) listOf(rows, text) else listOf(text)
             } finally {
                 tesseract.recycle()
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    /**
+     * Second look at the lower part of the slip, where the transaction code is
+     * printed over a textured background. The crop is enlarged, stretched to
+     * full contrast and thresholded at several levels; each level is read with
+     * the English model and returned as its own text so the caller can vote.
+     */
+    private fun recognizeCode(file: File): List<String>? {
+        val dataDirectory = prepareModelFiles()
+        val image = decodeImage(file) ?: return null
+        try {
+            val crop = Bitmap.createBitmap(
+                image,
+                0,
+                (image.height * 0.55).toInt(),
+                (image.width * 0.75).toInt().coerceAtLeast(1),
+                image.height - (image.height * 0.55).toInt(),
+            )
+            val scale = if (crop.width < 1500) 2 else 1
+            val big = if (scale == 1) crop else Bitmap.createScaledBitmap(
+                crop, crop.width * scale, crop.height * scale, true,
+            )
+            if (big !== crop) crop.recycle()
+            try {
+                val width = big.width
+                val height = big.height
+                val pixels = IntArray(width * height)
+                big.getPixels(pixels, 0, width, 0, 0, width, height)
+                val gray = IntArray(pixels.size) {
+                    val p = pixels[it]
+                    (((p shr 16) and 0xFF) * 299 + ((p shr 8) and 0xFF) * 587 + (p and 0xFF) * 114) / 1000
+                }
+                val histogram = IntArray(256)
+                for (g in gray) histogram[g]++
+                val cut = (gray.size * 0.02).toInt()
+                var low = 0
+                var seen = 0
+                while (low < 255 && seen + histogram[low] <= cut) { seen += histogram[low]; low++ }
+                var high = 255
+                seen = 0
+                while (high > 0 && seen + histogram[high] <= cut) { seen += histogram[high]; high-- }
+                val range = (high - low).coerceAtLeast(1)
+
+                val tesseract = TessBaseAPI()
+                try {
+                    if (!tesseract.init(dataDirectory.absolutePath, "eng", TessBaseAPI.OEM_LSTM_ONLY)) {
+                        return null
+                    }
+                    tesseract.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK)
+                    val texts = mutableListOf<String>()
+                    for (threshold in intArrayOf(110, 90, 135)) {
+                        val out = IntArray(gray.size) {
+                            val stretched = ((gray[it] - low) * 255 / range).coerceIn(0, 255)
+                            if (stretched < threshold) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+                        }
+                        val binary = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        try {
+                            binary.setPixels(out, 0, width, 0, 0, width, height)
+                            tesseract.setImage(binary)
+                            val text = tesseract.getUTF8Text()?.trim().orEmpty()
+                            if (text.isNotEmpty()) texts.add(text)
+                        } finally {
+                            binary.recycle()
+                        }
+                    }
+                    return texts
+                } finally {
+                    tesseract.recycle()
+                }
+            } finally {
+                big.recycle()
             }
         } finally {
             image.recycle()

@@ -187,4 +187,42 @@ XxXx-x-x0597-x     S   aati
 ''');
     expect(result.referenceNumber, '016144103412CTF01514');
   });
+
+  test('K PLUS code without a label is found by its own shape (real OCR)', () {
+    final result = SlipOcrParser.parse('''
+จ่ายบิลสําเร็จ
+13:10 น.
+ถุงเงิน (ครัวคุณก้อย)
+5 = 016306131040APM05695 ตรวจสอบสลิป . “
+''');
+    expect(result.referenceNumber, '016306131040APM05695');
+  });
+
+  test('a labelled neighbour number does not beat a valid K PLUS code', () {
+    final result = SlipOcrParser.parse('''
+เติมเงินสําเร็จ
+5 พ.ค. 68 12:47 น.
+2025050302180190770
+เลขที่รายการ:
+015123021815BPM14235
+''');
+    expect(result.referenceNumber, '015123021815BPM14235');
+  });
+
+  test('a code whose date/time part is impossible is not accepted', () {
+    // month/day 999, hour 77: not a K PLUS timestamp.
+    final result = SlipOcrParser.parse('099999777777BPM05695 ตรวจสอบสลิป');
+    expect(result.referenceNumber, isNull);
+  });
+
+  test('crop passes vote: two agreeing readings beat one misread', () {
+    final good = SlipOcrParser.fromCodePasses([
+      'เลขที่รายการ:\n016313 172929 BQR04793',
+      '016313172929BQR04793',
+      '0163131729298QR04793'.replaceFirst('8QR', 'BQ8'),
+    ]);
+    expect(good?.referenceNumber, '016313172929BQR04793');
+    expect(good?.referenceConfidence, 6);
+    expect(SlipOcrParser.fromCodePasses(['no code here']), isNull);
+  });
 }

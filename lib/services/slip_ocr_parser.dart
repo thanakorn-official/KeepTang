@@ -440,7 +440,12 @@ class SlipOcrParser {
     final hasBankName = lines.any(_bankCue.hasMatch);
     final hasWalletName = lines.any(_walletSlipCue.hasMatch);
     final labeledReference = _findTransactionNumber(lines);
-    final reference = labeledReference?.value ??
+    // A K PLUS code carries its own date and time, so a well-formed one is
+    // trusted over a labelled value that is not of that shape (a neighbouring
+    // wallet number, for example).
+    final bankCode = _findBankCode(lines);
+    final reference = bankCode ??
+        labeledReference?.value ??
         (amount != null &&
                 date != null &&
                 (hasTransferConfirmation || hasBankName)
@@ -465,8 +470,9 @@ class SlipOcrParser {
       date: date,
       hasTime: timestamp?.hasTime ?? false,
       transactionNumber: reference == null ? null : repairBankCode(reference),
-      referenceConfidence:
-          labeledReference?.confidence ?? (reference == null ? 0 : 1),
+      referenceConfidence: bankCode != null
+          ? 5
+          : labeledReference?.confidence ?? (reference == null ? 0 : 1),
       timestampConfidence: timestamp?.confidence ?? 0,
       rawText: text,
       hasSlipHint: hasTransferConfirmation || hasBankName || hasWalletName,
@@ -1229,6 +1235,87 @@ class SlipOcrParser {
     if (m == null) return code;
     String digits(String s) => s.replaceAll(RegExp('[Oo]'), '0');
     return '${digits(m.group(1)!)}${m.group(2)!.toUpperCase()}${digits(m.group(3)!)}';
+  }
+
+  // 12 digits (0, 2-digit year, day of year, HHMMSS), 3 letters, 5 digits; or
+  // 18 digits. Characters OCR confuses with digits / letters are accepted here
+  // and corrected by [_bankCodeFrom].
+  static final _bankCodeCandidate = RegExp(
+      r'(?<![A-Za-z0-9])([0-9Oo]{12})([A-Za-z0-9]{3})([0-9Oo]{5})(?![A-Za-z0-9])|'
+      r'(?<![A-Za-z0-9])([0-9Oo]{18})(?![A-Za-z0-9])');
+
+  /// Reads the code out of several OCR passes over the same crop. Spaces are
+  /// ignored (the code is often split), every start position is tried, and the
+  /// candidate seen in most passes wins, so one misread pass cannot decide.
+  static SlipOcrResult? fromCodePasses(List<String> texts) {
+    final votes = <String, int>{};
+    for (final text in texts) {
+      final flat = _normalizeDigits(text).replaceAll(RegExp(r'\s+'), '');
+      final seen = <String>{};
+      for (var i = 0; i + 18 <= flat.length; i++) {
+        final m = _bankCodeAt.matchAsPrefix(flat, i);
+        if (m == null) continue;
+        final code = _bankCodeFrom(m);
+        if (code != null) seen.add(code);
+      }
+      for (final code in seen) {
+        votes[code] = (votes[code] ?? 0) + 1;
+      }
+    }
+    if (votes.isEmpty) return null;
+    final best = votes.entries.reduce((a, b) => b.value > a.value ? b : a);
+    // Two passes agreeing outrank the general reading; a lone pass only ties.
+    return SlipOcrResult(
+        transactionNumber: best.key,
+        referenceConfidence: best.value >= 2 ? 6 : 5);
+  }
+
+  static final _bankCodeAt =
+      RegExp(r'([0-9Oo]{12})([A-Za-z0-9]{3})([0-9Oo]{5})|([0-9Oo]{18})');
+
+  static String? _findBankCode(List<String> lines) {
+    for (final line in lines) {
+      for (final m in _bankCodeCandidate.allMatches(line)) {
+        final code = _bankCodeFrom(m);
+        if (code != null) return code;
+      }
+    }
+    return null;
+  }
+
+  static String? _bankCodeFrom(Match m) {
+    String digits(String s) => s.replaceAll(RegExp('[Oo]'), '0');
+    final head = digits(m.group(1) ?? m.group(4)!.substring(0, 12));
+    if (!_plausibleBankStamp(head)) return null;
+    if (m.group(4) != null) return digits(m.group(4)!);
+    // Letters: A-D, then T/P/Q/O, then F/M/R/P. Fix the look-alikes OCR
+    // swaps in (8 for B, I or l for T, 0 for O) and nothing else.
+    const first = {'8': 'B', '4': 'A'};
+    const second = {'I': 'T', 'l': 'T', '1': 'T', '0': 'O'};
+    final g = m.group(2)!;
+    final a = first[g[0]] ?? g[0].toUpperCase();
+    final b = second[g[1]] ?? g[1].toUpperCase();
+    final c = g[2].toUpperCase();
+    if (!'ABCD'.contains(a) || !'TPQO'.contains(b) || !'FMRP'.contains(c)) {
+      return null;
+    }
+    return '$head$a$b$c${digits(m.group(3)!)}';
+  }
+
+  static bool _plausibleBankStamp(String head) {
+    if (head.length != 12 || head[0] != '0') return false;
+    final year = int.parse(head.substring(1, 3));
+    final day = int.parse(head.substring(3, 6));
+    final hour = int.parse(head.substring(6, 8));
+    final minute = int.parse(head.substring(8, 10));
+    final second = int.parse(head.substring(10, 12));
+    return year >= 15 &&
+        year <= 45 &&
+        day >= 1 &&
+        day <= 366 &&
+        hour < 24 &&
+        minute < 60 &&
+        second < 60;
   }
 
   static String? _validReference(String value) =>

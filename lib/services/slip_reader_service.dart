@@ -53,6 +53,22 @@ class SlipReaderService {
     return thai == null ? latin : SlipOcrParser.merge(thai, latin);
   }
 
+  /// A K PLUS style code is printed over a textured background and is the
+  /// field the general passes miss most (and misread most), so the lower part
+  /// of the slip is read again with contrast stretching. Two passes that agree
+  /// replace the general reading; a lone pass only fills a gap.
+  static Future<SlipOcrResult> withCodePass(
+      SlipOcrResult result, String imagePath) async {
+    try {
+      final texts = await ThaiSlipOcr.recognizeCode(imagePath);
+      if (texts == null || texts.isEmpty) return result;
+      final code = SlipOcrParser.fromCodePasses(texts);
+      return code == null ? result : SlipOcrParser.merge(result, code);
+    } catch (_) {
+      return result;
+    }
+  }
+
   /// Reads one image. Returns null if OCR is unsupported or fails.
   static Future<SlipReadResult?> read(String imagePath) async {
     if (!supported) return null;
@@ -74,10 +90,11 @@ class SlipReaderService {
         final thai =
             thaiTexts.map(SlipOcrParser.parse).reduce(SlipOcrParser.merge);
         return SlipReadResult(
-            SlipOcrParser.merge(thai, latin), thaiTexts.first);
+            await withCodePass(SlipOcrParser.merge(thai, latin), imagePath),
+            thaiTexts.first);
       }
       final enriched = await enrichWithThai(latin, imagePath);
-      return SlipReadResult(enriched, text);
+      return SlipReadResult(await withCodePass(enriched, imagePath), text);
     } catch (_) {
       final thai = await readThai(imagePath);
       return thai == null ? null : SlipReadResult(thai, '');
