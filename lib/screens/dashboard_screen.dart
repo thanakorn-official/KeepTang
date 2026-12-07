@@ -4593,13 +4593,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         .where((tx) => tx.isExpense)
         .fold(0.0, (total, tx) => total + tx.amount);
 
-    final realIncome = allFilteredTx
-        .where((tx) => !tx.isExpense)
-        .fold(0.0, (total, tx) => total + tx.amount);
-    final realExpense = allFilteredTx
-        .where((tx) => tx.isExpense)
-        .fold(0.0, (total, tx) => total + tx.amount);
-    final realBalance = realIncome - realExpense;
+    // The summary box counts the same way for all three numbers: transfers
+    // between accounts are left out, so income - expense = balance exactly.
+    final summaryBalance = totalIncome - totalExpense;
     final selectedNet = selectedTransactions.fold<double>(
       0,
       (total, tx) => total + (tx.isExpense ? -tx.amount : tx.amount),
@@ -4646,7 +4642,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 chartTransactions: filteredForStats,
                 income: totalIncome,
                 expense: totalExpense,
-                balance: realBalance,
+                balance: summaryBalance,
                 selectedNet: isSelecting ? selectedNet : 0,
               ),
               Padding(
