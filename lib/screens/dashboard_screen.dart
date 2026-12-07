@@ -20,6 +20,8 @@ import '../services/slip_inbox_service.dart';
 import '../services/smart_memory_service.dart';
 import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
+import '../services/transaction_list_query.dart';
+import '../utils/category_style.dart';
 import '../utils/l10n.dart';
 import 'settings_screen.dart';
 import '../widgets/scramble_text.dart';
@@ -1178,136 +1180,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  IconData _getDefaultCategoryIcon(String cat) {
-    if (cat == 'transfer') return Icons.swap_horiz;
-    switch (cat) {
-      case 'อาหาร':
-        return Icons.restaurant;
-      case 'เดินทาง':
-        return Icons.directions_car;
-      case 'ช้อปปิ้ง':
-        return Icons.shopping_bag;
-      case 'บิล/ค่าใช้จ่าย':
-        return Icons.receipt;
-      case 'เงินเดือน/รายรับ':
-        return Icons.account_balance_wallet;
-      case 'ความบันเทิง':
-        return Icons.movie;
-      case 'สุขภาพ/พยาบาล':
-        return Icons.medical_services;
-      case 'ที่อยู่อาศัย':
-        return Icons.home;
-      case 'การศึกษา':
-        return Icons.school;
-      case 'การลงทุน':
-        return Icons.trending_up;
-      case 'อื่นๆ':
-        return Icons.category;
-      case 'ไม่ระบุ':
-        return Icons.help_outline;
-      default:
-        return Icons.label;
-    }
-  }
+  IconData _getDefaultCategoryIcon(String cat) =>
+      CategoryStyle.categoryIcon(cat);
 
-  Color _getDefaultCategoryColor(String cat) {
-    if (cat == 'transfer') return Colors.blueGrey;
-    switch (cat) {
-      case 'อาหาร':
-        return Colors.orange;
-      case 'เดินทาง':
-        return Colors.blue;
-      case 'ช้อปปิ้ง':
-        return Colors.purple;
-      case 'บิล/ค่าใช้จ่าย':
-        return Colors.redAccent;
-      case 'เงินเดือน/รายรับ':
-        return Colors.green;
-      case 'ความบันเทิง':
-        return Colors.pink;
-      case 'สุขภาพ/พยาบาล':
-        return Colors.cyan;
-      case 'ที่อยู่อาศัย':
-        return Colors.brown;
-      case 'การศึกษา':
-        return Colors.indigo;
-      case 'การลงทุน':
-        return Colors.teal;
-      case 'อื่นๆ':
-        return Colors.blueGrey;
-      case 'ไม่ระบุ':
-        return Colors.grey;
-      default:
-        return Colors.blueGrey;
-    }
-  }
+  Color _getDefaultCategoryColor(String cat) =>
+      CategoryStyle.categoryColor(cat);
 
-  IconData _getDefaultPaymentIcon(String pay) {
-    final normalized = pay.toLowerCase();
-    if (pay == 'cash' || pay.contains('เงินสด')) {
-      return Icons.payments_outlined;
-    }
-    if (pay == 'promptpay' || pay.contains('พร้อมเพย์')) {
-      return Icons.qr_code_scanner;
-    }
-    if (pay == 'truemoney' || normalized.contains('truemoney')) {
-      return Icons.account_balance_wallet;
-    }
-    if (pay == 'paotang' || pay.contains('เป๋าตัง')) {
-      return Icons.wallet;
-    }
-    if (pay.contains('ธนาคาร') ||
-        pay.contains('กสิกร') ||
-        normalized.contains('bank') ||
-        normalized.contains('kbank') ||
-        normalized.contains('kasikorn')) {
-      return Icons.account_balance;
-    }
+  IconData _getDefaultPaymentIcon(String pay) => CategoryStyle.paymentIcon(pay);
 
-    switch (pay) {
-      case 'cash':
-        return Icons.payments_outlined;
-      case 'promptpay':
-        return Icons.account_balance_wallet_outlined;
-      case 'truemoney':
-        return Icons.account_balance_wallet;
-      case 'paotang':
-        return Icons.wallet;
-      case 'ไม่ระบุ':
-        return Icons.account_balance_wallet_outlined;
-      default:
-        return Icons.account_balance_wallet_outlined;
-    }
-  }
-
-  Color _getDefaultPaymentColor(String pay) {
-    final normalized = pay.toLowerCase();
-    if (pay.contains('เงินสด')) return Colors.green;
-    if (pay.contains('พร้อมเพย์')) return Colors.blue;
-    if (pay.contains('กสิกร') ||
-        normalized.contains('kbank') ||
-        normalized.contains('kasikorn')) {
-      return Colors.green;
-    }
-    if (pay.contains('ธนาคาร') || normalized.contains('bank')) {
-      return Colors.blueGrey;
-    }
-
-    switch (pay) {
-      case 'cash':
-        return Colors.green;
-      case 'promptpay':
-        return Colors.blue;
-      case 'truemoney':
-        return Colors.orange;
-      case 'paotang':
-        return Colors.lightBlue;
-      case 'ไม่ระบุ':
-        return Colors.grey;
-      default:
-        return Colors.blueGrey;
-    }
-  }
+  Color _getDefaultPaymentColor(String pay) => CategoryStyle.paymentColor(pay);
 
   Future<void> _loadCustomSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -3500,168 +3381,31 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  bool _isMatchFilters(TransactionModel tx, {String? paymentScope}) {
-    if (tx.category == 'transfer') {
-      if (!_selectedTypes.contains('transfer')) return false;
-    } else {
-      if (tx.isExpense && !_selectedTypes.contains('expense')) {
-        return false;
-      }
-      if (!tx.isExpense && !_selectedTypes.contains('income')) {
-        return false;
-      }
-    }
+  /// The list rules (filter, search, sort, group) live in
+  /// [TransactionListQuery]; this is the screen's current selection.
+  TransactionListQuery get _query => TransactionListQuery(
+        types: _selectedTypes,
+        categories: _selectedCategories,
+        categoryFilterActive: _categoryFilterActive,
+        payments: _selectedPayments,
+        paymentFilterActive: _paymentFilterActive,
+        search: _searchQuery,
+        sortOrder: _sortOrder,
+        groupType: _groupType,
+        locale: languageNotifier.value == 'th' ? 'th' : 'en',
+      );
 
-    if (_categoryFilterActive && !_selectedCategories.contains(tx.category)) {
-      return false;
-    }
-
-    if (paymentScope == null &&
-        _paymentFilterActive &&
-        !_selectedPayments.contains(tx.paymentMethod)) {
-      return false;
-    }
-
-    if (paymentScope != null && tx.paymentMethod != paymentScope) {
-      return false;
-    }
-
-    return _matchesSearch(tx);
-  }
-
-  bool _matchesSearch(TransactionModel tx) {
-    final query = _searchQuery.toLowerCase();
-    if (query.isEmpty) return true;
-
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    final searchableValues = [
-      tx.title,
-      tx.category,
-      tx.paymentMethod,
-      tx.amount.toString(),
-      NumberFormat.decimalPattern(locale).format(tx.amount),
-      DateFormat('dd/MM/yyyy', locale).format(tx.date),
-      DateFormat('yyyy-MM-dd').format(tx.date),
-      tx.id,
-      tx.invoiceNo,
-      tx.referenceNumber,
-      tx.customerName,
-      tx.taxId,
-      tx.branchCode,
-    ];
-
-    if (searchableValues.any(
-      (value) => value.toLowerCase().contains(query),
-    )) {
-      return true;
-    }
-
-    final normalizedQuery = query.replaceAll(RegExp(r'[,฿$ ]'), '');
-    if (normalizedQuery.isEmpty) return false;
-    final searchableAmounts = [
-      tx.amount.toString(),
-      tx.amount.toStringAsFixed(2),
-      NumberFormat.decimalPattern(locale).format(tx.amount),
-    ];
-    return searchableAmounts.any(
-      (amount) => amount.replaceAll(',', '').contains(normalizedQuery),
-    );
-  }
+  bool _isMatchFilters(TransactionModel tx, {String? paymentScope}) =>
+      _query.matches(tx, paymentScope: paymentScope);
 
   List<TransactionModel> _filterAndSort(
     List<TransactionModel> transactions, {
     String? paymentScope,
-  }) {
-    final result = transactions
-        .where((tx) => _isMatchFilters(tx, paymentScope: paymentScope))
-        .toList();
+  }) =>
+      _query.filterAndSort(transactions, paymentScope: paymentScope);
 
-    result.sort((a, b) {
-      switch (_sortOrder) {
-        case 'newest':
-          return b.date.compareTo(a.date);
-        case 'oldest':
-          return a.date.compareTo(b.date);
-        case 'highest':
-          return b.amount.compareTo(a.amount);
-        case 'lowest':
-          return a.amount.compareTo(b.amount);
-        default:
-          return 0;
-      }
-    });
-    return result;
-  }
-
-  String _groupKey(TransactionModel tx) {
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    switch (_groupType) {
-      case 'daily':
-        return DateFormat('dd/MM/yyyy', locale).format(tx.date);
-      case 'weekly':
-        final startOfWeek =
-            tx.date.subtract(Duration(days: tx.date.weekday - 1));
-        return DateFormat('dd/MM/yyyy', locale).format(startOfWeek);
-      case 'monthly':
-        return DateFormat('MM/yyyy', locale).format(tx.date);
-      case 'yearly':
-        return DateFormat('yyyy', locale).format(tx.date);
-      default:
-        return DateFormat('yyyy', locale).format(tx.date);
-    }
-  }
-
-  int _compareGroupKeys(String a, String b) {
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    switch (_groupType) {
-      case 'daily':
-      case 'weekly':
-        final format = DateFormat('dd/MM/yyyy', locale);
-        return format.parse(b).compareTo(format.parse(a));
-      case 'monthly':
-        final format = DateFormat('MM/yyyy', locale);
-        return format.parse(b).compareTo(format.parse(a));
-      case 'yearly':
-        return int.parse(b).compareTo(int.parse(a));
-      default:
-        return 0;
-    }
-  }
-
-  String _groupHeader(String key) {
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    switch (_groupType) {
-      case 'daily':
-        return '${T.get('date_prefix')} $key';
-      case 'weekly':
-        final start = DateFormat('dd/MM/yyyy', locale).parse(key);
-        final end = start.add(const Duration(days: 6));
-        return '${T.get('week_prefix')} $key - ${DateFormat('dd/MM/yyyy', locale).format(end)}';
-      case 'monthly':
-        return '${T.get('month_prefix')} $key';
-      case 'yearly':
-        return '${T.get('year_prefix')} $key';
-      default:
-        return key;
-    }
-  }
-
-  List<dynamic> _buildListItems(List<TransactionModel> transactions) {
-    if (_groupType == 'none' || transactions.isEmpty) return transactions;
-    final Map<String, List<TransactionModel>> grouped = {};
-    for (final tx in transactions) {
-      grouped.putIfAbsent(_groupKey(tx), () => []).add(tx);
-    }
-    var sortedKeys = grouped.keys.toList()..sort(_compareGroupKeys);
-    if (_sortOrder == 'oldest') sortedKeys = sortedKeys.reversed.toList();
-
-    final List<dynamic> items = [];
-    for (final key in sortedKeys) {
-      items.add(_groupHeader(key));
-      items.addAll(grouped[key]!);
-    }
-    return items;
-  }
+  List<dynamic> _buildListItems(List<TransactionModel> transactions) =>
+      _query.buildItems(transactions);
 
   Widget _buildPieChart(
     List<TransactionModel> transactions, {
@@ -4319,9 +4063,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       _cachedGroupSource = accountTransactions;
       _cachedGroupType = _groupType;
       if (_groupType != 'none' && accountTransactions.isNotEmpty) {
-        final latestKey = _groupKey(accountTransactions.first);
+        final latestKey = _query.groupKey(accountTransactions.first);
         _cachedGroupTransactions = accountTransactions
-            .where((tx) => _groupKey(tx) == latestKey)
+            .where((tx) => _query.groupKey(tx) == latestKey)
             .toList();
       } else {
         _cachedGroupTransactions = accountTransactions;

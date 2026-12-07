@@ -8,6 +8,7 @@ import '../lib/services/slip_ocr_parser.dart';
 
 void main(List<String> args) {
   if (args.isNotEmpty && args.first == '--dates') return datesMain(args[1]);
+  if (args.isNotEmpty && args.first == '--coverage') return coverageMain(args[1]);
   final dir = Directory(args.isEmpty ? 'ocr' : args.first);
   var total = 0, exact = 0, wrong = 0, none = 0, ocrHasIt = 0;
   final misses = <String>[];
@@ -56,7 +57,7 @@ void datesMain(String dirPath) {
     final bad = <String>[];
     for (final f in dir.listSync().whereType<File>()) {
       final name = f.uri.pathSegments.last;
-      if (!name.startsWith('$app'.padRight(0) + '__')) continue;
+      if (!name.startsWith('${app}__')) continue;
       final m = app == 'TrueMoney'
           ? RegExp(r'(\d{4})-(\d\d)-(\d\d)_(\d\d)\.(\d\d)').firstMatch(name)
           : RegExp(r'Slip(\d{4})-(\d\d)-(\d\d)T(\d\d)_(\d\d)').firstMatch(name);
@@ -73,5 +74,28 @@ void datesMain(String dirPath) {
     }
     print('$app dates: $ok / $total');
     bad.forEach(print);
+  }
+}
+
+/// Slips per app where no amount / date was found at all (no ground truth
+/// needed). Run: dart run tool/slip_bench.dart --coverage <ocr dir>
+void coverageMain(String dirPath) {
+  final stats = <String, List<int>>{};
+  final missing = <String>[];
+  for (final f in Directory(dirPath).listSync().whereType<File>()) {
+    final name = f.uri.pathSegments.last;
+    final app = name.split('__').first;
+    if (app.startsWith('MAKE')) continue;
+    final r = SlipOcrParser.parse(f.readAsStringSync());
+    final s = stats.putIfAbsent(app, () => [0, 0, 0]);
+    s[0]++;
+    if (r.amount != null) s[1]++;
+    if (r.date != null) s[2]++;
+    if (r.amount == null) missing.add(name);
+  }
+  stats.forEach((app, s) =>
+      print('$app: ${s[0]} slips, amount ${s[1]}, date ${s[2]}'));
+  for (final n in missing) {
+    print("no amount: $n");
   }
 }
