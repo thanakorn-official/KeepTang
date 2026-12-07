@@ -431,7 +431,11 @@ class AccountCard extends StatelessWidget {
     this.badge,
     this.colorOverride,
     this.iconOverride,
+    this.actions = const [],
   });
+
+  /// Icon buttons shown inside the card, left to right.
+  final List<Widget> actions;
 
   /// Custom colour / icon chosen for this account.
   final Color? colorOverride;
@@ -475,69 +479,75 @@ class AccountCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(iconOverride ?? iconForAccountType(type),
-                        color: Colors.white),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text(
-                          [labelForAccountType(type), if (bank != null) bank!]
-                              .join(' · '),
-                          style: TextStyle(
-                              color: Colors.white.withValues(alpha: .8),
-                              fontSize: 12),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(balanceText,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                  ),
-                  if (badge != null)
+              padding: const EdgeInsets.fromLTRB(18, 16, 8, 8),
+              child: Column(children: [
+                Row(
+                  children: [
                     Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .22),
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.white.withValues(alpha: .2),
+                        shape: BoxShape.circle,
                       ),
-                      child: Text(badge!,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 11)),
+                      child: Icon(iconOverride ?? iconForAccountType(type),
+                          color: Colors.white),
                     ),
-                  if (onDelete != null)
-                    IconButton(
-                      tooltip: T.get('obDelete'),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: onDelete,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(
+                            [labelForAccountType(type), if (bank != null) bank!]
+                                .join(' · '),
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: .8),
+                                fontSize: 12),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(balanceText,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800)),
+                        ],
+                      ),
                     ),
-                ],
-              ),
+                    if (badge != null)
+                      Container(
+                        margin: const EdgeInsets.only(right: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(badge!,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 11)),
+                      ),
+                    if (onDelete != null)
+                      IconButton(
+                        tooltip: T.get('obDelete'),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        onPressed: onDelete,
+                      ),
+                  ],
+                ),
+                if (actions.isNotEmpty)
+                  Row(children: actions)
+                else
+                  const SizedBox(height: 8),
+              ]),
             ),
           ),
         ),

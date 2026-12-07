@@ -78,9 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<TransactionModel>? _cachedAccountSource;
   String? _cachedAccountScope;
   List<TransactionModel> _cachedAccountTransactions = [];
-  List<TransactionModel>? _cachedGroupSource;
-  String? _cachedGroupType;
-  List<TransactionModel> _cachedGroupTransactions = [];
   List<TransactionModel>? _cachedVisibleSource;
   String? _cachedVisibleKey;
   List<TransactionModel> _cachedVisibleTransactions = [];
@@ -1454,7 +1451,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     required List<TransactionModel> chartTransactions,
     required double income,
     required double expense,
-    required double balance,
     required double selectedNet,
   }) {
     final width = MediaQuery.sizeOf(context).width;
@@ -1484,7 +1480,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: ScrambleText(T.get('noData'),
                     style: const TextStyle(color: Colors.grey)),
               ),
-            _buildSummaryRow(income, expense, balance),
+            _buildSummaryRow(income, expense),
             const Divider(height: 24),
           ],
         ),
@@ -1959,13 +1955,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildSummaryRow(double income, double expense, double balance) {
+  Widget _buildSummaryRow(double income, double expense) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
         _buildSummaryItem(T.get('totalIncome'), income, Colors.green),
-        _buildSummaryItem(
-            T.get('balance'), balance, balance >= 0 ? Colors.blue : Colors.red),
         _buildSummaryItem(T.get('totalExpense'), expense, Colors.redAccent),
       ],
     );
@@ -3846,9 +3840,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         locale: languageNotifier.value == 'th' ? 'th' : 'en',
       );
 
-  bool _isMatchFilters(TransactionModel tx, {String? paymentScope}) =>
-      _query.matches(tx, paymentScope: paymentScope);
-
   List<TransactionModel> _filterAndSort(
     List<TransactionModel> transactions, {
     String? paymentScope,
@@ -4529,24 +4520,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               .where((tx) =>
                   tx.paymentMethod == paymentScope && !tx.hiddenFromDashboard)
               .toList();
-      _cachedGroupSource = null;
     }
     final accountTransactions = _cachedAccountTransactions;
-
-    if (!identical(_cachedGroupSource, accountTransactions) ||
-        _cachedGroupType != _groupType) {
-      _cachedGroupSource = accountTransactions;
-      _cachedGroupType = _groupType;
-      if (_groupType != 'none' && accountTransactions.isNotEmpty) {
-        final latestKey = _query.groupKey(accountTransactions.first);
-        _cachedGroupTransactions = accountTransactions
-            .where((tx) => _query.groupKey(tx) == latestKey)
-            .toList();
-      } else {
-        _cachedGroupTransactions = accountTransactions;
-      }
-      _cachedVisibleSource = null;
-    }
 
     final typeKey = _selectedTypes.toList()..sort();
     final categoryKey = _selectedCategories.toList()..sort();
@@ -4570,8 +4545,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       _cachedVisibleTransactions =
           _filterAndSort(allTransactions, paymentScope: paymentScope);
       _cachedVisibleListItems = _buildListItems(_cachedVisibleTransactions);
-      _cachedFilteredScopeTransactions = _cachedGroupTransactions
-          .where((tx) => _isMatchFilters(tx, paymentScope: paymentScope))
+      // The totals follow the list exactly: every filter and the search apply,
+      // and (grouped or not) they add up what the list shows. Entries hidden
+      // from the dashboard are not counted.
+      _cachedFilteredScopeTransactions = _cachedVisibleTransactions
+          .where((tx) => !tx.hiddenFromDashboard)
           .toList();
     }
     final filteredScopeTransactions = _cachedFilteredScopeTransactions;
@@ -4593,9 +4571,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         .where((tx) => tx.isExpense)
         .fold(0.0, (total, tx) => total + tx.amount);
 
-    // The summary box counts the same way for all three numbers: transfers
-    // between accounts are left out, so income - expense = balance exactly.
-    final summaryBalance = totalIncome - totalExpense;
     final selectedNet = selectedTransactions.fold<double>(
       0,
       (total, tx) => total + (tx.isExpense ? -tx.amount : tx.amount),
@@ -4642,7 +4617,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 chartTransactions: filteredForStats,
                 income: totalIncome,
                 expense: totalExpense,
-                balance: summaryBalance,
                 selectedNet: isSelecting ? selectedNet : 0,
               ),
               Padding(

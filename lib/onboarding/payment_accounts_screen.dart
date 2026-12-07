@@ -186,9 +186,22 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           balanceSatang: a.referenceBalanceSatang,
           iconCode: _icons[a.name],
           colorValue: _colors[a.name]),
-      validator: _validate,
+      // The balance is edited here too (it may be negative); a change is
+      // recorded through the audited adjustment right after saving.
+      validator: ({
+        required String name,
+        required String balanceText,
+        required PaymentAccountType type,
+        String? editingId,
+      }) =>
+          _validate(
+              name: name,
+              balanceText: balanceText,
+              type: type,
+              editingId: editingId,
+              allowNegative: true),
+      allowNegative: true,
       lockName: true,
-      lockBalance: true,
     );
     if (d == null) return;
     await PaymentAccountStore.saveStyle(a.name,
@@ -210,11 +223,13 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
               )
             : x,
     ]);
-  }
-
-  Future<void> _adjust(PaymentAccount a) async {
-    final updated = await showBalanceAdjustSheet(context, a);
-    if (updated != null) await _load();
+    if (d.balanceSatang != a.referenceBalanceSatang && mounted) {
+      final current =
+          _accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
+      final updated = await showBalanceAdjustSheet(context, current,
+          initialBalanceSatang: d.balanceSatang);
+      if (updated != null) await _load();
+    }
   }
 
   Future<void> _delete(PaymentAccount a) async {
@@ -370,8 +385,6 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
 
   Widget _accountTile(PaymentAccount a) {
     final custom = _colors[a.name];
-    final tint =
-        custom == null ? accountColor(a.type, a.bankName) : Color(custom);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -382,7 +395,13 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           colorOverride: custom == null ? null : Color(custom),
           iconOverride: accountIconFromCode(_icons[a.name]),
           balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
-          onTap: () => _adjust(a),
+          onTap: () => _edit(a),
+          // Left to right: edit, history, delete (all inside the card).
+          actions: [
+            _cardIcon(Icons.edit_outlined, 'obEdit', () => _edit(a)),
+            _cardIcon(Icons.history, 'obAdjustHistory', () => _history(a)),
+            _cardIcon(Icons.delete_outline, 'obDelete', () => _delete(a)),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
@@ -406,29 +425,15 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 6, 0, 18),
-          child: Wrap(spacing: 6, runSpacing: 4, children: [
-            _action(Icons.tune, 'obAdjustBalance', tint, () => _adjust(a)),
-            _action(Icons.history, 'obAdjustHistory', tint, () => _history(a)),
-            _action(Icons.edit_outlined, 'obEdit', tint, () => _edit(a)),
-            _action(Icons.delete_outline, 'obDelete',
-                Theme.of(context).colorScheme.error, () => _delete(a)),
-          ]),
-        ),
+        const SizedBox(height: 14),
       ],
     );
   }
 
-  Widget _action(IconData icon, String key, Color color, VoidCallback onTap) =>
-      ActionChip(
-        avatar: Icon(icon, size: 16, color: color),
-        label: Text(T.get(key),
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w700, color: color)),
-        side: BorderSide(color: color.withValues(alpha: .35)),
-        backgroundColor: color.withValues(alpha: .07),
+  Widget _cardIcon(IconData icon, String key, VoidCallback onTap) => IconButton(
+        tooltip: T.get(key),
         onPressed: onTap,
+        icon: Icon(icon, color: Colors.white.withValues(alpha: .92)),
       );
 
   @override
@@ -523,18 +528,21 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
 /// Manual balance adjustment: new balance + mandatory reason + effective
 /// date. Always appends to the audit ledger; never overwrites history.
 Future<PaymentAccount?> showBalanceAdjustSheet(
-    BuildContext context, PaymentAccount account) {
+    BuildContext context, PaymentAccount account,
+    {int? initialBalanceSatang}) {
   return showSafeSheet<PaymentAccount>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _AdjustSheet(account: account),
+    builder: (_) => _AdjustSheet(
+        account: account, initialBalanceSatang: initialBalanceSatang),
   );
 }
 
 class _AdjustSheet extends StatefulWidget {
-  const _AdjustSheet({required this.account});
+  const _AdjustSheet({required this.account, this.initialBalanceSatang});
   final PaymentAccount account;
+  final int? initialBalanceSatang;
 
   @override
   State<_AdjustSheet> createState() => _AdjustSheetState();
@@ -542,7 +550,8 @@ class _AdjustSheet extends StatefulWidget {
 
 class _AdjustSheetState extends State<_AdjustSheet> {
   late final _balance = TextEditingController(
-      text: Money.format(widget.account.referenceBalanceSatang)
+      text: Money.format(widget.initialBalanceSatang ??
+              widget.account.referenceBalanceSatang)
           .replaceAll(',', ''));
   final _reason = TextEditingController();
   DateTime _at = DateTime.now();
