@@ -33,7 +33,8 @@ class _SlipSettingsScreenState extends State<SlipSettingsScreen> {
       body: _autoScan == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
               children: [
                 ScrambleText(T.get('obSlipDesc')),
                 const SizedBox(height: 12),

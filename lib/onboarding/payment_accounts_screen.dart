@@ -1,3 +1,4 @@
+import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -216,7 +217,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   void _history(PaymentAccount a) {
     final entries = _ledger.where((e) => e.accountId == a.id).toList()
       ..sort((x, y) => y.createdAt.compareTo(x.createdAt));
-    showModalBottomSheet<void>(
+    showSafeSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -421,7 +422,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (_error != null)
                   ScrambleText(T.get(_error!),
@@ -496,7 +498,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
 /// date. Always appends to the audit ledger; never overwrites history.
 Future<PaymentAccount?> showBalanceAdjustSheet(
     BuildContext context, PaymentAccount account) {
-  return showModalBottomSheet<PaymentAccount>(
+  return showSafeSheet<PaymentAccount>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

@@ -1,3 +1,4 @@
+import '../widgets/safe_sheet.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,7 +89,7 @@ Future<void> showAddTransactionSheet(
   SmartMemory? memory,
   Set<String> existingReferences = const {},
 }) {
-  return showModalBottomSheet<void>(
+  return showSafeSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

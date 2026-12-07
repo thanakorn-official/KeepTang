@@ -1,3 +1,4 @@
+import '../widgets/safe_sheet.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -460,7 +461,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     var keepNewTo = item.newTo != null && to == null;
     String? err;
 
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showSafeSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1353,7 +1354,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             leading: widget.onClose == null
                 ? null
                 : IconButton(
-                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
                     icon: const Icon(Icons.arrow_back),
                     onPressed: widget.onClose,
                   ),

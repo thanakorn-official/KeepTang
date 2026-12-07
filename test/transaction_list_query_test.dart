@@ -37,7 +37,9 @@ void main() {
     tx('b', 'Salary', 30000, DateTime(2026, 3, 25),
         expense: false, category: 'เงินเดือน/รายรับ', payment: 'kbank'),
     tx('c', 'Taxi', 120.5, DateTime(2026, 2, 10),
-        category: 'เดินทาง', payment: 'kbank', reference: '016306131040APM05695'),
+        category: 'เดินทาง',
+        payment: 'kbank',
+        reference: '016306131040APM05695'),
     tx('d', 'Move', 500, DateTime(2025, 12, 31), category: 'transfer'),
   ];
 
@@ -57,16 +59,15 @@ void main() {
       const active = TransactionListQuery(
           categories: {'เดินทาง'}, categoryFilterActive: true);
       expect(active.filterAndSort(all).map((t) => t.id), ['c']);
-      const pay = TransactionListQuery(
-          payments: {'kbank'}, paymentFilterActive: true);
+      const pay =
+          TransactionListQuery(payments: {'kbank'}, paymentFilterActive: true);
       expect(pay.filterAndSort(all).map((t) => t.id), ['b', 'c']);
     });
 
     test('a payment page scope overrides the payment filter', () {
       const q =
           TransactionListQuery(payments: {'cash'}, paymentFilterActive: true);
-      expect(
-          q.filterAndSort(all, paymentScope: 'kbank').map((t) => t.id),
+      expect(q.filterAndSort(all, paymentScope: 'kbank').map((t) => t.id),
           ['b', 'c']);
     });
   });
@@ -147,8 +148,8 @@ void main() {
 
     test('payments by id, Thai name and bank keyword', () {
       expect(CategoryStyle.paymentIcon('cash'), Icons.payments_outlined);
-      expect(CategoryStyle.paymentIcon('ธนาคารกสิกรไทย'),
-          Icons.account_balance);
+      expect(
+          CategoryStyle.paymentIcon('ธนาคารกสิกรไทย'), Icons.account_balance);
       expect(CategoryStyle.paymentIcon('TrueMoney Wallet'),
           Icons.account_balance_wallet);
       expect(CategoryStyle.paymentColor('KBank'), Colors.green);

@@ -1,0 +1,30 @@
+import 'package:flutter/material.dart';
+
+/// [showModalBottomSheet] that keeps its content clear of the system
+/// navigation bar (three-button or gesture bar).
+///
+/// Flutter's own `useSafeArea` only protects the top and sides, so with an
+/// edge-to-edge window the confirm buttons at the bottom of a sheet end up
+/// under the navigation bar. Wrapping every sheet in a bottom [SafeArea]
+/// fixes that in one place; the keyboard still pushes the sheet up as before
+/// (the safe-area padding is zero while the keyboard is open).
+Future<T?> showSafeSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool showDragHandle = false,
+  bool useSafeArea = false,
+  ShapeBorder? shape,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    showDragHandle: showDragHandle,
+    useSafeArea: useSafeArea,
+    shape: shape,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Builder(builder: builder),
+    ),
+  );
+}

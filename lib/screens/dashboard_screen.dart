@@ -1,3 +1,4 @@
+import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -415,7 +416,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     try {
       _slipDrafts = await _slipInbox.loadDrafts();
       if (!mounted) return;
-      await showModalBottomSheet<void>(
+      await showSafeSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -1844,7 +1845,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     var showAllCategories = false;
     var showAllPayments = false;
 
-    showModalBottomSheet<void>(
+    showSafeSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
@@ -2919,7 +2920,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     var changePayment = false;
     var changeDateTime = false;
 
-    showModalBottomSheet<void>(
+    showSafeSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -3146,7 +3147,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<XFile?> _chooseSlipImage(BuildContext context) async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await showSafeSheet<ImageSource>(
       context: context,
       builder: (sourceContext) => SafeArea(
         child: SheetBody(

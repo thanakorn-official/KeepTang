@@ -1,3 +1,4 @@
+import '../../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/payment_account.dart';
@@ -27,7 +28,7 @@ Future<PaymentDraft?> showPaymentSheet(
   bool lockName = false,
   bool lockBalance = false,
 }) {
-  return showModalBottomSheet<PaymentDraft>(
+  return showSafeSheet<PaymentDraft>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

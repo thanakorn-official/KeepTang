@@ -1,3 +1,4 @@
+import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -811,7 +812,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _oneLine(String text) =>
       Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 
-  Future<void> _chooseTheme() => showModalBottomSheet<void>(
+  Future<void> _chooseTheme() => showSafeSheet<void>(
         context: context,
         isScrollControlled: true,
         builder: (sheetContext) => SafeArea(
@@ -896,7 +897,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
-  Future<void> _chooseLanguage() => showModalBottomSheet<void>(
+  Future<void> _chooseLanguage() => showSafeSheet<void>(
         context: context,
         builder: (sheetContext) => SafeArea(
           child: Padding(
