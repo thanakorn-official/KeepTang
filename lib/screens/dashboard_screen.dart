@@ -570,178 +570,286 @@ class _DashboardScreenState extends State<DashboardScreen>
                   : _paymentIcons.keys.first;
               var isExpense = draft.isExpense;
               try {
-                final edited = await showDialog<SlipInboxDraft>(
+                final edited = await showSafeSheet<SlipInboxDraft>(
                   context: sheetContext,
+                  isScrollControlled: true,
+                  showDragHandle: true,
                   builder: (dialogContext) => StatefulBuilder(
-                    builder: (context, setDialogState) => AlertDialog(
-                      title: ScrambleText(T.get('edit')),
-                      content: SingleChildScrollView(
+                    builder: (context, setDialogState) {
+                      final kindColor = isExpense ? Colors.red : Colors.green;
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(20, 0, 20,
+                            12 + MediaQuery.viewInsetsOf(context).bottom),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            TextFormField(
-                              initialValue: title,
-                              onChanged: (value) => title = value,
-                              decoration: InputDecoration(
-                                labelText: T.get('titleLabel'),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              initialValue: amountText,
-                              onChanged: (value) => amountText = value,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: InputDecoration(
-                                labelText: T.get('amountLabel'),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            _buildDateTimeControls(
-                              pickerContext: context,
-                              value: date,
-                              onChanged: (value) =>
-                                  setDialogState(() => date = value),
-                            ),
-                            DropdownButtonFormField<String>(
-                              initialValue: category,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: T.get('categoryLabel'),
-                              ),
-                              items: _categoryIcons.keys.map((item) {
-                                return DropdownMenuItem(
-                                  value: item,
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _iconOf(item),
-                                        color: _colorOf(item),
-                                        size: 19,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          item,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(T.get('edit'),
+                                        style: const TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 14),
+                                    SegmentedButton<bool>(
+                                      showSelectedIcon: false,
+                                      segments: [
+                                        ButtonSegment(
+                                            value: true,
+                                            label:
+                                                ScrambleText(T.get('expense'))),
+                                        ButtonSegment(
+                                            value: false,
+                                            label:
+                                                ScrambleText(T.get('income'))),
+                                      ],
+                                      selected: {isExpense},
+                                      onSelectionChanged: (v) => setDialogState(
+                                          () => isExpense = v.first),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 12, 16, 8),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(22),
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            kindColor.withValues(alpha: .16),
+                                            kindColor.withValues(alpha: .05)
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
                                         ),
+                                        border: Border.all(
+                                            color: kindColor.withValues(
+                                                alpha: .35)),
                                       ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setDialogState(() => category = value);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: paymentMethod,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: T.get('paymentMethodLabel'),
-                              ),
-                              items: _paymentIcons.keys.map((item) {
-                                return DropdownMenuItem(
-                                  value: item,
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _paymentIconOf(item),
-                                        color: _paymentColorOf(item),
-                                        size: 19,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          item,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                      child: Column(children: [
+                                        Text(T.get('amountLabel'),
+                                            style: TextStyle(
+                                                color: kindColor,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13)),
+                                        MediaQuery.withClampedTextScaling(
+                                          maxScaleFactor: 1.15,
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(Money.symbol,
+                                                  style: TextStyle(
+                                                      fontSize: 30,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: kindColor)),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: IntrinsicWidth(
+                                                  child: ConstrainedBox(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 90),
+                                                    child: TextFormField(
+                                                      initialValue: amountText,
+                                                      onChanged: (value) =>
+                                                          amountText = value,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      keyboardType:
+                                                          const TextInputType
+                                                              .numberWithOptions(
+                                                              decimal: true),
+                                                      style: TextStyle(
+                                                          fontSize: 38,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: kindColor),
+                                                      decoration:
+                                                          InputDecoration(
+                                                        hintText: '0.00',
+                                                        hintStyle: TextStyle(
+                                                            color: kindColor
+                                                                .withValues(
+                                                                    alpha: .3)),
+                                                        filled: false,
+                                                        border:
+                                                            InputBorder.none,
+                                                        enabledBorder:
+                                                            InputBorder.none,
+                                                        focusedBorder:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
+                                      ]),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextFormField(
+                                      initialValue: title,
+                                      onChanged: (value) => title = value,
+                                      decoration: InputDecoration(
+                                        labelText: T.get('titleLabel'),
+                                        prefixIcon:
+                                            const Icon(Icons.edit_outlined),
                                       ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setDialogState(() => paymentMethod = value);
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            _buildReferenceNumberField(
-                              referenceField,
-                              initialValue: draft.referenceNumber ?? '',
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              children: [
-                                ChoiceChip(
-                                  label: ScrambleText(T.get('expense')),
-                                  selected: isExpense,
-                                  onSelected: (_) =>
-                                      setDialogState(() => isExpense = true),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _buildDateTimeControls(
+                                      pickerContext: context,
+                                      value: date,
+                                      onChanged: (value) =>
+                                          setDialogState(() => date = value),
+                                    ),
+                                    DropdownButtonFormField<String>(
+                                      initialValue: category,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        labelText: T.get('categoryLabel'),
+                                      ),
+                                      items: _categoryIcons.keys.map((item) {
+                                        return DropdownMenuItem(
+                                          value: item,
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                _iconOf(item),
+                                                color: _colorOf(item),
+                                                size: 19,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  item,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      onChanged: (value) {
+                                        if (value != null) {
+                                          setDialogState(
+                                              () => category = value);
+                                        }
+                                      },
+                                    ),
+                                    const SizedBox(height: 12),
+                                    DropdownButtonFormField<String>(
+                                      initialValue: paymentMethod,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        labelText: T.get('paymentMethodLabel'),
+                                      ),
+                                      items: _paymentIcons.keys.map((item) {
+                                        return DropdownMenuItem(
+                                          value: item,
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                _paymentIconOf(item),
+                                                color: _paymentColorOf(item),
+                                                size: 19,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  item,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      onChanged: (value) {
+                                        if (value != null) {
+                                          setDialogState(
+                                              () => paymentMethod = value);
+                                        }
+                                      },
+                                    ),
+                                    const SizedBox(height: 12),
+                                    _buildReferenceNumberField(
+                                      referenceField,
+                                      initialValue: draft.referenceNumber ?? '',
+                                    ),
+                                  ],
                                 ),
-                                ChoiceChip(
-                                  label: ScrambleText(T.get('income')),
-                                  selected: !isExpense,
-                                  onSelected: (_) =>
-                                      setDialogState(() => isExpense = false),
-                                ),
-                              ],
+                              ),
                             ),
+                            // Always visible, however long the form is.
+                            const SizedBox(height: 12),
+                            Row(children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: ScrambleText(T.get('cancel')),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: FilledButton(
+                                  onPressed: () {
+                                    final amount = double.tryParse(
+                                      amountText.replaceAll(',', '').trim(),
+                                    );
+                                    if (amount == null ||
+                                        !amount.isFinite ||
+                                        amount <= 0 ||
+                                        amount > 1000000000) {
+                                      ScaffoldMessenger.of(dialogContext)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: ScrambleText(
+                                              T.get('slipInboxIncomplete')),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    Navigator.pop(
+                                      dialogContext,
+                                      draft.copyWith(
+                                        title: title.trim(),
+                                        amount: amount,
+                                        date: date,
+                                        category: category,
+                                        paymentMethod: paymentMethod,
+                                        isExpense: isExpense,
+                                        transactionNo: referenceField
+                                                .currentState?.value
+                                                ?.trim() ??
+                                            '',
+                                      ),
+                                    );
+                                  },
+                                  child: ScrambleText(T.get('save')),
+                                ),
+                              ),
+                            ]),
                           ],
                         ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext),
-                          child: ScrambleText(T.get('cancel')),
-                        ),
-                        FilledButton(
-                          onPressed: () {
-                            final amount = double.tryParse(
-                              amountText.replaceAll(',', '').trim(),
-                            );
-                            if (amount == null ||
-                                !amount.isFinite ||
-                                amount <= 0 ||
-                                amount > 1000000000) {
-                              ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                SnackBar(
-                                  content: ScrambleText(
-                                      T.get('slipInboxIncomplete')),
-                                ),
-                              );
-                              return;
-                            }
-                            Navigator.pop(
-                              dialogContext,
-                              draft.copyWith(
-                                title: title.trim(),
-                                amount: amount,
-                                date: date,
-                                category: category,
-                                paymentMethod: paymentMethod,
-                                isExpense: isExpense,
-                                transactionNo: referenceField
-                                        .currentState?.value
-                                        ?.trim() ??
-                                    '',
-                              ),
-                            );
-                          },
-                          child: ScrambleText(T.get('save')),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 );
                 if (edited == null || !sheetContext.mounted) return;
@@ -2518,7 +2626,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _showEditDialog(TransactionModel tx) {
     var title = tx.title;
-    var amountText = tx.amount.toString();
+    var amountText = tx.amount.toStringAsFixed(2);
     final referenceField = GlobalKey<FormFieldState<String>>();
     var isSaving = false;
     var isReadingSlip = false;
@@ -2628,30 +2736,47 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     color: editColor,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13)),
-                            TextFormField(
-                              initialValue: amountText,
-                              onChanged: (value) => amountText = value,
-                              textAlign: TextAlign.center,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                              textInputAction: TextInputAction.next,
-                              style: TextStyle(
-                                  fontSize: 38,
-                                  fontWeight: FontWeight.w800,
-                                  color: editColor),
-                              decoration: InputDecoration(
-                                prefixText: '${Money.symbol} ',
-                                prefixStyle: TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w800,
-                                    color: editColor),
-                                filled: false,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
+                            MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.15,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(Money.symbol,
+                                      style: TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w800,
+                                          color: editColor)),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: IntrinsicWidth(
+                                      child: ConstrainedBox(
+                                        constraints:
+                                            const BoxConstraints(minWidth: 90),
+                                        child: TextFormField(
+                                          initialValue: amountText,
+                                          onChanged: (value) =>
+                                              amountText = value,
+                                          textAlign: TextAlign.center,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          textInputAction: TextInputAction.next,
+                                          style: TextStyle(
+                                              fontSize: 38,
+                                              fontWeight: FontWeight.w800,
+                                              color: editColor),
+                                          decoration: const InputDecoration(
+                                            filled: false,
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            isDense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ]),
