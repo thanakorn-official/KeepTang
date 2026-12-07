@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../main.dart' show languageNotifier;
-import '../services/quick_add_parser.dart';
 import '../services/receipt_items_parser.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
@@ -164,8 +163,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
   String? _suggestedReference;
 
   // ---- smart add ----------------------------------------------------
-  final _quick = TextEditingController();
-  QuickAddResult? _quickResult;
   _Src _titleSrc = _Src.none;
   _Src _amountSrc = _Src.none;
   _Src _categorySrc = _Src.none;
@@ -245,52 +242,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           ];
   }
 
-  void _onQuickChanged(String text) {
-    setState(() {
-      _quickResult = text.trim().isEmpty
-          ? null
-          : QuickAddParser.parse(
-              text,
-              memory: widget.memory,
-              categories: [for (final c in widget.categories) c.name],
-            );
-    });
-  }
-
-  void _applyQuick() {
-    final r = _quickResult;
-    if (r == null || !r.isUsable) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      if (_kind != TxKind.transfer && r.isExpense != null) {
-        _kind = r.isExpense! ? TxKind.expense : TxKind.income;
-      }
-      _title.text = r.title;
-      _titleSrc = _Src.quick;
-      _amount.text = r.amount!.toStringAsFixed(2);
-      _amountSrc = _Src.quick;
-      if (r.date != null) {
-        _date = r.date!;
-        _dateEdited = true;
-        if (r.hasTime) _timeEdited = true;
-      }
-      if (_hasCategory(r.category)) {
-        _category = r.category;
-        _categorySrc = r.categoryFromMemory ? _Src.history : _Src.quick;
-      }
-      if (_hasPayment(r.payment)) {
-        _payment = r.payment;
-        _paymentSrc = _Src.history;
-      }
-      _quick.clear();
-      _quickResult = null;
-      _titleError = null;
-      _amountError = null;
-      _refreshTitleHints();
-    });
-    FocusScope.of(context).unfocus();
-  }
-
   String _normalizeRef(String r) => r.trim().toUpperCase();
 
   @override
@@ -298,7 +249,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     _amount.dispose();
     _title.dispose();
     _reference.dispose();
-    _quick.dispose();
     super.dispose();
   }
 
@@ -603,9 +553,18 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                             fontSize: 40,
                             fontWeight: FontWeight.w800,
                             color: _color),
-                        decoration: const InputDecoration(
+                        // Transparent and borderless: only the typed digits
+                        // show, and the placeholder is clearly not a value.
+                        decoration: InputDecoration(
                           hintText: '0.00',
+                          hintStyle:
+                              TextStyle(color: _color.withValues(alpha: .3)),
+                          filled: false,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                           isDense: true,
                         ),
                         onChanged: (_) => setState(() {
@@ -743,7 +702,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           scheme.tertiary
         ),
       _Src.slip => (Icons.document_scanner_rounded, 'srcSlip', scheme.primary),
-      _Src.quick => (Icons.bolt_rounded, 'srcQuick', scheme.secondary),
       _Src.none => (Icons.circle, '', scheme.primary),
     };
     return Padding(
@@ -760,95 +718,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                   fontSize: 11, fontWeight: FontWeight.w600, color: color)),
         ],
       ),
-    );
-  }
-
-  Widget _quickAddBar() {
-    final scheme = Theme.of(context).colorScheme;
-    final r = _quickResult;
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    Widget chip(IconData icon, String text) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: _color.withValues(alpha: .1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 14, color: _color),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: _color)),
-            ),
-          ]),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _quick,
-          enabled: !_saving && !_reading,
-          textInputAction: TextInputAction.done,
-          onChanged: _onQuickChanged,
-          onSubmitted: (_) => _applyQuick(),
-          decoration: InputDecoration(
-            hintText: T.get('quickAddHint'),
-            hintStyle: const TextStyle(fontSize: 13),
-            prefixIcon: Icon(Icons.bolt_rounded, color: _color),
-            isDense: true,
-            filled: true,
-            fillColor: scheme.surfaceContainerHighest.withValues(alpha: .5),
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none),
-            suffixIcon: r != null && r.isUsable
-                ? IconButton(
-                    tooltip: T.get('quickAddUse'),
-                    onPressed: _applyQuick,
-                    icon: Icon(Icons.check_circle_rounded, color: _color),
-                  )
-                : null,
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: r == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: r.isUsable
-                      ? Wrap(spacing: 6, runSpacing: 6, children: [
-                          chip(Icons.edit_outlined, r.title),
-                          chip(Icons.payments_outlined,
-                              '${Money.symbol}${r.amount!.toStringAsFixed(2)}'),
-                          if (r.date != null)
-                            chip(
-                                Icons.calendar_today_outlined,
-                                r.hasTime
-                                    ? DateFormat.yMMMd(locale)
-                                        .add_Hm()
-                                        .format(r.date!)
-                                    : DateFormat.yMMMd(locale).format(r.date!)),
-                          if (r.category != null)
-                            chip(
-                                r.categoryFromMemory
-                                    ? Icons.auto_awesome_rounded
-                                    : Icons.label_outline,
-                                r.category!),
-                        ])
-                      : Text(T.get('quickAddNotUnderstood'),
-                          style: TextStyle(
-                              fontSize: 12, color: scheme.onSurfaceVariant)),
-                ),
-        ),
-      ],
     );
   }
 
@@ -1251,14 +1120,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _kindTabs(),
-                  if (!transfer) ...[
-                    const SizedBox(height: 12),
-                    _quickAddBar(),
-                    if (_shortcuts.isNotEmpty &&
-                        _title.text.isEmpty &&
-                        _amount.text.isEmpty)
-                      _shortcutRow(),
-                  ],
                   const SizedBox(height: 14),
                   _amountHero(),
                   if (widget.readSlip != null) ...[
@@ -1282,6 +1143,11 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     ),
                   ),
                   _srcBadge(_titleSrc),
+                  if (!transfer &&
+                      _shortcuts.isNotEmpty &&
+                      _title.text.isEmpty &&
+                      _amount.text.isEmpty)
+                    _shortcutRow(),
                   if (!transfer) _titleSuggestionList(),
                   if (_receiptItems.isNotEmpty) _receiptCard(),
                   const SizedBox(height: 12),
@@ -1361,7 +1227,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
 }
 
 /// Where a pre-filled value came from.
-enum _Src { none, history, slip, quick }
+enum _Src { none, history, slip }
 
 class _Shortcut {
   const _Shortcut(this.entry, this.icon);

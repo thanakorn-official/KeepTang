@@ -149,10 +149,10 @@ void sheetTests() {
     expect(find.text(T.get('titleRequired')), findsOneWidget);
     expect(saved, isEmpty);
 
-    // Field 0 is the quick-add bar.
-    await tester.enterText(find.byType(TextField).at(1), '120.50');
-    await tester.enterText(find.byType(TextField).at(2), 'Lunch');
-    await tester.enterText(find.byType(TextField).at(3), 'ref123abc');
+    // Fields: amount, title, reference.
+    await tester.enterText(find.byType(TextField).at(0), '120.50');
+    await tester.enterText(find.byType(TextField).at(1), 'Lunch');
+    await tester.enterText(find.byType(TextField).at(2), 'ref123abc');
     await tester.tap(find.text(T.get('save')));
     await tester.pumpAndSettle();
     expect(saved.single.amount, 120.5);

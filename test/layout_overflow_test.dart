@@ -68,9 +68,10 @@ void main() {
           (tester) async {
         await openSheet(tester, entry.value, scale);
         expect(tester.takeException(), isNull);
-        // Typing in the quick-add bar must not break the layout either.
+        // A long amount and title must not break the layout either.
+        await tester.enterText(find.byType(TextField).first, '1234567.89');
         await tester.enterText(
-            find.byType(TextField).first, 'ข้าวมันไก่ 50 เมื่อวาน');
+            find.byType(TextField).at(1), 'ข้าวมันไก่ 50 เมื่อวาน');
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull);
       });
