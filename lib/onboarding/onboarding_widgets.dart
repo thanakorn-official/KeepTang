@@ -432,9 +432,13 @@ class AccountCard extends StatelessWidget {
     this.colorOverride,
     this.iconOverride,
     this.actions = const [],
+    this.footer,
   });
 
-  /// Icon buttons shown inside the card, left to right.
+  /// Small line at the bottom of the card (for example the balance date).
+  final String? footer;
+
+  /// Icon buttons shown at the card's top right, left to right.
   final List<Widget> actions;
 
   /// Custom colour / icon chosen for this account.
@@ -522,6 +526,8 @@ class AccountCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (actions.isNotEmpty)
+                      Row(mainAxisSize: MainAxisSize.min, children: actions),
                     if (badge != null)
                       Container(
                         margin: const EdgeInsets.only(right: 4),
@@ -543,8 +549,19 @@ class AccountCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (actions.isNotEmpty)
-                  Row(children: actions)
+                if (footer != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+                      child: Text(footer!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: .75),
+                              fontSize: 11)),
+                    ),
+                  )
                 else
                   const SizedBox(height: 8),
               ]),

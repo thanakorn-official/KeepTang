@@ -176,7 +176,19 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     await _save(next);
   }
 
+  final Map<String, GlobalKey> _cardKeys = {};
+
   Future<void> _edit(PaymentAccount a) async {
+    // The card glides up to the top first, so the sheet opens beneath it
+    // instead of the page jumping.
+    final ctx = _cardKeys[a.id]?.currentContext;
+    if (ctx != null) {
+      await Scrollable.ensureVisible(ctx,
+          alignment: 0.03,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeInOutCubic);
+    }
+    if (!mounted) return;
     final d = await showPaymentSheet(
       context,
       initial: PaymentDraft(
@@ -387,6 +399,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   Widget _accountTile(PaymentAccount a) {
     final custom = _colors[a.name];
     return Column(
+      key: _cardKeys.putIfAbsent(a.id, GlobalKey.new),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AccountCard(
@@ -396,6 +409,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           colorOverride: custom == null ? null : Color(custom),
           iconOverride: accountIconFromCode(_icons[a.name]),
           balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
+          footer:
+              '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
           onTap: () => _edit(a),
           // Left to right: edit, history, delete (all inside the card).
           actions: [
@@ -403,12 +418,6 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
             _cardIcon(Icons.history, 'obAdjustHistory', () => _history(a)),
             _cardIcon(Icons.delete_outline, 'obDelete', () => _delete(a)),
           ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
-          child: Text(
-              '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
-              style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(height: 14),
       ],
