@@ -1179,8 +1179,8 @@ class _ThemeModeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bg = dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-    final card = dark ? const Color(0xFF2C2C2E) : Colors.white;
+    final bg = dark ? const Color(0xFF0E1013) : const Color(0xFFF2F2F7);
+    final card = dark ? const Color(0xFF171A20) : Colors.white;
     final ink = dark ? Colors.white : Colors.black87;
     return Semantics(
       button: true,

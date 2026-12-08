@@ -104,9 +104,9 @@ class _PatternPainter extends CustomPainter {
 
     final r = size.longestSide * .62;
     glow(Offset(size.width * .95, size.height * .02), r, primary,
-        dark ? .22 : .16);
+        dark ? .13 : .16);
     glow(Offset(size.width * .02, size.height * .98), r * .9, secondary,
-        dark ? .16 : .12);
+        dark ? .08 : .12);
     final dots = <Offset>[];
     for (var y = 14.0; y < size.height; y += 26) {
       for (var x = 14.0; x < size.width; x += 26) {
@@ -119,8 +119,8 @@ class _PatternPainter extends CustomPainter {
         Paint()
           ..strokeCap = StrokeCap.round
           ..strokeWidth = 1.6
-          ..color =
-              (dark ? Colors.white : Colors.black).withValues(alpha: .05));
+          ..color = (dark ? Colors.white : Colors.black)
+              .withValues(alpha: dark ? .03 : .05));
   }
 
   // From Uiverse.io by om_6153 - https://uiverse.io/om_6153/afraid-shrimp-27

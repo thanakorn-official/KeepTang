@@ -54,16 +54,22 @@ class AppThemes {
       primary: primary,
       onPrimary: Colors.white,
       secondary: secondary,
-      surface: const Color(0xFF2C2C2E),
+      surface: const Color(0xFF171A20),
+      surfaceContainerLowest: const Color(0xFF0E1013),
+      surfaceContainerLow: const Color(0xFF13161B),
+      surfaceContainer: const Color(0xFF171A20),
+      surfaceContainerHigh: const Color(0xFF1D2128),
+      surfaceContainerHighest: const Color(0xFF252A33),
+      outlineVariant: const Color(0xFF2A2F38),
     );
 
     return _build(
       scheme: scheme,
-      scaffold: const Color(0xFF1C1C1E),
-      card: const Color(0xFF2C2C2E),
-      border: const Color(0xFF3A3A3C),
-      inputFill: const Color(0xFF2C2C2E),
-      dialog: const Color(0xFF2C2C2E),
+      scaffold: const Color(0xFF0E1013),
+      card: const Color(0xFF171A20),
+      border: const Color(0xFF282D36),
+      inputFill: const Color(0xFF13161B),
+      dialog: const Color(0xFF1D2128),
       fabBg: primary,
       fabFg: Colors.white,
     );
