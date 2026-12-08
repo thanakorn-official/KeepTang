@@ -410,22 +410,6 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
               '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
               style: Theme.of(context).textTheme.bodySmall),
         ),
-        if (!a.historyComplete)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline,
-                    size: 16, color: Colors.orange.shade800),
-                const SizedBox(width: 6),
-                Expanded(
-                    child: Text(
-                        '${T.get('obEstimated')}: ${T.get('obEstimatedHint')}',
-                        style: const TextStyle(fontSize: 12))),
-              ],
-            ),
-          ),
         const SizedBox(height: 14),
       ],
     );
@@ -467,9 +451,27 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                       )
                     else ...[
                       _summary(scheme),
+                      if (_accounts.any((a) => !a.historyComplete))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(children: [
+                            Icon(Icons.info_outline,
+                                size: 14, color: Colors.orange.shade800),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                  '${T.get('obEstimated')}: ${T.get('obEstimatedHint')}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)),
+                            ),
+                          ]),
+                        ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(T.get('obReorderHint'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall),
                       ),
                     ],

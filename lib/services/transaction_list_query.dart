@@ -16,7 +16,30 @@ class TransactionListQuery {
     this.sortOrder = 'newest',
     this.groupType = 'monthly',
     this.locale = 'th',
+    this.knownCategories,
+    this.knownPayments,
   });
+
+  /// The name every entry whose category / account no longer exists is filed
+  /// under (for example after its account was deleted).
+  static const unspecified = 'ไม่ระบุ';
+
+  /// Categories / accounts that currently exist; null = take names as they
+  /// are. A name outside the set counts as [unspecified].
+  final Set<String>? knownCategories;
+  final Set<String>? knownPayments;
+
+  String categoryOf(TransactionModel tx) {
+    final known = knownCategories;
+    if (known == null || tx.category == 'transfer') return tx.category;
+    return known.contains(tx.category) ? tx.category : unspecified;
+  }
+
+  String paymentOf(TransactionModel tx) {
+    final known = knownPayments;
+    if (known == null) return tx.paymentMethod;
+    return known.contains(tx.paymentMethod) ? tx.paymentMethod : unspecified;
+  }
 
   final Set<String> types;
   final Set<String> categories;
@@ -40,15 +63,15 @@ class TransactionListQuery {
     } else if (!types.contains('income')) {
       return false;
     }
-    if (categoryFilterActive && !categories.contains(tx.category)) {
+    if (categoryFilterActive && !categories.contains(categoryOf(tx))) {
       return false;
     }
     if (paymentScope == null &&
         paymentFilterActive &&
-        !payments.contains(tx.paymentMethod)) {
+        !payments.contains(paymentOf(tx))) {
       return false;
     }
-    if (paymentScope != null && tx.paymentMethod != paymentScope) {
+    if (paymentScope != null && paymentOf(tx) != paymentScope) {
       return false;
     }
     return matchesSearch(tx);

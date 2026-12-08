@@ -2164,6 +2164,23 @@ class _DashboardScreenState extends State<DashboardScreen>
     var draftPaymentFilterActive = _paymentFilterActive;
     var showAllCategories = false;
     var showAllPayments = false;
+    final query = _query;
+    final typeCounts = <String, int>{};
+    final categoryCounts = <String, int>{};
+    final paymentCounts = <String, int>{};
+    for (final tx in _cachedTransactionsById.values) {
+      if (tx.hiddenFromDashboard) continue;
+      final type = tx.category == 'transfer'
+          ? 'transfer'
+          : tx.isExpense
+              ? 'expense'
+              : 'income';
+      typeCounts[type] = (typeCounts[type] ?? 0) + 1;
+      final c = query.categoryOf(tx);
+      categoryCounts[c] = (categoryCounts[c] ?? 0) + 1;
+      final p = query.paymentOf(tx);
+      paymentCounts[p] = (paymentCounts[p] ?? 0) + 1;
+    }
 
     showSafeSheet<void>(
       context: context,
@@ -2185,10 +2202,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             required IconData Function(String key) iconForItem,
             required Color Function(String key) colorForItem,
             required ValueChanged<Set<String>> onSelectionChanged,
+            required Map<String, int> counts,
+            required IconData titleIcon,
           }) {
-            final visibleItems = showAll
-                ? items.entries.toList()
-                : items.entries.take(5).toList();
+            // Every option that exists is listed; the ones used by entries
+            // whose category / account was deleted are under "unspecified".
+            final visibleItems = items.entries.toList();
             final allSelected =
                 items.isNotEmpty && selectedItems.length == items.length;
             final selectedCount = !filterActive || allSelected
@@ -2204,16 +2223,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Row(
                     children: [
+                      Icon(titleIcon, size: 18, color: colors.primary),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(title,
                             style: Theme.of(sheetContext)
                                 .textTheme
                                 .titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
+                                ?.copyWith(fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       DecoratedBox(
@@ -2324,6 +2345,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           ),
                                         ),
                                         const SizedBox(width: 4),
+                                        if ((counts[entry.key] ?? 0) > 0)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(right: 4),
+                                            child: Text('${counts[entry.key]}',
+                                                style: Theme.of(sheetContext)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                        color: colors
+                                                            .onSurfaceVariant)),
+                                          ),
                                         Icon(
                                           isSelected
                                               ? Icons.check_circle
@@ -2343,31 +2376,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                     ],
                   ),
-                  if (items.length > 5)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => onShowAllChanged(!showAll),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ScrambleText(
-                                T.get(showAll ? 'showLess' : 'showAll')),
-                            const SizedBox(width: 4),
-                            Icon(
-                              showAll
-                                  ? Icons.expand_less_rounded
-                                  : Icons.expand_more_rounded,
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -2421,6 +2429,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                             'expense' => Colors.red,
                             _ => Colors.blueGrey,
                           },
+                          counts: typeCounts,
+                          titleIcon: Icons.swap_vert_rounded,
                           onSelectionChanged: (value) =>
                               setPanelState(() => draftTypes = value),
                         ),
@@ -2436,6 +2446,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                               () => draftCategoryFilterActive = value),
                           iconForItem: _iconOf,
                           colorForItem: _colorOf,
+                          counts: categoryCounts,
+                          titleIcon: Icons.category_outlined,
                           onSelectionChanged: (value) =>
                               setPanelState(() => draftCategories = value),
                         ),
@@ -2452,6 +2464,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 () => draftPaymentFilterActive = value),
                             iconForItem: _paymentIconOf,
                             colorForItem: _paymentColorOf,
+                            counts: paymentCounts,
+                            titleIcon: Icons.account_balance_wallet_outlined,
                             onSelectionChanged: (value) =>
                                 setPanelState(() => draftPayments = value),
                           ),
@@ -3853,6 +3867,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         sortOrder: _sortOrder,
         groupType: _groupType,
         locale: languageNotifier.value == 'th' ? 'th' : 'en',
+        knownCategories: _categoryIcons.keys.toSet(),
+        knownPayments: _paymentIcons.keys.toSet(),
       );
 
   List<TransactionModel> _filterAndSort(
@@ -3965,9 +3981,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     }).toList();
     if (totalSum <= 0) {
       sections.clear();
+      // Nothing in this period: the ring is the account's colour and the
+      // centre keeps showing the remaining balance.
       sections.add(
         PieChartSectionData(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color:
+              !byAccount && scopeName != null && accountTransactions.isNotEmpty
+                  ? _paymentColorOf(scopeName).withValues(alpha: .35)
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
           value: 1,
           title: '',
           radius: 65,
@@ -4596,6 +4617,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       paymentKey,
       _searchQuery.toLowerCase(),
       languageNotifier.value,
+      _categoryIcons.length,
+      _paymentIcons.length,
     ]);
     if (!identical(_cachedVisibleSource, allTransactions) ||
         _cachedVisibleKey != visibleKey) {

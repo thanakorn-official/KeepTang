@@ -520,8 +520,7 @@ class T {
       'obAdjustManual': 'ปรับยอดด้วยตนเอง',
       'obBalanceAsOf': 'ยอด ณ วันที่',
       'obEstimated': 'ประมาณการ',
-      'obEstimatedHint':
-          'ประวัติรายการอาจไม่ครบ ยอดย้อนหลังจึงเป็นเพียงการประมาณ ไม่ใช่ยอดที่ยืนยันแล้ว',
+      'obEstimatedHint': 'ประวัติอาจไม่ครบ ยอดย้อนหลังเป็นแค่ค่าประมาณ',
       'obSettingsAccounts': 'บัญชีรับ-จ่ายและยอดคงเหลือ',
       'obSettingsSlips': 'การสแกนสลิปและสิทธิ์รูปภาพ',
       'obSettingsRerun': 'เปิดขั้นตอนตั้งค่าเริ่มต้นอีกครั้ง',
@@ -1073,7 +1072,7 @@ class T {
       'obBalanceAsOf': 'Balance as of',
       'obEstimated': 'Estimated',
       'obEstimatedHint':
-          'Transaction history may be incomplete, so past balances are estimates, not verified balances.',
+          'History may be incomplete; past balances are estimates.',
       'obSettingsAccounts': 'Payment accounts and balances',
       'obSettingsSlips': 'Slip scanning and photo access',
       'obSettingsRerun': 'Run setup again',
