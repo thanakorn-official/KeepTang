@@ -970,6 +970,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
+  /// Leading icon in a soft tinted rounded square.
+  Widget _lead(IconData icon) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 22, color: primary),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
@@ -993,15 +1007,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         bottom: MediaQuery.of(context).padding.bottom + 24,
                       ),
                       children: [
-                        ScrambleText(
-                          T.get('settingsIntro'),
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                        ),
                         _buildSectionHeading('account'),
                         Card(
                           clipBehavior: Clip.antiAlias,
@@ -1037,16 +1042,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             children: [
                               ListTile(
-                                leading: const Icon(Icons.category_outlined),
+                                leading: _lead(Icons.category_outlined),
                                 title: ScrambleText(T.get('manageCategories')),
                                 subtitle: _oneLine(T.get('setDescCategories')),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: _openManageCategoriesScreen,
                               ),
-                              const Divider(height: 1, indent: 56),
+                              const Divider(height: 1, indent: 72),
                               ListTile(
-                                leading:
-                                    const Icon(Icons.account_balance_outlined),
+                                leading: _lead(Icons.account_balance_outlined),
                                 title: ScrambleText(T.get('managePayments')),
                                 subtitle: _oneLine(T.get('setDescAccounts')),
                                 trailing: const Icon(Icons.chevron_right),
@@ -1056,10 +1060,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           const PaymentAccountsScreen()),
                                 ),
                               ),
-                              const Divider(height: 1, indent: 56),
+                              const Divider(height: 1, indent: 72),
                               ListTile(
-                                leading:
-                                    const Icon(Icons.document_scanner_outlined),
+                                leading: _lead(Icons.document_scanner_outlined),
                                 title: ScrambleText(T.get('obSettingsSlips')),
                                 subtitle: _oneLine(T.get('setDescSlips')),
                                 trailing: const Icon(Icons.chevron_right),
@@ -1069,9 +1072,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           const SlipSettingsScreen()),
                                 ),
                               ),
-                              const Divider(height: 1, indent: 56),
+                              const Divider(height: 1, indent: 72),
                               ListTile(
-                                leading: const Icon(Icons.psychology_outlined),
+                                leading: _lead(Icons.psychology_outlined),
                                 title: ScrambleText(T.get('smartMemory')),
                                 subtitle: _oneLine(T.get('setDescSmartMemory')),
                                 trailing: const Icon(Icons.chevron_right),
@@ -1081,9 +1084,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           const SmartMemoryScreen()),
                                 ),
                               ),
-                              const Divider(height: 1, indent: 56),
+                              const Divider(height: 1, indent: 72),
                               ListTile(
-                                leading: const Icon(Icons.delete_outline),
+                                leading: _lead(Icons.delete_outline),
                                 title: ScrambleText(T.get('trash')),
                                 subtitle: _oneLine(T.get('setDescTrash')),
                                 trailing: const Icon(Icons.chevron_right),
@@ -1098,7 +1101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             children: [
                               ListTile(
-                                leading: const Icon(Icons.palette_outlined),
+                                leading: _lead(Icons.palette_outlined),
                                 title: ScrambleText(T.get('theme')),
                                 subtitle: ValueListenableBuilder<String>(
                                   valueListenable: themeNotifier,
@@ -1118,9 +1121,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                                 onTap: _chooseTheme,
                               ),
-                              const Divider(height: 1, indent: 56),
+                              const Divider(height: 1, indent: 72),
                               ListTile(
-                                leading: const Icon(Icons.language),
+                                leading: _lead(Icons.language),
                                 title: ScrambleText(T.get('language')),
                                 subtitle: _oneLine(T.get(currentLang == 'th'
                                     ? 'thaiLanguage'

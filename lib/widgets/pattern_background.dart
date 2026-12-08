@@ -7,9 +7,10 @@ import 'package:flutter/material.dart';
 ///
 /// [cubes] and [zebra] are the same isometric cube pattern (the two source
 /// snippets differ only in how they write their gradient stops); [bars] is
-/// the diagonal band pattern. [grid] and [circuit] are fine line patterns:
-/// the start-up pages use [grid], the main page and every settings page
-/// use [circuit]; both follow the light / dark theme and need no veil.
+/// the diagonal band pattern. [grid] and [circuit] are the app's calm
+/// "aurora" background (page colour, two soft accent glows, faint dots):
+/// the start-up pages use [grid], the main page and every settings page use
+/// [circuit]; both follow the light / dark theme and the accent colour.
 enum BgPattern { cubes, zebra, bars, grid, circuit }
 
 class PatternBackground extends StatelessWidget {
@@ -33,7 +34,12 @@ class PatternBackground extends StatelessWidget {
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
-                  painter: _PatternPainter(pattern, dark, scheme.surface)),
+                  painter: _PatternPainter(
+                      pattern,
+                      dark,
+                      Theme.of(context).scaffoldBackgroundColor,
+                      scheme.primary,
+                      scheme.secondary)),
             ),
           ),
         ),
@@ -55,7 +61,10 @@ class PatternBackground extends StatelessWidget {
 }
 
 class _PatternPainter extends CustomPainter {
-  _PatternPainter(this.pattern, this.dark, this.base);
+  _PatternPainter(
+      this.pattern, this.dark, this.base, this.primary, this.secondary);
+  final Color primary;
+  final Color secondary;
   final BgPattern pattern;
   final bool dark;
 
@@ -71,77 +80,37 @@ class _PatternPainter extends CustomPainter {
       case BgPattern.bars:
         _bars(canvas, size);
       case BgPattern.grid:
-        _grid(canvas, size);
       case BgPattern.circuit:
-        _circuit(canvas, size);
+        _aurora(canvas, size);
     }
   }
 
-  // From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/curvy-earwig-79
-  // MIT License, Copyright (c) adamgiebl (Adam Giebl)
-  //
-  // A 55 px tile with two thin lines (at 25 % and 75 %) in each direction,
-  // rgba(114, 114, 114, .3), on #191a1a. The source is dark only; in light
-  // mode the page colour is used instead of #191a1a so the lines stay faint.
-  void _grid(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size,
-        Paint()..color = dark ? const Color(0xFF191A1A) : base);
-    const tile = 55.0;
-    final path = Path();
-    for (var x = 0.0; x < size.width + tile; x += tile) {
-      for (final o in const [tile * .25, tile * .75]) {
-        path
-          ..moveTo(x + o, 0)
-          ..lineTo(x + o, size.height);
-      }
-    }
-    for (var y = 0.0; y < size.height + tile; y += tile) {
-      for (final o in const [tile * .25, tile * .75]) {
-        path
-          ..moveTo(0, y + o)
-          ..lineTo(size.width, y + o);
-      }
-    }
-    canvas.drawPath(
-        path,
+  // Soft "aurora": the page colour with two blurred glows in the theme's
+  // accent colours (top right, bottom left) and a very faint dot grid. It is
+  // calm enough to sit behind cards and text in both light and dark themes.
+  void _aurora(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = base);
+    void glow(Offset c, double r, Color color, double alpha) {
+      canvas.drawRect(
+        rect,
         Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = const Color(0x4D727272));
-  }
+          ..shader = RadialGradient(colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: 0),
+          ]).createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
 
-  // From Uiverse.io by Gautammsharma - https://uiverse.io/Gautammsharma/brown-badger-26
-  // MIT License, Copyright (c) Gautammsharma (Gautam Sharma)
-  //
-  // A 40 px tile: a line every 20 px in both directions
-  // (rgba(75, 85, 99, .08)) and 2 px dots (rgba(55, 65, 81, .12)) at
-  // (20, 20) and (40, 40) of each tile. The source is white; in dark mode the
-  // same drawing is made in white at the same faintness.
-  void _circuit(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = base);
-    final lineColor = dark ? const Color(0x0DFFFFFF) : const Color(0x144B5563);
-    final dotColor = dark ? const Color(0x1AFFFFFF) : const Color(0x1F374151);
-    final lines = Path();
-    for (var x = 19.5; x < size.width + 20; x += 20) {
-      lines
-        ..moveTo(x, 0)
-        ..lineTo(x, size.height);
-    }
-    for (var y = 0.5; y < size.height + 20; y += 20) {
-      lines
-        ..moveTo(0, y)
-        ..lineTo(size.width, y);
-    }
-    canvas.drawPath(
-        lines,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = lineColor);
+    final r = size.longestSide * .62;
+    glow(Offset(size.width * .95, size.height * .02), r, primary,
+        dark ? .22 : .16);
+    glow(Offset(size.width * .02, size.height * .98), r * .9, secondary,
+        dark ? .16 : .12);
     final dots = <Offset>[];
-    for (var j = 0; j * 20.0 < size.height + 20; j++) {
-      for (var i = 0; i * 20.0 < size.width + 20; i++) {
-        if ((i - j).isEven) dots.add(Offset(i * 20.0, j * 20.0));
+    for (var y = 14.0; y < size.height; y += 26) {
+      for (var x = 14.0; x < size.width; x += 26) {
+        dots.add(Offset(x, y));
       }
     }
     canvas.drawPoints(
@@ -149,8 +118,9 @@ class _PatternPainter extends CustomPainter {
         dots,
         Paint()
           ..strokeCap = StrokeCap.round
-          ..strokeWidth = 4
-          ..color = dotColor);
+          ..strokeWidth = 1.6
+          ..color =
+              (dark ? Colors.white : Colors.black).withValues(alpha: .05));
   }
 
   // From Uiverse.io by om_6153 - https://uiverse.io/om_6153/afraid-shrimp-27
@@ -257,5 +227,9 @@ class _PatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PatternPainter old) =>
-      old.pattern != pattern || old.dark != dark || old.base != base;
+      old.pattern != pattern ||
+      old.dark != dark ||
+      old.base != base ||
+      old.primary != primary ||
+      old.secondary != secondary;
 }
