@@ -25,6 +25,7 @@ import '../services/payment_chart_data.dart';
 import '../services/slip_image_store.dart';
 import '../services/slip_inbox_service.dart';
 import '../onboarding/slip_preview.dart';
+import '../onboarding/slip_import_screen.dart';
 import '../services/smart_memory_service.dart';
 import '../services/slip_reader_service.dart';
 import '../services/slip_ocr_parser.dart';
@@ -434,6 +435,27 @@ class _DashboardScreenState extends State<DashboardScreen>
   String get _slipDraftCategory => _categoryIcons.containsKey('ไม่ระบุ')
       ? 'ไม่ระบุ'
       : _categoryIcons.keys.first;
+
+  /// The slip page: pick, check and save slips in three big steps, with
+  /// the reading progress shown step by step. Slips still waiting in the
+  /// older inbox are one tap away from there.
+  Future<void> _openSlipPage() async {
+    var pending = 0;
+    try {
+      pending = (await _slipInbox.loadDrafts()).length;
+    } catch (_) {}
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (pageContext) => SlipImportScreen(
+        pendingInbox: pending,
+        onOpenInbox: () {
+          Navigator.of(pageContext).pop();
+          _showSlipInboxSheet();
+        },
+      ),
+    ));
+    if (mounted) await _loadCustomSettings();
+  }
 
   Future<void> _showSlipInboxSheet() async {
     if (!mounted || _isSlipInboxOpen) return;
@@ -5676,7 +5698,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             FloatingActionButton(
                               heroTag: 'addFromSlipFab',
                               tooltip: T.get('scanSlip'),
-                              onPressed: _showSlipInboxSheet,
+                              onPressed: _openSlipPage,
                               child: const Icon(Icons.document_scanner_rounded),
                             ),
                             const SizedBox(height: 12),

@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../main.dart' show languageNotifier;
 import '../models/payment_account.dart';
 import '../models/transaction_model.dart';
 import '../services/balance_fill_service.dart';
@@ -26,7 +27,6 @@ import '../services/slip_reader_service.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
-import '../widgets/pen_writing_loader.dart';
 import 'onboarding_config.dart';
 import 'onboarding_state.dart';
 import 'slip_preview.dart';
@@ -70,6 +70,12 @@ class _Item {
   bool get skipped =>
       plan.status == SlipStatus.duplicate || plan.status == SlipStatus.notSlip;
 }
+
+/// Which slips the results list shows.
+enum _Filter { all, ready, review, skipped }
+
+/// How the results are put into folders.
+enum _GroupBy { bank, month }
 
 /// Which photos to scan for slips.
 enum ScanRange { today, week, month, thisMonth, custom, all }
@@ -136,7 +142,14 @@ class SlipImportScreen extends StatefulWidget {
     this.onClose,
     this.onResult,
     this.forAccount,
+    this.pendingInbox = 0,
+    this.onOpenInbox,
   });
+
+  /// Slips waiting in the older slip inbox; a tile opens it with
+  /// [onOpenInbox].
+  final int pendingInbox;
+  final VoidCallback? onOpenInbox;
   final bool autoScanEnabled;
 
   /// Opened from one account ("upload this account's slips"): every slip is
@@ -178,6 +191,16 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   int _done = 0;
   bool _cancelRead = false;
   ScanRange _range = ScanRange.week;
+
+  /// Looking through the phone's photos before reading starts.
+  bool _finding = false;
+  int _foundPhotos = 0;
+
+  /// How the photos were chosen, for the status steps.
+  bool _fromScan = false;
+  DateTime? _readStart;
+  _Filter _filter = _Filter.all;
+  _GroupBy _groupBy = _GroupBy.bank;
   DateTimeRange? _customRange;
   String? _scanNote;
   int _total = 0;
@@ -284,6 +307,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       _done = 0;
       _total = total;
       _error = null;
+      _readStart = DateTime.now();
+      _filter = _Filter.all;
     });
     _pub();
     for (var i = 0; i < total; i++) {
@@ -379,9 +404,17 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   }
 
   Future<void> _pickGallery() async {
-    final picked = await ImagePicker().pickMultiImage(limit: 20);
+    final picked = await ImagePicker().pickMultiImage(limit: 50);
     if (picked.isEmpty) return;
+    _fromScan = false;
     await _processPaths([for (final x in picked) (x.path, null)]);
+  }
+
+  Future<void> _takePhoto() async {
+    final shot = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (shot == null) return;
+    _fromScan = false;
+    await _processPaths([(shot.path, DateTime.now())]);
   }
 
   DateTimeRange? _rangeBounds() {
@@ -441,6 +474,20 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       return;
     }
     final bounds = _rangeBounds();
+    setState(() {
+      _finding = true;
+      _foundPhotos = 0;
+      _fromScan = true;
+      _scanNote = null;
+    });
+    try {
+      await _findAndRead(bounds);
+    } finally {
+      if (mounted && _finding) setState(() => _finding = false);
+    }
+  }
+
+  Future<void> _findAndRead(DateTimeRange? bounds) async {
     final paths = await PhotoManager.getAssetPathList(
       type: RequestType.image,
       onlyAll: true,
@@ -469,8 +516,9 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       for (final a in chunk) {
         if (a.height > a.width) tall.add(a);
       }
+      if (mounted) setState(() => _foundPhotos = tall.length);
     }
-    if (mounted) setState(() => _scanNote = null);
+    if (mounted) setState(() => _finding = false);
     if (tall.isEmpty) {
       if (mounted) setState(() => _scanNote = T.get('obScanNone'));
       return;
@@ -1247,7 +1295,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: tint)),
+                      fontSize: 13, fontWeight: FontWeight.w600, color: tint)),
             ),
           ]),
         );
@@ -1272,7 +1320,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SlipThumb(path: item.imagePath, bank: p.issuerBank, size: 56),
+                SlipThumb(path: item.imagePath, bank: p.issuerBank, size: 64),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1284,7 +1332,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                             : Money.format(item.amountSatang!,
                                 withSymbol: true),
                         style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800),
+                            fontSize: 23, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 3),
                       Row(children: [
@@ -1296,7 +1344,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 12.5, color: scheme.onSurfaceVariant),
+                                fontSize: 14, color: scheme.onSurfaceVariant),
                           ),
                         ),
                       ]),
@@ -1318,12 +1366,15 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                 ),
                 if (!item.skipped)
                   Column(children: [
-                    Checkbox(
-                      value: item.selected,
-                      onChanged: item.amountSatang == null
-                          ? null
-                          : (v) => setState(() => item.selected = v ?? false),
-                    ),
+                    Transform.scale(
+                        scale: 1.3,
+                        child: Checkbox(
+                          value: item.selected,
+                          onChanged: item.amountSatang == null
+                              ? null
+                              : (v) =>
+                                  setState(() => item.selected = v ?? false),
+                        )),
                     IconButton(
                       tooltip: T.get('obEdit'),
                       visualDensity: VisualDensity.compact,
@@ -1407,177 +1458,577 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     );
   }
 
-  /// Counts and bulk actions above the folders, so many slips can be handled
-  /// at once: select every slip that is ready, or clear the selection.
-  Widget _summaryBar() {
+  // ---- results -------------------------------------------------------
+
+  bool _isReady(_Item i) =>
+      !i.skipped &&
+      i.amountSatang != null &&
+      (i.plan.status == SlipStatus.ready || i.edited);
+
+  bool _inFilter(_Item i) => switch (_filter) {
+        _Filter.all => true,
+        _Filter.ready => _isReady(i),
+        _Filter.review => !i.skipped && !_isReady(i),
+        _Filter.skipped => i.skipped,
+      };
+
+  /// The three steps on top: pick, check, save.
+  Widget _stepper(int current) {
     final scheme = Theme.of(context).colorScheme;
-    final live = _items.where((i) => !i.skipped).toList();
-    if (live.isEmpty) return const SizedBox.shrink();
-    final ready = live
-        .where((i) =>
-            i.amountSatang != null &&
-            (i.plan.status == SlipStatus.ready || i.edited))
-        .toList();
-    final review = live.length - ready.length;
-    final picked = live.where((i) => i.selected).length;
-    Widget count(IconData icon, String text, Color tint) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: tint),
-            const SizedBox(width: 4),
-            Text(text,
-                style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700, color: tint)),
-          ],
-        );
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-        child: Row(
-          children: [
+    final labels = [T.get('slipStep1'), T.get('slipStep2'), T.get('slipStep3')];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(children: [
+        for (var i = 0; i < 3; i++) ...[
+          Expanded(
+            child: Column(children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i + 1 <= current
+                      ? scheme.primary
+                      : scheme.surfaceContainerHighest,
+                  border: i + 1 == current
+                      ? Border.all(
+                          color: scheme.primary.withValues(alpha: .3), width: 5)
+                      : null,
+                ),
+                child: Center(
+                  child: i + 1 < current
+                      ? Icon(Icons.check_rounded, color: scheme.onPrimary)
+                      : Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: i + 1 == current
+                                  ? scheme.onPrimary
+                                  : scheme.onSurfaceVariant)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(labels[i],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          i + 1 == current ? FontWeight.w800 : FontWeight.w500,
+                      color: i + 1 <= current
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant)),
+            ]),
+          ),
+          if (i < 2)
             Expanded(
-              child: Wrap(spacing: 14, runSpacing: 4, children: [
-                count(Icons.check_circle_outline_rounded, '${ready.length}',
-                    scheme.primary),
-                if (review > 0)
-                  count(Icons.error_outline_rounded, '$review',
-                      Colors.orange.shade800),
-              ]),
+              child: Container(
+                height: 3,
+                margin: const EdgeInsets.only(bottom: 26),
+                decoration: BoxDecoration(
+                  color: i + 1 < current
+                      ? scheme.primary
+                      : scheme.outlineVariant.withValues(alpha: .6),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            IconButton(
-              tooltip: T.get('obSelectReady'),
-              onPressed: ready.isEmpty
-                  ? null
-                  : () => setState(() {
-                        for (final i in live) {
-                          i.selected = ready.contains(i);
-                        }
-                      }),
-              icon: const Icon(Icons.done_all_rounded),
+        ],
+      ]),
+    );
+  }
+
+  /// A big, plainly labelled button for picking slips.
+  Widget _bigAction(IconData icon, String title, String desc, Color tint,
+      VoidCallback? onTap) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 88),
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border:
+                  Border.all(color: tint.withValues(alpha: .35), width: 1.5),
             ),
-            IconButton(
-              tooltip: T.get('obClearSelection'),
-              onPressed: picked == 0
-                  ? null
-                  : () => setState(() {
-                        for (final i in live) {
-                          i.selected = false;
-                        }
-                      }),
-              icon: const Icon(Icons.deselect_rounded),
-            ),
-          ],
+            child: Row(children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, color: tint, size: 30),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(desc,
+                        style: TextStyle(
+                            fontSize: 14, color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded,
+                  size: 30, color: scheme.onSurfaceVariant),
+            ]),
+          ),
         ),
       ),
     );
   }
 
-  /// Read slips grouped into one folder per bank/app, biggest first;
-  /// skipped items and non-slips share the last folder.
+  /// Compact pick buttons once slips are on screen.
+  Widget _addMoreRow(bool busy) {
+    Widget b(IconData icon, String label, VoidCallback onTap) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18)),
+              ),
+              onPressed: busy ? null : onTap,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 24),
+                const SizedBox(height: 4),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13)),
+              ]),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(children: [
+        b(Icons.photo_library_rounded, T.get('slipShortPick'), _pickGallery),
+        b(Icons.photo_camera_rounded, T.get('slipShortCamera'), _takePhoto),
+        b(Icons.manage_search_rounded, T.get('slipShortScan'),
+            () => setState(() => _scanOpen = !_scanOpen)),
+      ]),
+    );
+  }
+
+  /// Four big counters that also filter the list.
+  Widget _overview() {
+    final scheme = Theme.of(context).colorScheme;
+    final ready = _items.where(_isReady).length;
+    final review = _items.where((i) => !i.skipped && !_isReady(i)).length;
+    final skipped = _items.where((i) => i.skipped).length;
+    Widget tile(_Filter f, int n, String label, IconData icon, Color tint) {
+      final on = _filter == f;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Material(
+            color: on ? tint : tint.withValues(alpha: .1),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => setState(() => _filter = f),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                child: Column(children: [
+                  Icon(icon, size: 20, color: on ? Colors.white : tint),
+                  Text('$n',
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: on ? Colors.white : tint)),
+                  Text(label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.15,
+                          fontWeight: FontWeight.w600,
+                          color: on ? Colors.white : scheme.onSurface)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          tile(_Filter.ready, ready, T.get('slipCountReady'),
+              Icons.check_circle_rounded, const Color(0xFF1FA463)),
+          tile(_Filter.review, review, T.get('slipCountReview'),
+              Icons.error_rounded, Colors.orange.shade800),
+          tile(_Filter.skipped, skipped, T.get('slipCountSkipped'),
+              Icons.block_rounded, scheme.outline),
+          tile(_Filter.all, _items.length, T.get('slipCountAll'),
+              Icons.receipt_long_rounded, scheme.primary),
+        ]),
+      ),
+    );
+  }
+
+  /// Read slips in folders: one per bank/app (or per month), biggest first;
+  /// skipped items share the last folder. Each folder can select all its
+  /// slips at once, so a thousand slips are handled a folder at a time.
   List<Widget> _folders() {
-    const skippedKey = ' skipped';
-    const otherKey = ' other';
+    const skippedKey = ' skipped';
+    const otherKey = ' other';
     final groups = <String, List<_Item>>{};
-    for (final item in _items) {
-      final key =
-          item.skipped ? skippedKey : (item.plan.issuerBank ?? otherKey);
+    for (final item in _items.where(_inFilter)) {
+      final key = item.skipped
+          ? skippedKey
+          : _groupBy == _GroupBy.month
+              ? DateFormat('yyyy-MM').format(item.at)
+              : (item.plan.issuerBank ?? otherKey);
       groups.putIfAbsent(key, () => []).add(item);
+    }
+    if (groups.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28),
+          child: Center(child: Text(T.get('slipNoneInFilter'))),
+        )
+      ];
     }
     final keys = groups.keys.toList()
       ..sort((a, b) {
         if (a == skippedKey) return 1;
         if (b == skippedKey) return -1;
+        if (_groupBy == _GroupBy.month) return b.compareTo(a);
         return groups[b]!.length.compareTo(groups[a]!.length);
       });
     final scheme = Theme.of(context).colorScheme;
+    final locale = languageNotifier.value == 'en' ? 'en' : 'th';
+    String title(String key) {
+      if (key == skippedKey) return T.get('obFolderSkipped');
+      if (key == otherKey) return T.get('obFolderOther');
+      if (_groupBy == _GroupBy.month) {
+        final d = DateTime.tryParse('$key-01');
+        return d == null ? key : DateFormat('MMMM y', locale).format(d);
+      }
+      return key;
+    }
+
     return [
       for (final key in keys)
-        Card(
-          clipBehavior: Clip.antiAlias,
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              key: PageStorageKey('folder-$key'),
-              initiallyExpanded: key != skippedKey && groups[key]!.length <= 10,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-              leading: CircleAvatar(
-                backgroundColor: key == skippedKey || key == otherKey
-                    ? scheme.surfaceContainerHighest
-                    : accountColor(PaymentAccountType.bank, key)
-                        .withValues(alpha: .18),
-                child: Icon(
-                  key == skippedKey
-                      ? Icons.block_rounded
-                      : key == otherKey
-                          ? Icons.folder_rounded
-                          : Icons.folder_open_rounded,
-                  color: key == skippedKey || key == otherKey
-                      ? scheme.onSurfaceVariant
-                      : accountColor(PaymentAccountType.bank, key),
+        Builder(builder: (context) {
+          final items = groups[key]!;
+          final pickable = [
+            for (final i in items)
+              if (!i.skipped && i.amountSatang != null) i
+          ];
+          final picked = pickable.where((i) => i.selected).length;
+          final small = key != skippedKey && items.length <= 10;
+          final tint = key == skippedKey || key == otherKey
+              ? scheme.onSurfaceVariant
+              : _groupBy == _GroupBy.month
+                  ? scheme.primary
+                  : accountColor(PaymentAccountType.bank, key);
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Theme(
+              data:
+                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: PageStorageKey('folder-${_groupBy.name}-$key'),
+                initiallyExpanded: small,
+                tilePadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: .15),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    key == skippedKey
+                        ? Icons.block_rounded
+                        : _groupBy == _GroupBy.month
+                            ? Icons.calendar_month_rounded
+                            : key == otherKey
+                                ? Icons.folder_rounded
+                                : Icons.account_balance_rounded,
+                    color: tint,
+                  ),
                 ),
-              ),
-              title: Text(
-                key == skippedKey
-                    ? T.get('obFolderSkipped')
-                    : key == otherKey
-                        ? T.get('obFolderOther')
-                        : key,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${groups[key]!.length} ${T.get('obFolderCount')}'
-                '${key == skippedKey ? '' : ' · ${Money.format(groups[key]!.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
-              ),
-              childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              onExpansionChanged: (v) => setState(
-                  () => v ? _openFolders.add(key) : _openFolders.remove(key)),
-              // Closed folders build nothing; open ones page in 25 at a
-              // time so a thousand slips never mount at once.
-              children: !_openFolders.contains(key) &&
-                      !(key != skippedKey && groups[key]!.length <= 10)
-                  ? const []
-                  : [
-                      for (final item
-                          in groups[key]!.take(_folderShown[key] ?? 25))
-                        _card(item),
-                      if (groups[key]!.length > (_folderShown[key] ?? 25))
-                        TextButton.icon(
-                          onPressed: () => setState(() => _folderShown[key] =
-                              (_folderShown[key] ?? 25) + 25),
-                          icon: const Icon(Icons.expand_more_rounded),
-                          label: Text(
-                              '${groups[key]!.length - (_folderShown[key] ?? 25)}'),
+                title: Text(title(key),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                  '${items.length} ${T.get('obFolderCount')}'
+                  '${key == skippedKey ? '' : ' · ${Money.format(items.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                trailing: pickable.isEmpty
+                    ? null
+                    : Tooltip(
+                        message: T.get('slipSelectFolder'),
+                        child: Transform.scale(
+                          scale: 1.25,
+                          child: Checkbox(
+                            tristate: true,
+                            value: picked == 0
+                                ? false
+                                : picked == pickable.length
+                                    ? true
+                                    : null,
+                            onChanged: (_) => setState(() {
+                              final all = picked != pickable.length;
+                              for (final i in pickable) {
+                                i.selected = all;
+                              }
+                            }),
+                          ),
                         ),
-                    ],
+                      ),
+                childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                onExpansionChanged: (v) => setState(
+                    () => v ? _openFolders.add(key) : _openFolders.remove(key)),
+                // Closed folders build nothing; open ones page in 25 at a
+                // time so a thousand slips never mount at once.
+                children: !_openFolders.contains(key) && !small
+                    ? const []
+                    : [
+                        for (final item in items.take(_folderShown[key] ?? 25))
+                          _card(item),
+                        if (items.length > (_folderShown[key] ?? 25))
+                          TextButton.icon(
+                            onPressed: () => setState(() => _folderShown[key] =
+                                (_folderShown[key] ?? 25) + 25),
+                            icon: const Icon(Icons.expand_more_rounded),
+                            label: Text(
+                                '${items.length - (_folderShown[key] ?? 25)}'),
+                          ),
+                      ],
+              ),
             ),
-          ),
-        ),
+          );
+        }),
     ];
   }
 
-  Widget _loaderWithCancel(Widget loader) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          loader,
-          if (widget.onNext != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: widget.onNext,
-              icon: const Icon(Icons.arrow_forward_rounded),
-              label: Text(T.get('obNext')),
-            ),
-          ],
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed:
-                _cancelRead ? null : () => setState(() => _cancelRead = true),
-            icon: const Icon(Icons.stop_circle_rounded),
-            label: Text(T.get('obStopReading')),
+  // ---- reading status ------------------------------------------------
+
+  String? _eta() {
+    final start = _readStart;
+    if (start == null || _done < 3 || _done >= _total) return null;
+    final per = DateTime.now().difference(start).inMilliseconds / _done;
+    final left = Duration(milliseconds: (per * (_total - _done)).round());
+    final text = left.inMinutes >= 1
+        ? T.get('slipMinutes').replaceAll('{n}', '${left.inMinutes + 1}')
+        : T.get('slipSeconds').replaceAll('{n}', '${left.inSeconds + 1}');
+    return T.get('slipEta').replaceAll('{t}', text);
+  }
+
+  /// What the reader is doing right now, step by step, with live counts.
+  Widget _readingPanel() {
+    final scheme = Theme.of(context).colorScheme;
+    final fraction = _finding || _total == 0 ? null : _done / _total;
+    final ready = _items.where(_isReady).length;
+    final review = _items.where((i) => !i.skipped && !_isReady(i)).length;
+    final skipped = _items.where((i) => i.skipped).length;
+    final banks = <String, int>{};
+    for (final i in _items) {
+      if (i.skipped) continue;
+      final b = i.plan.issuerBank ?? T.get('obFolderOther');
+      banks[b] = (banks[b] ?? 0) + 1;
+    }
+    final topBanks = banks.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final eta = _eta();
+    final readDone = !_finding && _done >= _total;
+
+    // state: 0 waiting, 1 working, 2 done
+    Widget step(int state, IconData icon, String title, String? detail) {
+      final color = state == 2
+          ? const Color(0xFF1FA463)
+          : state == 1
+              ? scheme.primary
+              : scheme.outline;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(children: [
+          SizedBox(
+            width: 34,
+            height: 34,
+            child: state == 1
+                ? Padding(
+                    padding: const EdgeInsets.all(5),
+                    child:
+                        CircularProgressIndicator(strokeWidth: 3, color: color),
+                  )
+                : Icon(
+                    state == 2
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: color,
+                    size: 28),
           ),
-        ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(icon, size: 18, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(title,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight:
+                                state == 1 ? FontWeight.w800 : FontWeight.w600,
+                            color: state == 0
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface)),
+                  ),
+                ]),
+                if (detail != null)
+                  Text(detail,
+                      style: TextStyle(
+                          fontSize: 14, color: scheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ]),
       );
+    }
+
+    Widget counter(String label, int n, Color tint) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text('$label  $n',
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w800, color: tint)),
+        );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      children: [
+        _stepper(1),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _finding
+                      ? T.get('slipPhaseFind')
+                      : '${T.get('obReadingSlips')}  $_done / $_total',
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child:
+                      LinearProgressIndicator(value: fraction, minHeight: 14),
+                ),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Text(fraction == null ? '' : '${(fraction * 100).round()}%',
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w800)),
+                  const Spacer(),
+                  if (eta != null)
+                    Text(eta,
+                        style: TextStyle(
+                            fontSize: 14, color: scheme.onSurfaceVariant)),
+                ]),
+                const Divider(height: 24),
+                step(
+                    _finding ? 1 : 2,
+                    _fromScan
+                        ? Icons.photo_library_rounded
+                        : Icons.touch_app_rounded,
+                    _fromScan ? T.get('slipPhaseFind') : T.get('slipStep1'),
+                    _finding
+                        ? T
+                            .get('slipPhaseFindNow')
+                            .replaceAll('{n}', '$_foundPhotos')
+                        : T
+                            .get(_fromScan
+                                ? 'slipPhaseFindDone'
+                                : 'slipPhasePicked')
+                            .replaceAll('{n}', '$_total')),
+                step(
+                    _finding ? 0 : (readDone ? 2 : 1),
+                    Icons.text_snippet_rounded,
+                    T.get('slipPhaseRead'),
+                    _finding ? null : '$_done / $_total'),
+                step(
+                    _finding ? 0 : (readDone ? 2 : 1),
+                    Icons.account_tree_rounded,
+                    T.get('slipPhaseCheck'),
+                    topBanks.isEmpty
+                        ? null
+                        : topBanks
+                            .take(5)
+                            .map((e) => '${e.key} ${e.value}')
+                            .join(' · ')),
+                step(0, Icons.fact_check_rounded, T.get('slipPhaseWait'), null),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          counter(T.get('slipCountReady'), ready, const Color(0xFF1FA463)),
+          counter(T.get('slipCountReview'), review, Colors.orange.shade800),
+          if (skipped > 0)
+            counter(T.get('slipCountSkipped'), skipped, scheme.outline),
+          if (_failed > 0)
+            counter(T.get('slipCountFailed'), _failed, scheme.error),
+        ]),
+        const SizedBox(height: 20),
+        if (widget.onNext != null && !_finding) ...[
+          FilledButton.icon(
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+            onPressed: widget.onNext,
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: Text(T.get('slipKeepReading')),
+          ),
+          const SizedBox(height: 10),
+        ],
+        OutlinedButton.icon(
+          style:
+              OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+          onPressed: _cancelRead || _finding
+              ? null
+              : () => setState(() => _cancelRead = true),
+          icon: const Icon(Icons.stop_circle_rounded),
+          label: Text(T.get('slipStopKeep')),
+        ),
+      ],
+    );
+  }
 
   String _rangeLabel(ScanRange r) => switch (r) {
         ScanRange.today => T.get('obRangeToday'),
@@ -1593,30 +2044,34 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   Widget _scanCard(bool busy) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
+      margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(Icons.document_scanner_rounded, color: scheme.primary),
+              Icon(Icons.manage_search_rounded, color: scheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(T.get('obScanTitle'),
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+                        fontSize: 17, fontWeight: FontWeight.w800)),
               ),
             ]),
             const SizedBox(height: 4),
             Text(T.get('obScanHint'),
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 10),
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 8,
               children: [
                 for (final r in ScanRange.values)
                   ChoiceChip(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    labelStyle: const TextStyle(fontSize: 15),
                     label: Text(_rangeLabel(r)),
                     selected: _range == r,
                     onSelected: busy
@@ -1631,9 +2086,10 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
+              height: 54,
               child: FilledButton.icon(
                 onPressed: busy
                     ? null
@@ -1642,13 +2098,14 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         _scanPhotos();
                       },
                 icon: const Icon(Icons.search_rounded),
-                label: Text(T.get('obScanStart')),
+                label: Text(T.get('obScanStart'),
+                    style: const TextStyle(fontSize: 16)),
               ),
             ),
             if (_scanNote != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_scanNote!, style: const TextStyle(fontSize: 12)),
+                child: Text(_scanNote!, style: const TextStyle(fontSize: 14)),
               ),
           ],
         ),
@@ -1656,12 +2113,124 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     );
   }
 
+  Widget _notice(IconData icon, String text, Color tint, {Widget? action}) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: BoxDecoration(
+          color: tint.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(children: [
+          Icon(icon, color: tint),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(text,
+                  style: TextStyle(
+                      fontSize: 14, color: tint, fontWeight: FontWeight.w600))),
+          if (action != null) action,
+        ]),
+      );
+
+  Widget _saveBar(ColorScheme scheme, int selectable) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: .08),
+                blurRadius: 16,
+                offset: const Offset(0, -4)),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 58,
+              child: FilledButton.icon(
+                onPressed: selectable == 0 || _saving ? null : _confirm,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Icon(Icons.save_rounded),
+                label: Text(
+                  selectable == 0
+                      ? T.get('slipNothingSelected')
+                      : T.get('slipSaveN').replaceAll('{n}', '$selectable'),
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+            if (widget.onNext != null)
+              TextButton.icon(
+                onPressed: _saving ? null : widget.onNext,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(T.get('obNext')),
+              ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final selectable = _items
         .where((i) => i.selected && !i.skipped && i.amountSatang != null)
         .length;
-    final busy = _reading || _saving || _loadFailed;
+    final busy = _reading || _saving || _loadFailed || _finding;
+    final hasItems = _items.isNotEmpty;
+    final forAccount = widget.forAccount;
+
+    final start = <Widget>[
+      _stepper(1),
+      _bigAction(Icons.photo_library_rounded, T.get('slipPickTitle'),
+          T.get('slipPickDesc'), scheme.primary, busy ? null : _pickGallery),
+      _bigAction(Icons.photo_camera_rounded, T.get('slipCameraTitle'),
+          T.get('slipCameraDesc'), Colors.teal, busy ? null : _takePhoto),
+      _bigAction(
+          Icons.manage_search_rounded,
+          T.get('slipScanTitle'),
+          T.get('slipScanDesc'),
+          Colors.deepPurple,
+          busy ? null : () => setState(() => _scanOpen = !_scanOpen)),
+      if (_scanOpen) _scanCard(busy),
+      if (_scanNote != null && !_scanOpen)
+        _notice(
+            Icons.info_outline_rounded, _scanNote!, scheme.onSurfaceVariant),
+    ];
+
+    final results = <Widget>[
+      _stepper(selectable > 0 ? 3 : 2),
+      _addMoreRow(busy),
+      if (_scanOpen) _scanCard(busy),
+      _overview(),
+      Text(T.get('slipTapToEdit'),
+          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 8),
+      SegmentedButton<_GroupBy>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+              value: _GroupBy.bank,
+              icon: const Icon(Icons.account_balance_rounded),
+              label: Text(T.get('slipGroupBank'))),
+          ButtonSegment(
+              value: _GroupBy.month,
+              icon: const Icon(Icons.calendar_month_rounded),
+              label: Text(T.get('slipGroupMonth'))),
+        ],
+        selected: {_groupBy},
+        onSelectionChanged: (v) => setState(() => _groupBy = v.first),
+      ),
+      const SizedBox(height: 12),
+      ..._folders(),
+    ];
+
     return PatternBackground(
         pattern: BgPattern.grid,
         child: Scaffold(
@@ -1681,129 +2250,66 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           body: SafeArea(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _reading
-                    ? Center(
-                        child: _loaderWithCancel(PenWritingLoader(
-                          label: T.get('obReadingSlips'),
-                          progress: _total == 0 ? null : _done / _total,
-                          detail: '$_done / $_total',
-                        )),
-                      )
+                : _reading || _finding
+                    ? _readingPanel()
                     : Column(
                         children: [
                           Expanded(
                             child: ListView(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                               children: [
-                                if (_items.isEmpty || _scanOpen) ...[
-                                  OutlinedButton.icon(
-                                    onPressed: busy ? null : _pickGallery,
-                                    icon:
-                                        const Icon(Icons.photo_library_rounded),
-                                    label:
-                                        ScrambleText(T.get('obGalleryImport')),
+                                if (forAccount != null)
+                                  _notice(
+                                      Icons.account_balance_wallet_rounded,
+                                      T.get('slipForAccount').replaceAll(
+                                          '{name}', forAccount.name),
+                                      scheme.primary),
+                                if (widget.pendingInbox > 0 &&
+                                    widget.onOpenInbox != null)
+                                  _notice(
+                                    Icons.inbox_rounded,
+                                    T.get('slipInboxPending').replaceAll(
+                                        '{n}', '${widget.pendingInbox}'),
+                                    Colors.orange.shade800,
+                                    action: IconButton(
+                                      onPressed: widget.onOpenInbox,
+                                      icon: const Icon(
+                                          Icons.chevron_right_rounded),
+                                    ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  _scanCard(busy),
-                                ] else
-                                  Row(children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: busy ? null : _pickGallery,
-                                        icon: const Icon(
-                                            Icons.photo_library_rounded),
-                                        label: Text(T.get('obGalleryShort'),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: FilledButton.tonalIcon(
-                                        onPressed: busy
-                                            ? null
-                                            : () => setState(
-                                                () => _scanOpen = true),
-                                        icon: const Icon(
-                                            Icons.document_scanner_rounded),
-                                        label: Text(T.get('obScanAgain'),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis),
-                                      ),
-                                    ),
-                                  ]),
                                 if (_error != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Row(children: [
-                                        Expanded(
-                                            child: ScrambleText(T.get(_error!),
-                                                style: TextStyle(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .error))),
-                                        if (_loadFailed)
-                                          TextButton(
+                                  _notice(Icons.error_outline_rounded,
+                                      T.get(_error!), scheme.error,
+                                      action: _loadFailed
+                                          ? TextButton(
                                               onPressed: _load,
-                                              child: ScrambleText(
-                                                  T.get('obRetry'))),
-                                      ]),
-                                    ),
-                                  ),
+                                              child: Text(T.get('obRetry')))
+                                          : null),
                                 if (!SlipReaderService.supported)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: ScrambleText(
-                                        T.get('slipOcrUnsupported')),
-                                  ),
-                                if (_items.isEmpty && !_reading)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 32),
-                                    child: Center(
-                                        child: ScrambleText(
-                                            T.get('obImportNone'))),
-                                  ),
+                                  _notice(
+                                      Icons.info_outline_rounded,
+                                      T.get('slipOcrUnsupported'),
+                                      scheme.error),
                                 if (_failed > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                        '${T.get('slipOcrFailed')}: $_failed'),
-                                  ),
-                                const SizedBox(height: 8),
-                                _summaryBar(),
-                                ..._folders(),
+                                  _notice(
+                                      Icons.broken_image_rounded,
+                                      '${T.get('slipOcrFailed')}: $_failed',
+                                      Colors.orange.shade800),
+                                ...hasItems ? results : start,
                               ],
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                            child: SizedBox(
-                              width: double.infinity,
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: selectable == 0 || _saving
-                                    ? null
-                                    : _confirm,
-                                child: _saving
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2.5))
-                                    : Text(
-                                        '${T.get('obImportSave')} ($selectable)'),
+                          if (hasItems)
+                            _saveBar(scheme, selectable)
+                          else if (widget.onNext != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TextButton.icon(
+                                onPressed: widget.onNext,
+                                icon: const Icon(Icons.arrow_forward_rounded,
+                                    size: 18),
+                                label: Text(T.get('obNext')),
                               ),
-                            ),
-                          ),
-                          if (widget.onNext != null)
-                            TextButton.icon(
-                              onPressed: _saving ? null : widget.onNext,
-                              icon: const Icon(Icons.arrow_forward_rounded,
-                                  size: 18),
-                              label: Text(T.get('obNext')),
                             ),
                         ],
                       ),
