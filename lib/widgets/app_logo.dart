@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// The app logo: assets/Logo.png (a white head with grey shading) drawn
-/// directly, with no tile, plate or glow behind it. It is multiplied with the
-/// theme's accent colour so it stays visible on light and dark pages while
-/// keeping its shading.
+/// The app logo: assets/LogoStone.png (the stone head on its own stone-grey
+/// plate), the same picture as the launcher icon, with rounded corners.
 class AppLogo extends StatelessWidget {
-  static const assetName = 'assets/Logo.png';
+  static const assetName = 'assets/LogoStone.png';
 
   const AppLogo({
     super.key,
@@ -18,15 +16,16 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      assetName,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      color: Theme.of(context).colorScheme.primary,
-      colorBlendMode: BlendMode.modulate,
-      semanticLabel: semanticLabel,
-      excludeFromSemantics: semanticLabel == null,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .24),
+      child: Image.asset(
+        assetName,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        semanticLabel: semanticLabel,
+        excludeFromSemantics: semanticLabel == null,
+      ),
     );
   }
 }

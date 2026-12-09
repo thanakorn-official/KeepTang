@@ -3,7 +3,7 @@
     "short_name": "KeepTang",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
+    "background_color": "#5A5B5D",
     "theme_color": "#007AFF",
     "description": "KeepTang (เก็บตัง) — แอปบันทึกรายรับ-รายจ่ายส่วนบุคคล",
     "orientation": "portrait-primary",
