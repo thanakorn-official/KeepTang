@@ -32,7 +32,6 @@ class PaymentsStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final payments = state.payments;
     return StepScaffold(
       pattern: BgPattern.grid,
@@ -48,18 +47,6 @@ class PaymentsStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (payments.isEmpty)
-            Card(
-              color: scheme.secondaryContainer.withValues(alpha: .5),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(children: [
-                  Icon(Icons.lightbulb_outline_rounded, color: scheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(child: ScrambleText(T.get('obPaymentsRecommend'))),
-                ]),
-              ),
-            ),
           for (final p in payments)
             AccountCard(
               type: p.type,

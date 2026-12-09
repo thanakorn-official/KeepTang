@@ -53,6 +53,8 @@ kotlin {
 
 dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    // FileProvider, for handing downloaded update APKs to the installer.
+    implementation("androidx.core:core:1.13.1")
 }
 
 flutter {

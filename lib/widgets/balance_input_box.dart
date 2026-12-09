@@ -273,17 +273,6 @@ class BalanceInputBox extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 10),
-          Row(children: [
-            Icon(Icons.info_outline_rounded,
-                size: 16, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(T.get('balBoxHelp'),
-                  style: TextStyle(
-                      fontSize: 12.5, color: scheme.onSurfaceVariant)),
-            ),
-          ]),
         ],
       ),
     );

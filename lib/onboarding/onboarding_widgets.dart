@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/payment_account.dart';
 import '../utils/l10n.dart';
 import '../widgets/glow_badge.dart';
+import '../widgets/page_hint.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
 
@@ -171,13 +172,11 @@ class StepScaffold extends StatelessWidget {
                                       ?.copyWith(
                                           fontWeight: FontWeight.w800,
                                           height: 1.15)),
-                              if (subtitle != null) ...[
-                                const SizedBox(height: 10),
-                                Text(subtitle!,
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                        height: 1.35)),
-                              ],
+                              // The step's one hint: a single short line
+                              // right under its title.
+                              if (subtitle != null)
+                                PageHint(subtitle!,
+                                    padding: const EdgeInsets.only(top: 10)),
                             ],
                           ),
                         ),
@@ -563,6 +562,7 @@ class AccountCard extends StatelessWidget {
     this.iconOverride,
     this.actions = const [],
     this.footer,
+    this.actionsKey,
   });
 
   /// Small line at the bottom of the card (for example the balance date).
@@ -570,6 +570,9 @@ class AccountCard extends StatelessWidget {
 
   /// Icon buttons shown at the card's top right, left to right.
   final List<Widget> actions;
+
+  /// Marks the row of buttons (a tour points at it).
+  final Key? actionsKey;
 
   /// Custom colour / icon chosen for this account.
   final Color? colorOverride;
@@ -588,6 +591,14 @@ class AccountCard extends StatelessWidget {
     final hsl = HSLColor.fromColor(base);
     final dark =
         hsl.withLightness((hsl.lightness - .16).clamp(0.0, 1.0)).toColor();
+    final buttons = [
+      ...actions,
+      if (onDelete != null)
+        CardAction(
+            icon: Icons.close_rounded,
+            tooltip: T.get('obDelete'),
+            onPressed: onDelete!),
+    ];
     return Semantics(
       button: onTap != null,
       label: '$name, $balanceText',
@@ -613,78 +624,101 @@ class AccountCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 8, 8),
-              child: Column(children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .2),
-                        shape: BoxShape.circle,
+              padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top line: icon, name and type on the left; the badge and
+                  // the buttons sit together in one row at the top right.
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(iconOverride ?? iconForAccountType(type),
+                            size: 22, color: Colors.white),
                       ),
-                      child: Icon(iconOverride ?? iconForAccountType(type),
-                          color: Colors.white),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700)),
+                            Text(
+                              [
+                                labelForAccountType(type),
+                                if (bank != null) bank!
+                              ].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(
-                            [labelForAccountType(type), if (bank != null) bank!]
-                                .join(' · '),
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: .8),
-                                fontSize: 12),
+                              style: TextStyle(
+                                  color: Colors.white.withValues(alpha: .8),
+                                  fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (badge != null)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .22),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(height: 10),
-                          Text(balanceText,
+                          child: Text(badge!,
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800)),
-                        ],
+                                  color: Colors.white, fontSize: 11)),
+                        ),
+                      if (buttons.isNotEmpty)
+                        Container(
+                          key: actionsKey,
+                          margin: const EdgeInsets.only(left: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: buttons),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // The balance always stays on one line: a long amount
+                  // shrinks to fit instead of wrapping.
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(balanceText,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800)),
                       ),
                     ),
-                    if (actions.isNotEmpty)
-                      Row(mainAxisSize: MainAxisSize.min, children: actions),
-                    if (badge != null)
-                      Container(
-                        margin: const EdgeInsets.only(right: 4),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .22),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(badge!,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 11)),
-                      ),
-                    if (onDelete != null)
-                      IconButton(
-                        tooltip: T.get('obDelete'),
-                        icon: const Icon(Icons.close_rounded,
-                            color: Colors.white),
-                        onPressed: onDelete,
-                      ),
-                  ],
-                ),
-                if (footer != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+                  ),
+                  if (footer != null) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
                       child: Text(footer!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -692,16 +726,43 @@ class AccountCard extends StatelessWidget {
                               color: Colors.white.withValues(alpha: .75),
                               fontSize: 11)),
                     ),
-                  )
-                else
-                  const SizedBox(height: 8),
-              ]),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A small white icon button for the row at an [AccountCard]'s top right.
+/// Compact, so four of them fit beside the name and the balance below
+/// never has to wrap.
+class CardAction extends StatelessWidget {
+  const CardAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        iconSize: 20,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        icon: Icon(icon, color: Colors.white),
+      );
 }
 
 /// Dashed "add" tile used under lists of cards.

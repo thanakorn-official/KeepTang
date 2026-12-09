@@ -11,11 +11,15 @@ import 'package:intl/intl.dart';
 import '../main.dart';
 import '../services/account_service.dart';
 import '../services/guest_service.dart';
+import 'about_screen.dart';
 import 'account_management_screen.dart';
+import '../widgets/app_logo.dart';
 import '../onboarding/payment_accounts_screen.dart';
 import '../onboarding/slip_settings_screen.dart';
 import '../utils/l10n.dart';
 import 'smart_memory_screen.dart';
+import '../widgets/coach_tour.dart';
+import '../widgets/page_hint.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
@@ -848,13 +852,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     fontSize: 16, fontWeight: FontWeight.w700)),
-                            if (locked)
-                              Text(T.get('categoryLockedHint'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: scheme.onSurfaceVariant)),
                           ],
                         ),
                       ),
@@ -911,10 +908,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 );
 
             final header = Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  PageHint(T.get('manageCategoriesHint')),
                   TextField(
                     controller: search,
                     onChanged: (_) => setModalState(() {}),
@@ -932,9 +930,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : null,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Container(
+                  SectionTitle(
+                    T.get('manageCategories'),
+                    padding: const EdgeInsets.fromLTRB(2, 14, 2, 2),
+                    trailing: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
@@ -951,15 +950,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontSize: 12),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(T.get('manageCategoriesHint'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 12, color: scheme.onSurfaceVariant)),
-                    ),
-                  ]),
+                  ),
                 ],
               ),
             );
@@ -1243,6 +1234,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         bottom: MediaQuery.of(context).padding.bottom + 24,
                       ),
                       children: [
+                        // The page's one hint, right under its title.
+                        PageHint(T.get('settingsHint')),
                         _buildSectionHeading('account'),
                         Card(
                           clipBehavior: Clip.antiAlias,
@@ -1280,7 +1273,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ListTile(
                                 leading: _lead(Icons.category_rounded),
                                 title: ScrambleText(T.get('manageCategories')),
-                                subtitle: _oneLine(T.get('setDescCategories')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: _openManageCategoriesScreen,
@@ -1289,7 +1281,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ListTile(
                                 leading: _lead(Icons.account_balance_rounded),
                                 title: ScrambleText(T.get('managePayments')),
-                                subtitle: _oneLine(T.get('setDescAccounts')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.of(context).push(
@@ -1302,7 +1293,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ListTile(
                                 leading: _lead(Icons.document_scanner_rounded),
                                 title: ScrambleText(T.get('obSettingsSlips')),
-                                subtitle: _oneLine(T.get('setDescSlips')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.of(context).push(
@@ -1315,7 +1305,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ListTile(
                                 leading: _lead(Icons.psychology_rounded),
                                 title: ScrambleText(T.get('smartMemory')),
-                                subtitle: _oneLine(T.get('setDescSmartMemory')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.of(context).push(
@@ -1328,7 +1317,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ListTile(
                                 leading: _lead(Icons.delete_outline_rounded),
                                 title: ScrambleText(T.get('trash')),
-                                subtitle: _oneLine(T.get('setDescTrash')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: _openTrash,
@@ -1376,24 +1364,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ],
                           ),
                         ),
+                        _buildSectionHeading('settingsHelp'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: _lead(Icons.school_rounded),
+                            title: ScrambleText(T.get('settingsTourAgain')),
+                            trailing: const Icon(Icons.replay_rounded),
+                            onTap: () async {
+                              await CoachTour.resetAll();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(
+                                          T.get('settingsTourAgainDone'))));
+                            },
+                          ),
+                        ),
                         _buildSectionHeading('about'),
                         Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  T.get('app_version').replaceAll(
-                                      '{version}', appBuildName ?? '—'),
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 8),
-                                ScrambleText(
-                                  T.get('about_desc'),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 6),
+                            leading: const AppLogo(size: 40),
+                            title: ScrambleText(T.get('aboutTitle')),
+                            subtitle: _oneLine(T
+                                .get('app_version')
+                                .replaceAll('{version}', appBuildName ?? '—')),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const AboutScreen()),
                             ),
                           ),
                         ),

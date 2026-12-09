@@ -14,6 +14,8 @@ import 'onboarding_state.dart';
 import 'onboarding_widgets.dart';
 import 'slip_import_screen.dart';
 import 'steps/payment_sheet.dart';
+import '../widgets/coach_tour.dart';
+import '../widgets/page_hint.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
 
@@ -38,10 +40,41 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   bool _loading = true;
   String? _error;
 
+  // What the page's first-run tour points at.
+  final _tourActionsKey = GlobalKey();
+  final _tourAddKey = GlobalKey();
+
+  /// The first card on screen (its buttons are what the tour shows).
+  PaymentAccount? get _firstShown {
+    for (final t in PaymentAccountType.values) {
+      for (final a in _accounts) {
+        if (a.type == t) return a;
+      }
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _load();
+    _load().then((_) {
+      if (!mounted) return;
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (!mounted) return;
+        CoachTour.maybeShow(context, id: 'accounts', steps: [
+          CoachStep(
+              target: _tourActionsKey,
+              icon: Icons.touch_app_rounded,
+              title: T.get('tourAccActionsTitle'),
+              text: T.get('tourAccActions')),
+          CoachStep(
+              target: _tourAddKey,
+              icon: Icons.add_card_rounded,
+              title: T.get('tourAccAddTitle'),
+              text: T.get('tourAccAdd')),
+        ]);
+      });
+    });
   }
 
   Future<void> _load() async {
@@ -449,10 +482,15 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           colorOverride: custom == null ? null : Color(custom),
           iconOverride: accountIconFromCode(_icons[a.name]),
           balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
-          footer:
-              '${T.get('obBalanceAsOf')} ${DateFormat('d MMM y HH:mm').format(a.referenceAt)}',
+          // An account whose history may be incomplete says so on its own
+          // card instead of in a note elsewhere on the page.
+          footer: '${T.get('obBalanceAsOf')} '
+              '${DateFormat('d MMM y HH:mm').format(a.referenceAt)}'
+              '${a.historyComplete ? '' : ' · ${T.get('obEstimated')}'}',
+          actionsKey: a.id == _firstShown?.id ? _tourActionsKey : null,
           onTap: () => _edit(a),
-          // Left to right: edit, history, delete (all inside the card).
+          // One row at the card's top right: upload slips, edit, history,
+          // delete.
           actions: [
             _cardIcon(Icons.upload_file_rounded, 'uploadSlipsForAccount',
                 () => _uploadSlips(a)),
@@ -468,11 +506,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     );
   }
 
-  Widget _cardIcon(IconData icon, String key, VoidCallback onTap) => IconButton(
-        tooltip: T.get(key),
-        onPressed: onTap,
-        icon: Icon(icon, color: Colors.white.withValues(alpha: .92)),
-      );
+  Widget _cardIcon(IconData icon, String key, VoidCallback onTap) =>
+      CardAction(icon: icon, tooltip: T.get(key), onPressed: onTap);
 
   @override
   Widget build(BuildContext context) {
@@ -483,6 +518,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
           floatingActionButton: FloatingActionButton.extended(
+            key: _tourAddKey,
             onPressed: _add,
             icon: const Icon(Icons.add_rounded),
             label: ScrambleText(T.get('obAddAccount')),
@@ -503,30 +539,10 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                             Center(child: ScrambleText(T.get('obNoAccounts'))),
                       )
                     else ...[
+                      // The page's one hint, right under its title.
+                      PageHint(T.get('obReorderHint')),
                       _summary(scheme),
-                      if (_accounts.any((a) => !a.historyComplete))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Row(children: [
-                            Icon(Icons.info_outline_rounded,
-                                size: 14, color: Colors.orange.shade800),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                  '${T.get('obEstimated')}: ${T.get('obEstimatedHint')}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12)),
-                            ),
-                          ]),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(T.get('obReorderHint'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall),
-                      ),
+                      const SizedBox(height: 4),
                     ],
                     for (final t in PaymentAccountType.values)
                       if (_accounts.any((a) => a.type == t)) ...[
@@ -568,12 +584,12 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                             title: Text(name,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
-                            subtitle: Text(
-                                _legacyBalances.containsKey(name)
-                                    ? '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}'
-                                    : T.get('obLegacyHint'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            subtitle: _legacyBalances.containsKey(name)
+                                ? Text(
+                                    '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis)
+                                : null,
                             trailing:
                                 const Icon(Icons.add_circle_outline_rounded),
                             onTap: () => _adopt(name),

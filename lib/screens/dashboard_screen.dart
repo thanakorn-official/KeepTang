@@ -5,6 +5,7 @@ import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -39,6 +40,9 @@ import '../widgets/scramble_text.dart';
 import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
 import '../widgets/account_credit_card.dart';
+import '../widgets/coach_tour.dart';
+import '../widgets/update_sheet.dart';
+import '../services/update_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen(
@@ -126,6 +130,104 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   String? _selectedChartCategory;
   String? _focusedCategoryAtPointerDown;
+
+  /// Which side the pie shows, picked by tapping the green (income) or red
+  /// (expense) total under it: null = the usual chart, otherwise only that
+  /// side's money, by category. Tapping the same total again clears it.
+  bool? _pieShowsExpense;
+
+  static const _incomeColor = Color(0xFF1FA463);
+  static const _expenseColor = Color(0xFFE5484D);
+
+  // What the first-run tour points at.
+  final _tourBalanceKey = GlobalKey();
+  final _tourChartKey = GlobalKey();
+  final _tourTotalsKey = GlobalKey();
+  final _tourFiltersKey = GlobalKey();
+  final _tourSlipKey = GlobalKey();
+  final _tourAddKey = GlobalKey();
+  final _tourSettingsKey = GlobalKey();
+  bool _tourQueued = false;
+  bool _tourCheckedOnce = false;
+
+  /// Once the page has its data and has settled, the main page's tour runs
+  /// (only the first time, or again after Settings asked for it).
+  void _queueTour() {
+    if (_tourQueued) return;
+    _tourQueued = true;
+    Future.delayed(const Duration(milliseconds: 1200), () async {
+      if (!mounted) return;
+      _tourQueued = false;
+      if (_chromeHidden.value) return;
+      await _showTour();
+      // A newer version on GitHub is offered once the tour is out of the
+      // way (quietly: at most every 12 hours, never a skipped version).
+      if (mounted) unawaited(_offerUpdate());
+    });
+  }
+
+  bool _updateOffered = false;
+
+  Future<void> _offerUpdate() async {
+    if (_updateOffered) return;
+    _updateOffered = true;
+    try {
+      final release = await UpdateService.newer(quiet: true);
+      if (release == null || !mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      await showUpdateSheet(context, release);
+    } catch (_) {
+      // No network or no release yet: try again next time.
+    }
+  }
+
+  Future<void> _showTour() {
+    return CoachTour.maybeShow(context, id: 'dashboard', steps: [
+      CoachStep(
+          target: _tourBalanceKey,
+          icon: Icons.account_balance_wallet_rounded,
+          title: T.get('tourDashBalanceTitle'),
+          text: T.get('tourDashBalance')),
+      CoachStep(
+          target: _tourChartKey,
+          icon: Icons.donut_large_rounded,
+          title: T.get('tourDashChartTitle'),
+          text: T.get('tourDashChart')),
+      CoachStep(
+          target: _tourTotalsKey,
+          icon: Icons.swap_vert_rounded,
+          title: T.get('tourDashTotalsTitle'),
+          text: T.get('tourDashTotals')),
+      CoachStep(
+          target: _tourFiltersKey,
+          icon: Icons.filter_list_rounded,
+          title: T.get('tourDashFiltersTitle'),
+          text: T.get('tourDashFilters')),
+      CoachStep(
+          target: _tourSlipKey,
+          icon: Icons.document_scanner_rounded,
+          title: T.get('tourDashSlipTitle'),
+          text: T.get('tourDashSlip')),
+      CoachStep(
+          target: _tourAddKey,
+          icon: Icons.add_rounded,
+          title: T.get('tourDashAddTitle'),
+          text: T.get('tourDashAdd')),
+      CoachStep(
+          target: _tourSettingsKey,
+          icon: Icons.settings_rounded,
+          title: T.get('tourDashSettingsTitle'),
+          text: T.get('tourDashSettings')),
+    ]);
+  }
+
+  void _togglePieSide(bool expense) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _pieShowsExpense = _pieShowsExpense == expense ? null : expense;
+      _selectedChartCategory = null;
+    });
+  }
 
   final Map<String, IconData> _categoryIcons = {
     'อาหาร': Icons.restaurant_rounded,
@@ -473,6 +575,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (pageContext) => SlipImportScreen(
+        showAutoScan: true,
         pendingInbox: pending,
         onOpenInbox: () {
           Navigator.of(pageContext).pop();
@@ -1518,6 +1621,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     required double selectedNet,
   }) {
     final width = MediaQuery.sizeOf(context).width;
+    // A tapped total narrows the pie to that side's money, by category.
+    final side = _pieShowsExpense;
+    final pieTransactions = side == null
+        ? chartTransactions
+        : chartTransactions.where((tx) => tx.isExpense == side).toList();
     // The sideways swipe needs twice the usual travel before it claims the
     // finger, so the page's own vertical scroll wins any slanted fling.
     return RawGestureDetector(
@@ -1546,10 +1654,11 @@ class _DashboardScreenState extends State<DashboardScreen>
           key: ValueKey<String>('overview-${paymentScope ?? 'all'}'),
           children: [
             const SizedBox(height: 24),
-            _buildPieChart(chartTransactions,
+            _buildPieChart(pieTransactions,
                 selectedNet: selectedNet,
-                byAccount: paymentScope == null,
+                byAccount: paymentScope == null && side == null,
                 scopeName: paymentScope,
+                showsExpense: side,
                 accountTransactions: accountTransactions),
             if (accountTransactions.isEmpty)
               Padding(
@@ -2017,61 +2126,96 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// One total under the pie. Tapping it narrows the pie to that side
+  /// (income or expense); the chosen total fills in, the other one fades.
   Widget _buildSummaryItem(
-      String title, double amount, Color color, IconData icon) {
+      String title, double amount, Color color, IconData icon,
+      {required bool expense}) {
     final colors = Theme.of(context).colorScheme;
+    final selected = _pieShowsExpense == expense;
+    final faded = _pieShowsExpense != null && !selected;
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-              color.withValues(alpha: .10), Theme.of(context).cardColor),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: .22)),
-          boxShadow: [
-            BoxShadow(
-                color: color.withValues(alpha: .16),
-                blurRadius: 16,
-                offset: const Offset(0, 6)),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 20, color: color),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 220),
+          opacity: faded ? .55 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                  color.withValues(alpha: selected ? .20 : .10),
+                  Theme.of(context).cardColor),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: selected ? color : color.withValues(alpha: .22)),
+              boxShadow: [
+                BoxShadow(
+                    color: color.withValues(alpha: selected ? .30 : .16),
+                    blurRadius: selected ? 20 : 16,
+                    offset: const Offset(0, 6)),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 12, color: colors.onSurfaceVariant)),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      NumberFormat('#,##0.00').format(amount),
-                      style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: color),
-                    ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _togglePieSide(expense),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Row(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color:
+                              selected ? color : color.withValues(alpha: .18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(selected ? Icons.donut_large_rounded : icon,
+                            size: 20, color: selected ? Colors.white : color),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: selected
+                                        ? color
+                                        : colors.onSurfaceVariant)),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                NumberFormat('#,##0.00').format(amount),
+                                style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: color),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -2093,12 +2237,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                       color: colors.onSurfaceVariant)),
             ),
           Row(
+            key: _tourTotalsKey,
             children: [
-              _buildSummaryItem(T.get('totalIncome'), income,
-                  const Color(0xFF1FA463), Icons.south_west_rounded),
+              _buildSummaryItem(T.get('totalIncome'), income, _incomeColor,
+                  Icons.south_west_rounded,
+                  expense: false),
               const SizedBox(width: 12),
-              _buildSummaryItem(T.get('totalExpense'), expense,
-                  const Color(0xFFE5484D), Icons.north_east_rounded),
+              _buildSummaryItem(T.get('totalExpense'), expense, _expenseColor,
+                  Icons.north_east_rounded,
+                  expense: true),
             ],
           ),
         ],
@@ -4299,8 +4446,12 @@ class _DashboardScreenState extends State<DashboardScreen>
     required double selectedNet,
     bool byAccount = false,
     String? scopeName,
+    bool? showsExpense,
     List<TransactionModel> accountTransactions = const [],
   }) {
+    final sideColor = showsExpense == null
+        ? null
+        : (showsExpense ? _expenseColor : _incomeColor);
     // The main page charts every account; a single account charts its
     // categories.
     Color colorOf(String key) =>
@@ -4399,8 +4550,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       // centre keeps showing the remaining balance.
       sections.add(
         PieChartSectionData(
-          color:
-              !byAccount && scopeName != null && accountTransactions.isNotEmpty
+          color: sideColor != null
+              ? sideColor.withValues(alpha: .25)
+              : !byAccount &&
+                      scopeName != null &&
+                      accountTransactions.isNotEmpty
                   ? _paymentColorOf(scopeName).withValues(alpha: .35)
                   : Theme.of(context).colorScheme.surfaceContainerHighest,
           value: 1,
@@ -4439,12 +4593,20 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           )
         : selectedCategory == null
-            ? (byAccount
+            ? (sideColor != null
+                // Only income or only expense: that side's total.
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Icon(
+                          showsExpense!
+                              ? Icons.north_east_rounded
+                              : Icons.south_west_rounded,
+                          size: 16,
+                          color: sideColor),
+                      const SizedBox(height: 2),
                       Text(
-                        T.get('allAccounts'),
+                        T.get(showsExpense ? 'totalExpense' : 'totalIncome'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -4460,46 +4622,77 @@ class _DashboardScreenState extends State<DashboardScreen>
                             locale: locale,
                             symbol: '฿',
                             decimalDigits: 2,
-                          ).format(signedBalances.values
-                              .fold<double>(0, (a, b) => a + b)),
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.bold),
+                          ).format(totalSum),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: sideColor),
                         ),
                       ),
                     ],
                   )
-                // One account: its name and its balance in the middle.
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        scopeName ?? '',
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.grey),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          NumberFormat.currency(
-                            locale: locale,
-                            symbol: '฿',
-                            decimalDigits: 2,
-                          ).format(accountTransactions.fold<double>(
-                              0,
-                              (t, tx) =>
-                                  t + (tx.isExpense ? -tx.amount : tx.amount))),
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ))
+                : byAccount
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            T.get('allAccounts'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.grey),
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              NumberFormat.currency(
+                                locale: locale,
+                                symbol: '฿',
+                                decimalDigits: 2,
+                              ).format(signedBalances.values
+                                  .fold<double>(0, (a, b) => a + b)),
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      )
+                    // One account: its name and its balance in the middle.
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            scopeName ?? '',
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.grey),
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              NumberFormat.currency(
+                                locale: locale,
+                                symbol: '฿',
+                                decimalDigits: 2,
+                              ).format(accountTransactions.fold<double>(
+                                  0,
+                                  (t, tx) =>
+                                      t +
+                                      (tx.isExpense ? -tx.amount : tx.amount))),
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ))
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -4538,6 +4731,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         // so the centre text never gets the yellow "no Material" underline
         // while it flies.
         Center(
+          key: _tourChartKey,
           child: Hero(
             tag: 'keepTangDashboardPieChart',
             child: Material(
@@ -4600,7 +4794,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           key: ValueKey<String>(
                             _selectedTransactionIds.isNotEmpty
                                 ? 'selected-net'
-                                : '${byAccount ? 'account' : 'category'}-${selectedCategory ?? 'all'}',
+                                : '${byAccount ? 'account' : 'category'}-${showsExpense ?? 'both'}-${selectedCategory ?? 'all'}',
                           ),
                           width: 104,
                           child: centerContent,
@@ -5076,6 +5270,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     double? profileBalance,
     double topInset = 0,
   }) {
+    if (!_tourCheckedOnce) {
+      _tourCheckedOnce = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _queueTour());
+    }
     final isSelecting = _selectedTransactionIds.isNotEmpty;
     if (!identical(_cachedAccountSource, allTransactions) ||
         _cachedAccountScope != paymentScope) {
@@ -5201,10 +5399,13 @@ class _DashboardScreenState extends State<DashboardScreen>
       slivers: [
         SliverToBoxAdapter(child: SizedBox(height: topInset)),
         SliverToBoxAdapter(
-            child: _buildUserProfileHeader(
-                currentBalance: profileBalance,
-                trailing: paymentSelector,
-                paymentScope: paymentScope)),
+            child: KeyedSubtree(
+          key: _tourBalanceKey,
+          child: _buildUserProfileHeader(
+              currentBalance: profileBalance,
+              trailing: paymentSelector,
+              paymentScope: paymentScope),
+        )),
         if (isSelecting)
           SliverPersistentHeader(
             pinned: true,
@@ -5247,7 +5448,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               const SizedBox(height: 8),
-              _buildFilterBar(),
+              KeyedSubtree(key: _tourFiltersKey, child: _buildFilterBar()),
               const SizedBox(height: 8),
               _buildSearchField(),
               const SizedBox(height: 8),
@@ -5660,6 +5861,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
                         IconButton(
+                          key: _tourSettingsKey,
                           icon: const Icon(Icons.settings_rounded),
                           tooltip: T.get('settings'),
                           onPressed: () async {
@@ -5672,6 +5874,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                               setState(() => _selectedPaymentPage = 0);
                             }
                             _loadCustomSettings();
+                            // Settings may have asked for the tour again.
+                            if (mounted) _queueTour();
                           },
                         ),
                       ],
@@ -5805,6 +6009,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             FloatingActionButton(
+                              key: _tourSlipKey,
                               heroTag: 'addFromSlipFab',
                               tooltip: T.get('scanSlip'),
                               onPressed: _openSlipPage,
@@ -5812,6 +6017,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                             const SizedBox(height: 12),
                             FloatingActionButton(
+                              key: _tourAddKey,
                               heroTag: 'addTransactionFab',
                               onPressed: () =>
                                   _showAddTransactionSheet(context),

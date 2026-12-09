@@ -60,6 +60,20 @@ class OnboardingService {
   static Future<void> setAutoScan(bool enabled) async =>
       (await SharedPreferences.getInstance()).setBool(_k(autoScanKey), enabled);
 
+  static const lastAutoScanKey = 'slip_auto_scan_last';
+
+  /// When auto scan last looked through the photos (null = never), so the
+  /// next look only reads photos taken since then.
+  static Future<DateTime?> lastAutoScan() async {
+    final raw =
+        (await SharedPreferences.getInstance()).getString(_k(lastAutoScanKey));
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  static Future<void> setLastAutoScan(DateTime at) async =>
+      (await SharedPreferences.getInstance())
+          .setString(_k(lastAutoScanKey), at.toIso8601String());
+
   /// Writes the chosen categories in the format the dashboard and Settings
   /// already read (name list + icon/color maps) plus an income/expense map.
   static Future<void> saveCategories(

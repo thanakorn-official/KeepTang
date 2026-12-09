@@ -19,6 +19,7 @@ import '../services/balance_fill_service.dart';
 import '../services/bank_logo_detector.dart';
 import '../services/duplicate_detector.dart';
 import '../services/guest_service.dart';
+import '../services/onboarding_service.dart';
 import '../services/payment_account_store.dart';
 import '../services/slip_image_store.dart';
 import '../services/slip_import_planner.dart';
@@ -30,6 +31,8 @@ import '../utils/money.dart';
 import 'onboarding_config.dart';
 import 'onboarding_state.dart';
 import 'slip_preview.dart';
+import '../widgets/coach_tour.dart';
+import '../widgets/page_hint.dart';
 import '../widgets/pattern_background.dart';
 import 'steps/payment_sheet.dart';
 import 'onboarding_widgets.dart';
@@ -144,7 +147,13 @@ class SlipImportScreen extends StatefulWidget {
     this.forAccount,
     this.pendingInbox = 0,
     this.onOpenInbox,
+    this.showAutoScan = false,
   });
+
+  /// The full slip page (from the main page or Settings): the auto-scan
+  /// switch sits in the app bar, its box explains it while it is on, and
+  /// with it on, opening the page reads the slips among new photos.
+  final bool showAutoScan;
 
   /// Slips waiting in the older slip inbox; a tile opens it with
   /// [onOpenInbox].
@@ -171,8 +180,15 @@ class SlipImportScreen extends StatefulWidget {
   State<SlipImportScreen> createState() => _SlipImportScreenState();
 }
 
-class _SlipImportScreenState extends State<SlipImportScreen> {
+class _SlipImportScreenState extends State<SlipImportScreen>
+    with WidgetsBindingObserver {
   final _items = <_Item>[];
+
+  /// The auto-scan switch and what the system allows (see
+  /// [SlipImportScreen.showAutoScan]).
+  bool _autoScan = false;
+  PermissionState? _photoAccess;
+  bool _askingAccess = false;
 
   /// With results on screen the scan options fold away; this opens them.
   bool _scanOpen = false;
@@ -208,7 +224,108 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.showAutoScan) WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (widget.showAutoScan) WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Photo access may be changed in the system settings and come back; a
+  // slip saved in a bank app meanwhile is picked up on the way back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    _refreshAccess().then((_) {
+      if (_photoAccess?.hasAccess == true) _maybeAutoScan();
+    });
+  }
+
+  /// Reads what the system allows WITHOUT showing its prompt.
+  Future<void> _refreshAccess() async {
+    if (!widget.showAutoScan || !SlipReaderService.supported) return;
+    try {
+      final ps = await PhotoManager.getPermissionState(
+          requestOption: slipPermissionOption);
+      if (mounted) setState(() => _photoAccess = ps);
+    } catch (_) {}
+  }
+
+  /// Shows the system prompt; once access was refused for good the system
+  /// no longer shows it, so its settings page opens instead.
+  Future<bool> _askForAccess({bool settingsIfRefused = false}) async {
+    setState(() => _askingAccess = true);
+    try {
+      final ps = await PhotoManager.requestPermissionExtend(
+          requestOption: slipPermissionOption);
+      if (!mounted) return false;
+      setState(() => _photoAccess = ps);
+      if (!ps.hasAccess && settingsIfRefused) await PhotoManager.openSetting();
+      return ps.hasAccess;
+    } catch (_) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _askingAccess = false);
+    }
+  }
+
+  /// The switch: on shows its box, asks for photo access and, when allowed,
+  /// looks for new slips straight away; off just stops it.
+  Future<void> _setAutoScan(bool on) async {
+    setState(() => _autoScan = on);
+    await OnboardingService.setAutoScan(on);
+    if (!on || !mounted) return;
+    if (_photoAccess?.hasAccess != true && !await _askForAccess()) return;
+    await _maybeAutoScan();
+  }
+
+  /// With auto scan on, photos taken since the last look (the past week the
+  /// first time) are read; the slips among them wait here to be checked and
+  /// nothing is saved until the user presses save.
+  Future<void> _maybeAutoScan() async {
+    if (!widget.showAutoScan ||
+        !_autoScan ||
+        !mounted ||
+        _items.isNotEmpty ||
+        _reading ||
+        _finding ||
+        _loadFailed ||
+        !SlipReaderService.supported) {
+      return;
+    }
+    try {
+      final ps = await PhotoManager.getPermissionState(
+          requestOption: slipPermissionOption);
+      if (!mounted) return;
+      setState(() => _photoAccess = ps);
+      if (!ps.hasAccess) return;
+    } catch (_) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = await OnboardingService.lastAutoScan();
+    if (!mounted) return;
+    final start = last == null || last.isAfter(now)
+        ? now.subtract(const Duration(days: 7))
+        : last;
+    setState(() {
+      _finding = true;
+      _foundPhotos = 0;
+      _fromScan = true;
+      _scanNote = null;
+    });
+    try {
+      await _findAndRead(DateTimeRange(start: start, end: now));
+      // A stopped read leaves the rest for the next look.
+      if (!_cancelRead) await OnboardingService.setLastAutoScan(now);
+    } catch (_) {
+      // Reading photos failed this time; the next visit tries again.
+    } finally {
+      if (mounted && _finding) setState(() => _finding = false);
+    }
   }
 
   void _pub() => widget.progress?.value = SlipScanProgress(
@@ -267,7 +384,12 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       _loadFailed = true;
       _error = 'obSaveFailed';
     }
+    if (widget.showAutoScan) {
+      _autoScan = await OnboardingService.autoScanEnabled();
+      await _refreshAccess();
+    }
     if (mounted) setState(() => _loading = false);
+    if (_autoScan) _maybeAutoScan();
   }
 
   /// Every slip lands in the same category (the reserved "unspecified" one),
@@ -1540,10 +1662,14 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
   }
 
   /// A big, plainly labelled button for picking slips.
-  Widget _bigAction(IconData icon, String title, String desc, Color tint,
-      VoidCallback? onTap) {
+  /// One big labelled button. The label says it all; the page's one hint
+  /// line sits under its heading.
+  Widget _bigAction(
+      IconData icon, String title, Color tint, VoidCallback? onTap,
+      {Key? key}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
+      key: key,
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: scheme.surface,
@@ -1552,8 +1678,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           borderRadius: BorderRadius.circular(22),
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 88),
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            constraints: const BoxConstraints(minHeight: 80),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               border:
@@ -1571,18 +1697,9 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(desc,
-                        style: TextStyle(
-                            fontSize: 14, color: scheme.onSurfaceVariant)),
-                  ],
-                ),
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               Icon(Icons.chevron_right_rounded,
                   size: 30, color: scheme.onSurfaceVariant),
@@ -2059,9 +2176,6 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         fontSize: 17, fontWeight: FontWeight.w800)),
               ),
             ]),
-            const SizedBox(height: 4),
-            Text(T.get('obScanHint'),
-                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -2176,6 +2290,39 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
         ),
       );
 
+  // What the slip page's first-run tour points at.
+  final _tourStepsKey = GlobalKey();
+  final _tourPickKey = GlobalKey();
+  final _tourAutoKey = GlobalKey();
+  bool _tourQueued = false;
+
+  /// The full slip page shows its short tour once, when it first opens on
+  /// its start screen.
+  void _queueTour() {
+    if (_tourQueued || !widget.showAutoScan) return;
+    _tourQueued = true;
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (!mounted || _items.isNotEmpty || _reading || _finding) return;
+      CoachTour.maybeShow(context, id: 'slips', steps: [
+        CoachStep(
+            target: _tourStepsKey,
+            icon: Icons.format_list_numbered_rounded,
+            title: T.get('tourSlipStepsTitle'),
+            text: T.get('tourSlipSteps')),
+        CoachStep(
+            target: _tourPickKey,
+            icon: Icons.photo_library_rounded,
+            title: T.get('tourSlipPickTitle'),
+            text: T.get('tourSlipPick')),
+        CoachStep(
+            target: _tourAutoKey,
+            icon: Icons.document_scanner_rounded,
+            title: T.get('tourSlipAutoTitle'),
+            text: T.get('tourSlipAuto')),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -2185,17 +2332,20 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     final busy = _reading || _saving || _loadFailed || _finding;
     final hasItems = _items.isNotEmpty;
     final forAccount = widget.forAccount;
+    if (!_loading && !hasItems && !busy) _queueTour();
 
     final start = <Widget>[
-      _stepper(1),
+      KeyedSubtree(key: _tourStepsKey, child: _stepper(1)),
+      SectionTitle(T.get('slipSectionAdd'),
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 10)),
       _bigAction(Icons.photo_library_rounded, T.get('slipPickTitle'),
-          T.get('slipPickDesc'), scheme.primary, busy ? null : _pickGallery),
+          scheme.primary, busy ? null : _pickGallery,
+          key: _tourPickKey),
       _bigAction(Icons.photo_camera_rounded, T.get('slipCameraTitle'),
-          T.get('slipCameraDesc'), Colors.teal, busy ? null : _takePhoto),
+          Colors.teal, busy ? null : _takePhoto),
       _bigAction(
           Icons.manage_search_rounded,
           T.get('slipScanTitle'),
-          T.get('slipScanDesc'),
           Colors.deepPurple,
           busy ? null : () => setState(() => _scanOpen = !_scanOpen)),
       if (_scanOpen) _scanCard(busy),
@@ -2208,10 +2358,10 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       _stepper(selectable > 0 ? 3 : 2),
       _addMoreRow(busy),
       if (_scanOpen) _scanCard(busy),
+      SectionTitle(T.get('slipSectionOverview'),
+          padding: const EdgeInsets.fromLTRB(2, 12, 2, 10)),
       _overview(),
-      Text(T.get('slipTapToEdit'),
-          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-      const SizedBox(height: 8),
+      SectionTitle(T.get('slipSectionList')),
       SegmentedButton<_GroupBy>(
         showSelectedIcon: false,
         segments: [
@@ -2237,7 +2387,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
-            title: ScrambleText(T.get('obImportTitle')),
+            title: ScrambleText(
+                T.get(widget.showAutoScan ? 'slipPageTitle' : 'obImportTitle')),
             leading: widget.onClose == null
                 ? null
                 : IconButton(
@@ -2246,6 +2397,20 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                     icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: widget.onClose,
                   ),
+            actions: [
+              if (widget.showAutoScan && SlipReaderService.supported)
+                Padding(
+                  key: _tourAutoKey,
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Center(
+                    child: AutoScanToggle(
+                      value: _autoScan,
+                      onChanged:
+                          _askingAccess || _loading ? null : _setAutoScan,
+                    ),
+                  ),
+                ),
+            ],
           ),
           body: SafeArea(
             child: _loading
@@ -2258,6 +2423,27 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                             child: ListView(
                               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                               children: [
+                                // The page's one hint, right under its title.
+                                PageHint(T.get(hasItems
+                                    ? 'slipTapToEdit'
+                                    : 'slipHintStart')),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 260),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topCenter,
+                                  child: widget.showAutoScan && _autoScan
+                                      ? AutoScanBox(
+                                          access: _photoAccess,
+                                          busy: _askingAccess,
+                                          onAskAgain: () async {
+                                            if (await _askForAccess(
+                                                settingsIfRefused: true)) {
+                                              _maybeAutoScan();
+                                            }
+                                          },
+                                        )
+                                      : const SizedBox(width: double.infinity),
+                                ),
                                 if (forAccount != null)
                                   _notice(
                                       Icons.account_balance_wallet_rounded,
