@@ -47,7 +47,7 @@ class _SlipSettingsScreenState extends State<SlipSettingsScreen> {
                           MaterialPageRoute(
                               builder: (_) => SlipImportScreen(
                                   autoScanEnabled: _autoScan!))),
-                      icon: const Icon(Icons.photo_library_outlined),
+                      icon: const Icon(Icons.photo_library_rounded),
                       label: ScrambleText(T.get('obGalleryImport')),
                     ),
                     const SizedBox(height: 12),

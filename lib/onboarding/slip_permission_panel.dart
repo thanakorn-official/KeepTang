@@ -120,8 +120,8 @@ class _SlipPermissionPanelState extends State<SlipPermissionPanel>
               children: [
                 Icon(
                   _state?.hasAccess == true
-                      ? Icons.check_circle_outline
-                      : Icons.info_outline,
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.info_outline_rounded,
                   size: 20,
                   color: _state?.hasAccess == true
                       ? scheme.primary

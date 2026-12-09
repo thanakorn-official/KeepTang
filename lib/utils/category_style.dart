@@ -7,33 +7,33 @@ class CategoryStyle {
   static IconData categoryIcon(String category) {
     switch (category) {
       case 'transfer':
-        return Icons.swap_horiz;
+        return Icons.swap_horiz_rounded;
       case 'อาหาร':
-        return Icons.restaurant;
+        return Icons.restaurant_rounded;
       case 'เดินทาง':
-        return Icons.directions_car;
+        return Icons.directions_car_rounded;
       case 'ช้อปปิ้ง':
-        return Icons.shopping_bag;
+        return Icons.shopping_bag_rounded;
       case 'บิล/ค่าใช้จ่าย':
-        return Icons.receipt;
+        return Icons.receipt_rounded;
       case 'เงินเดือน/รายรับ':
-        return Icons.account_balance_wallet;
+        return Icons.account_balance_wallet_rounded;
       case 'ความบันเทิง':
-        return Icons.movie;
+        return Icons.movie_rounded;
       case 'สุขภาพ/พยาบาล':
-        return Icons.medical_services;
+        return Icons.medical_services_rounded;
       case 'ที่อยู่อาศัย':
-        return Icons.home;
+        return Icons.home_rounded;
       case 'การศึกษา':
-        return Icons.school;
+        return Icons.school_rounded;
       case 'การลงทุน':
-        return Icons.trending_up;
+        return Icons.trending_up_rounded;
       case 'อื่นๆ':
-        return Icons.category;
+        return Icons.category_rounded;
       case 'ไม่ระบุ':
-        return Icons.help_outline;
+        return Icons.help_outline_rounded;
       default:
-        return Icons.label;
+        return Icons.label_rounded;
     }
   }
 
@@ -71,25 +71,25 @@ class CategoryStyle {
   static IconData paymentIcon(String payment) {
     final lower = payment.toLowerCase();
     if (payment == 'cash' || payment.contains('เงินสด')) {
-      return Icons.payments_outlined;
+      return Icons.payments_rounded;
     }
     if (payment == 'promptpay' || payment.contains('พร้อมเพย์')) {
-      return Icons.qr_code_scanner;
+      return Icons.qr_code_scanner_rounded;
     }
     if (payment == 'truemoney' || lower.contains('truemoney')) {
-      return Icons.account_balance_wallet;
+      return Icons.account_balance_wallet_rounded;
     }
     if (payment == 'paotang' || payment.contains('เป๋าตัง')) {
-      return Icons.wallet;
+      return Icons.wallet_rounded;
     }
     if (payment.contains('ธนาคาร') ||
         payment.contains('กสิกร') ||
         lower.contains('bank') ||
         lower.contains('kbank') ||
         lower.contains('kasikorn')) {
-      return Icons.account_balance;
+      return Icons.account_balance_rounded;
     }
-    return Icons.account_balance_wallet_outlined;
+    return Icons.account_balance_wallet_rounded;
   }
 
   static Color paymentColor(String payment) {

@@ -1,3 +1,4 @@
+import '../utils/legacy_icons.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
@@ -99,17 +100,17 @@ class _DashboardScreenState extends State<DashboardScreen>
   String? _focusedCategoryAtPointerDown;
 
   final Map<String, IconData> _categoryIcons = {
-    'อาหาร': Icons.restaurant,
-    'เดินทาง': Icons.directions_car,
-    'ช้อปปิ้ง': Icons.shopping_bag,
-    'บิล/ค่าใช้จ่าย': Icons.receipt,
-    'เงินเดือน/รายรับ': Icons.account_balance_wallet,
-    'ความบันเทิง': Icons.movie,
-    'สุขภาพ/พยาบาล': Icons.medical_services,
-    'ที่อยู่อาศัย': Icons.home,
-    'การศึกษา': Icons.school,
-    'การลงทุน': Icons.trending_up,
-    'อื่นๆ': Icons.category,
+    'อาหาร': Icons.restaurant_rounded,
+    'เดินทาง': Icons.directions_car_rounded,
+    'ช้อปปิ้ง': Icons.shopping_bag_rounded,
+    'บิล/ค่าใช้จ่าย': Icons.receipt_rounded,
+    'เงินเดือน/รายรับ': Icons.account_balance_wallet_rounded,
+    'ความบันเทิง': Icons.movie_rounded,
+    'สุขภาพ/พยาบาล': Icons.medical_services_rounded,
+    'ที่อยู่อาศัย': Icons.home_rounded,
+    'การศึกษา': Icons.school_rounded,
+    'การลงทุน': Icons.trending_up_rounded,
+    'อื่นๆ': Icons.category_rounded,
   };
 
   final Map<String, Color> _categoryColors = {
@@ -127,7 +128,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   };
 
   final Map<String, IconData> _paymentIcons = {
-    '\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38': Icons.help_outline,
+    '\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38': Icons.help_outline_rounded,
   };
 
   final Map<String, Color> _paymentColors = {
@@ -150,39 +151,39 @@ class _DashboardScreenState extends State<DashboardScreen>
   ];
 
   final List<IconData> _selectableCategoryIcons = [
-    Icons.restaurant,
-    Icons.directions_car,
-    Icons.shopping_bag,
-    Icons.receipt,
-    Icons.account_balance_wallet,
-    Icons.movie,
-    Icons.medical_services,
-    Icons.home,
-    Icons.school,
-    Icons.trending_up,
-    Icons.pets,
-    Icons.fitness_center,
-    Icons.flight,
-    Icons.sports_esports,
-    Icons.phone_android,
-    Icons.build,
-    Icons.card_giftcard,
-    Icons.category,
+    Icons.restaurant_rounded,
+    Icons.directions_car_rounded,
+    Icons.shopping_bag_rounded,
+    Icons.receipt_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.movie_rounded,
+    Icons.medical_services_rounded,
+    Icons.home_rounded,
+    Icons.school_rounded,
+    Icons.trending_up_rounded,
+    Icons.pets_rounded,
+    Icons.fitness_center_rounded,
+    Icons.flight_rounded,
+    Icons.sports_esports_rounded,
+    Icons.phone_android_rounded,
+    Icons.build_rounded,
+    Icons.card_giftcard_rounded,
+    Icons.category_rounded,
   ];
 
   final List<IconData> _selectablePaymentIcons = [
-    Icons.payments_outlined,
-    Icons.account_balance_wallet_outlined,
-    Icons.account_balance_wallet,
-    Icons.wallet,
-    Icons.credit_card,
-    Icons.account_balance,
-    Icons.qr_code_scanner,
-    Icons.contactless,
-    Icons.currency_exchange,
-    Icons.monetization_on,
-    Icons.card_membership,
-    Icons.store,
+    Icons.payments_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.wallet_rounded,
+    Icons.credit_card_rounded,
+    Icons.account_balance_rounded,
+    Icons.qr_code_scanner_rounded,
+    Icons.contactless_rounded,
+    Icons.currency_exchange_rounded,
+    Icons.monetization_on_rounded,
+    Icons.card_membership_rounded,
+    Icons.store_rounded,
   ];
 
   final Set<String> _pendingDeleteIds = {};
@@ -417,7 +418,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 height: double.infinity,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.broken_image_outlined, size: 48),
+                  child: Icon(Icons.broken_image_rounded, size: 48),
                 ),
               ),
             ),
@@ -729,7 +730,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                       decoration: InputDecoration(
                                         labelText: T.get('titleLabel'),
                                         prefixIcon:
-                                            const Icon(Icons.edit_outlined),
+                                            const Icon(Icons.edit_rounded),
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -1054,7 +1055,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 onPressed: isProcessing || !canScanSlips
                                     ? null
                                     : chooseGalleryImages,
-                                icon: const Icon(Icons.photo_library_outlined),
+                                icon: const Icon(Icons.photo_library_rounded),
                                 label: ScrambleText(
                                     T.get('chooseMultipleSlips'),
                                     maxLines: 1,
@@ -1067,7 +1068,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               onPressed: isProcessing || !canScanSlips
                                   ? null
                                   : takeSlipPhoto,
-                              icon: const Icon(Icons.photo_camera_outlined),
+                              icon: const Icon(Icons.photo_camera_rounded),
                             ),
                             if (canScanSlips) ...[
                               const SizedBox(width: 6),
@@ -1090,8 +1091,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     : () => setAllSelected(
                                         selectedCount != _slipDrafts.length),
                                 icon: Icon(selectedCount == _slipDrafts.length
-                                    ? Icons.deselect
-                                    : Icons.done_all),
+                                    ? Icons.deselect_rounded
+                                    : Icons.done_all_rounded),
                               ),
                             ],
                           ],
@@ -1236,7 +1237,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                     ),
                                                     const SizedBox(height: 3),
                                                     Row(children: [
-                                                      Icon(Icons.schedule,
+                                                      Icon(
+                                                          Icons
+                                                              .schedule_rounded,
                                                           size: 14,
                                                           color: scheme
                                                               .onSurfaceVariant),
@@ -1302,8 +1305,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                   PopupMenuButton<String>(
                                                     tooltip: T.get('edit'),
                                                     enabled: !isProcessing,
-                                                    icon: const Icon(
-                                                        Icons.more_horiz),
+                                                    icon: const Icon(Icons
+                                                        .more_horiz_rounded),
                                                     onSelected: (value) {
                                                       if (value == 'edit') {
                                                         editDraft(draft);
@@ -1544,7 +1547,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       decoded.forEach((k, v) {
         if (_categoryIcons.containsKey(k)) {
           _categoryIcons[k] = _selectableCategoryIcons.firstWhere(
-            (icon) => icon.codePoint == (v as int),
+            (icon) => icon.codePoint == LegacyIcons.upgrade(v as int),
             orElse: () => _getDefaultCategoryIcon(k),
           );
         }
@@ -1584,7 +1587,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       decoded.forEach((k, v) {
         if (_paymentIcons.containsKey(k)) {
           _paymentIcons[k] = _selectablePaymentIcons.firstWhere(
-            (icon) => icon.codePoint == (v as int),
+            (icon) => icon.codePoint == LegacyIcons.upgrade(v as int),
             orElse: () => _getDefaultPaymentIcon(k),
           );
         }
@@ -1602,9 +1605,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       });
     }
     const unspecified = '\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38';
-    _categoryIcons.putIfAbsent(unspecified, () => Icons.help_outline);
+    _categoryIcons.putIfAbsent(unspecified, () => Icons.help_outline_rounded);
     _categoryColors.putIfAbsent(unspecified, () => Colors.blueGrey);
-    _paymentIcons.putIfAbsent(unspecified, () => Icons.help_outline);
+    _paymentIcons.putIfAbsent(unspecified, () => Icons.help_outline_rounded);
     _paymentColors.putIfAbsent(unspecified, () => Colors.blueGrey);
   }
 
@@ -1639,13 +1642,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   IconData _iconOf(String category) {
-    if (category == 'transfer') return Icons.swap_horiz;
-    if (!_categoryIcons.containsKey(category)) return Icons.help_outline;
+    if (category == 'transfer') return Icons.swap_horiz_rounded;
+    if (!_categoryIcons.containsKey(category)) {
+      return Icons.help_outline_rounded;
+    }
     return _categoryIcons[category] ?? _getDefaultCategoryIcon(category);
   }
 
   IconData _paymentIconOf(String payment) {
-    if (!_paymentIcons.containsKey(payment)) return Icons.help_outline;
+    if (!_paymentIcons.containsKey(payment)) return Icons.help_outline_rounded;
     return _paymentIcons[payment] ?? _getDefaultPaymentIcon(payment);
   }
 
@@ -1745,7 +1750,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ],
                           ),
                           child: isSelected
-                              ? const Icon(Icons.check,
+                              ? const Icon(Icons.check_rounded,
                                   color: Colors.white, size: 18)
                               : null,
                         ),
@@ -1891,7 +1896,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ],
                           ),
                           child: isSelected
-                              ? const Icon(Icons.check,
+                              ? const Icon(Icons.check_rounded,
                                   color: Colors.white, size: 18)
                               : null,
                         ),
@@ -2139,7 +2144,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ],
               const SizedBox(width: 2),
-              Icon(Icons.keyboard_arrow_down,
+              Icon(Icons.keyboard_arrow_down_rounded,
                   size: 18,
                   color:
                       isActive ? Theme.of(context).colorScheme.primary : null),
@@ -2162,12 +2167,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           onChanged: (value) => setState(() => _searchQuery = value.trim()),
           decoration: InputDecoration(
             hintText: T.get('search'),
-            prefixIcon: const Icon(Icons.search),
+            prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _searchQuery.isEmpty
                 ? null
                 : IconButton(
                     tooltip: T.get('clearFilters'),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_rounded),
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
@@ -2404,8 +2409,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           ),
                                         Icon(
                                           isSelected
-                                              ? Icons.check_circle
-                                              : Icons.circle_outlined,
+                                              ? Icons.check_circle_rounded
+                                              : Icons.circle_rounded,
                                           size: 18,
                                           color: isSelected
                                               ? colors.primary
@@ -2442,7 +2447,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(sheetContext),
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(Icons.close_rounded),
                           tooltip: T.get('close'),
                         ),
                       ],
@@ -2465,9 +2470,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                           onShowAllChanged: (_) {},
                           onFilterActiveChanged: (_) {},
                           iconForItem: (type) => switch (type) {
-                            'income' => Icons.arrow_upward,
-                            'expense' => Icons.arrow_downward,
-                            _ => Icons.swap_horiz,
+                            'income' => Icons.arrow_upward_rounded,
+                            'expense' => Icons.arrow_downward_rounded,
+                            _ => Icons.swap_horiz_rounded,
                           },
                           colorForItem: (type) => switch (type) {
                             'income' => Colors.green,
@@ -2492,7 +2497,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           iconForItem: _iconOf,
                           colorForItem: _colorOf,
                           counts: categoryCounts,
-                          titleIcon: Icons.category_outlined,
+                          titleIcon: Icons.category_rounded,
                           onSelectionChanged: (value) =>
                               setPanelState(() => draftCategories = value),
                         ),
@@ -2510,7 +2515,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             iconForItem: _paymentIconOf,
                             colorForItem: _paymentColorOf,
                             counts: paymentCounts,
-                            titleIcon: Icons.account_balance_wallet_outlined,
+                            titleIcon: Icons.account_balance_wallet_rounded,
                             onSelectionChanged: (value) =>
                                 setPanelState(() => draftPayments = value),
                           ),
@@ -2539,7 +2544,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 });
                                 Navigator.pop(sheetContext);
                               },
-                              icon: const Icon(Icons.restart_alt),
+                              icon: const Icon(Icons.restart_alt_rounded),
                               label: ScrambleText(T.get('clearFilters')),
                             ),
                           ),
@@ -2587,20 +2592,20 @@ class _DashboardScreenState extends State<DashboardScreen>
           _buildDropdown(
             _groupType,
             _groupTypeOptions,
-            Icons.date_range,
+            Icons.date_range_rounded,
             _updateGroupType,
             isActive: _groupType != 'monthly',
           ),
           _buildDropdown(
             _sortOrder,
             _sortOrderOptions,
-            Icons.sort,
+            Icons.sort_rounded,
             _updateSortOrder,
             isActive: _sortOrder != 'newest',
           ),
           _buildMultiSelectButton(
             label: T.get('filters'),
-            icon: Icons.tune,
+            icon: Icons.tune_rounded,
             isActive: activeSelections > 0,
             selectedCount: activeSelections,
             onTap: _showFilterPanel,
@@ -2635,7 +2640,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           value: 'transfer',
           child: Row(
             children: [
-              const Icon(Icons.swap_horiz, color: Colors.blueGrey, size: 20),
+              const Icon(Icons.swap_horiz_rounded,
+                  color: Colors.blueGrey, size: 20),
               const SizedBox(width: 8),
               ScrambleText(T.get('transfer')),
             ],
@@ -2669,7 +2675,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(width: 8),
         IconButton(
-          icon: const Icon(Icons.add_circle_outline, size: 28),
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 28),
           color: Theme.of(context).colorScheme.primary,
           tooltip: T.get('addCategory'),
           onPressed: () {
@@ -2727,7 +2733,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(width: 8),
         IconButton(
-          icon: const Icon(Icons.add_circle_outline, size: 28),
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 28),
           color: Theme.of(context).colorScheme.primary,
           tooltip: T.get('addPayment'),
           onPressed: () {
@@ -2836,7 +2842,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           if (tx.slipImage.isNotEmpty)
                             IconButton.filledTonal(
                               tooltip: T.get('viewOriginalSlip'),
-                              icon: const Icon(Icons.receipt_long_outlined),
+                              icon: const Icon(Icons.receipt_long_rounded),
                               onPressed: () async {
                                 final file =
                                     await SlipImageStore.find(tx.slipImage);
@@ -2927,7 +2933,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             textInputAction: TextInputAction.next,
                             decoration: InputDecoration(
                                 labelText: T.get('titleLabel'),
-                                prefixIcon: const Icon(Icons.edit_outlined))),
+                                prefixIcon: const Icon(Icons.edit_rounded))),
                         const SizedBox(height: 14),
                         _buildDateTimeControls(
                           pickerContext: context,
@@ -2965,7 +2971,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               onPressed: isReadingSlip || isSaving
                                   ? null
                                   : readSlipDetails,
-                              icon: const Icon(Icons.document_scanner_outlined),
+                              icon: const Icon(Icons.document_scanner_rounded),
                               label: ScrambleText(
                                   T.get('readSlipDateTimeAndReference')),
                             ),
@@ -3084,7 +3090,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       enableSuggestions: false,
       decoration: InputDecoration(
         labelText: T.get('transactionReference'),
-        prefixIcon: const Icon(Icons.tag_outlined),
+        prefixIcon: const Icon(Icons.tag_rounded),
       ),
     );
   }
@@ -3189,7 +3195,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             Flexible(
               flex: 3,
               child: control(
-                Icons.calendar_today_outlined,
+                Icons.calendar_today_rounded,
                 DateFormat('dd/MM/yyyy', locale).format(value),
                 pickDate,
               ),
@@ -3198,7 +3204,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             Flexible(
               flex: 2,
               child: control(
-                Icons.schedule_outlined,
+                Icons.schedule_rounded,
                 DateFormat(value.second == 0 ? 'HH:mm' : 'HH:mm:ss', locale)
                     .format(value),
                 pickTime,
@@ -3338,7 +3344,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               tooltip: T.get('delete'),
               onPressed: _deleteSelectedTransactions,
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const Icon(Icons.delete_sweep_rounded),
             ),
             const SizedBox(width: 4),
             IconButton(
@@ -3365,7 +3371,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.delete_sweep_outlined),
+        icon: const Icon(Icons.delete_sweep_rounded),
         title: ScrambleText(T.get('deleteConfirmTitle')),
         content: Text(T
             .get('deleteSelectedConfirmContent')
@@ -3376,7 +3382,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: ScrambleText(T.get('cancel'))),
           FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(Icons.delete_outline_rounded),
               label: ScrambleText(T.get('moveToTrash'))),
         ],
       ),
@@ -3474,7 +3480,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           secondary: Icon(
-                            Icons.event_available_outlined,
+                            Icons.event_available_rounded,
                             color: Theme.of(sheetContext).colorScheme.primary,
                           ),
                           title: ScrambleText(
@@ -3516,7 +3522,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         child: Column(children: [
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
-                            secondary: Icon(Icons.category_outlined,
+                            secondary: Icon(Icons.category_rounded,
                                 color:
                                     Theme.of(sheetContext).colorScheme.primary),
                             title: ScrambleText(T.get('changeCategory'),
@@ -3548,7 +3554,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
                             secondary: Icon(
-                                Icons.account_balance_wallet_outlined,
+                                Icons.account_balance_wallet_rounded,
                                 color: Theme.of(sheetContext)
                                     .colorScheme
                                     .tertiary),
@@ -3577,7 +3583,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Expanded(
                       child: OutlinedButton.icon(
                           onPressed: () => Navigator.pop(sheetContext),
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(Icons.close_rounded),
                           label: ScrambleText(T.get('cancel')))),
                   const SizedBox(width: 12),
                   Expanded(
@@ -3657,17 +3663,17 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: SheetBody(
           children: [
             SheetHeader(
-              icon: Icons.receipt_long_outlined,
+              icon: Icons.receipt_long_rounded,
               title: T.get('slipTransactionTitle'),
             ),
             SheetChoice(
-              icon: Icons.photo_camera_outlined,
+              icon: Icons.photo_camera_rounded,
               title: T.get('takeSlipPhoto'),
               color: Colors.teal,
               onTap: () => Navigator.pop(sourceContext, ImageSource.camera),
             ),
             SheetChoice(
-              icon: Icons.photo_library_outlined,
+              icon: Icons.photo_library_rounded,
               title: T.get('chooseSlipImage'),
               color: Colors.indigo,
               onTap: () => Navigator.pop(sourceContext, ImageSource.gallery),
@@ -4389,7 +4395,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.delete_outline,
+                Icons.delete_outline_rounded,
                 color: theme.colorScheme.onInverseSurface,
                 size: 20,
               ),
@@ -4445,9 +4451,10 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     final categoryColor = isCategoryValid ? _colorOf(tx.category) : Colors.red;
     final categoryIcon =
-        isCategoryValid ? _iconOf(tx.category) : Icons.help_outline;
-    final paymentIcon =
-        isPaymentValid ? _paymentIconOf(tx.paymentMethod) : Icons.help_outline;
+        isCategoryValid ? _iconOf(tx.category) : Icons.help_outline_rounded;
+    final paymentIcon = isPaymentValid
+        ? _paymentIconOf(tx.paymentMethod)
+        : Icons.help_outline_rounded;
     final paymentColor =
         isPaymentValid ? _paymentColorOf(tx.paymentMethod) : Colors.red;
     final isSelected = _selectedTransactionIds.contains(tx.id);
@@ -4468,8 +4475,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(
               isHidden
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
               color: colors.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
@@ -4488,7 +4495,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            const Icon(Icons.delete, color: Colors.white),
+            const Icon(Icons.delete_rounded, color: Colors.white),
             const SizedBox(width: 8),
             ScrambleText(T.get('delete'),
                 style: const TextStyle(
@@ -4833,7 +4840,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final all = selectedIndex == 0;
     final name = all ? T.get('allAccounts') : payments[selectedIndex - 1];
     final icon = all
-        ? Icons.account_balance_wallet_outlined
+        ? Icons.account_balance_wallet_rounded
         : _paymentIconOf(payments[selectedIndex - 1]);
     final color = all ? colors.primary : _paymentColorOf(name);
     return Tooltip(
@@ -4941,7 +4948,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     : FontWeight.w600)),
                       ),
                       if (selected)
-                        Icon(Icons.check_circle, color: colors.primary),
+                        Icon(Icons.check_circle_rounded, color: colors.primary),
                       if (trailing != null) trailing,
                     ]),
                   ),
@@ -5003,7 +5010,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     children: [
                       card(
                         T.get('allAccounts'),
-                        Icons.account_balance_wallet_outlined,
+                        Icons.account_balance_wallet_rounded,
                         colors.primary,
                         _selectedPaymentPage == 0,
                         () => choose(null, sheetContext),
@@ -5034,7 +5041,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   index: i,
                                   child: Padding(
                                     padding: const EdgeInsets.all(10),
-                                    child: Icon(Icons.drag_indicator,
+                                    child: Icon(Icons.drag_indicator_rounded,
                                         color: colors.onSurfaceVariant),
                                   ),
                                 ),
@@ -5112,7 +5119,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               foregroundColor: Colors.white,
               child: Icon(
                   paymentScope == null
-                      ? Icons.account_balance_wallet_outlined
+                      ? Icons.account_balance_wallet_rounded
                       : _paymentIconOf(paymentScope),
                   size: 24),
             ),
@@ -5205,7 +5212,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
                         IconButton(
-                          icon: const Icon(Icons.settings),
+                          icon: const Icon(Icons.settings_rounded),
                           tooltip: T.get('settings'),
                           onPressed: () async {
                             await Navigator.push(
@@ -5353,15 +5360,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                               heroTag: 'addFromSlipFab',
                               tooltip: T.get('scanSlip'),
                               onPressed: _showSlipInboxSheet,
-                              child:
-                                  const Icon(Icons.document_scanner_outlined),
+                              child: const Icon(Icons.document_scanner_rounded),
                             ),
                             const SizedBox(height: 12),
                             FloatingActionButton(
                               heroTag: 'addTransactionFab',
                               onPressed: () =>
                                   _showAddTransactionSheet(context),
-                              child: const Icon(Icons.add),
+                              child: const Icon(Icons.add_rounded),
                             ),
                             if (_undoTransaction != null) ...[
                               const SizedBox(height: 10),

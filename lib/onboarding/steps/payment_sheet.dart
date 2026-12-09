@@ -1,3 +1,4 @@
+import '../../utils/legacy_icons.dart';
 import '../../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 
@@ -76,7 +77,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           : Money.format(widget.initial!.balanceSatang).replaceAll(',', ''));
   String? _error;
   late bool _nameTouched = widget.initial != null;
-  late int? _iconCode = widget.initial?.iconCode;
+  late int? _iconCode = widget.initial?.iconCode == null
+      ? null
+      : LegacyIcons.upgrade(widget.initial!.iconCode!);
   late int? _colorValue = widget.initial?.colorValue;
 
   @override
@@ -282,7 +285,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                             : null,
                       ),
                       child: _colorValue == c.toARGB32()
-                          ? const Icon(Icons.check,
+                          ? const Icon(Icons.check_rounded,
                               color: Colors.white, size: 18)
                           : null,
                     ),

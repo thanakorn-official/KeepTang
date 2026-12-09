@@ -133,7 +133,7 @@ class _TaxExportScreenState extends State<TaxExportScreen> {
                           : () => _runExport(
                                 () => TaxExportService.exportRdPrepCsv(txs),
                               ),
-                      icon: const Icon(Icons.table_view_outlined),
+                      icon: const Icon(Icons.table_view_rounded),
                       label: const Text('Export CSV'),
                     ),
                     OutlinedButton.icon(
@@ -143,7 +143,7 @@ class _TaxExportScreenState extends State<TaxExportScreen> {
                                 () => TaxExportService.exportPrintablePdf(
                                     txs, widget.company, monthYear),
                               ),
-                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      icon: const Icon(Icons.picture_as_pdf_rounded),
                       label: const Text('Export PDF'),
                     ),
                   ],

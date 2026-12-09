@@ -172,7 +172,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     ? null
                     : () => languageNotifier.value =
                         languageNotifier.value == 'th' ? 'en' : 'th',
-                icon: const Icon(Icons.language),
+                icon: const Icon(Icons.language_rounded),
                 label: Text(languageNotifier.value == 'th' ? 'EN' : 'ไทย'),
               ),
             ]),
@@ -221,7 +221,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                       : T.get('authInvalidEmail'),
                               decoration: InputDecoration(
                                 labelText: T.get('authEmail'),
-                                prefixIcon: const Icon(Icons.mail_outline),
+                                prefixIcon:
+                                    const Icon(Icons.mail_outline_rounded),
                               ),
                             ),
                             if (!resetting) ...[
@@ -252,7 +253,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                 },
                                 decoration: InputDecoration(
                                   labelText: T.get('authPassword'),
-                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  prefixIcon:
+                                      const Icon(Icons.lock_outline_rounded),
                                   suffixIcon: IconButton(
                                     tooltip: T.get(_showPassword
                                         ? 'authHidePassword'
@@ -262,8 +264,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                         : () => setState(() =>
                                             _showPassword = !_showPassword),
                                     icon: Icon(_showPassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined),
+                                        ? Icons.visibility_off_rounded
+                                        : Icons.visibility_rounded),
                                   ),
                                 ),
                               ),
@@ -286,7 +288,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                     : T.get('authPasswordMismatch'),
                                 decoration: InputDecoration(
                                   labelText: T.get('authConfirmPassword'),
-                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  prefixIcon:
+                                      const Icon(Icons.lock_outline_rounded),
                                 ),
                               ),
                             ],

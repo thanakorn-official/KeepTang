@@ -58,7 +58,7 @@ void main() {
     m.toggleFavorite('Latte');
     await open(tester, m);
     expect(find.text('Latte'), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
   });
 
   testWidgets('empty state explains the rule', (tester) async {

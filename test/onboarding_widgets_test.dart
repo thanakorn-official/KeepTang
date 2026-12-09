@@ -118,11 +118,12 @@ void sheetTests() {
                 ctx,
                 initialKind: kind,
                 categories: const [
-                  SheetOption('Food', Icons.restaurant, Colors.orange),
+                  SheetOption('Food', Icons.restaurant_rounded, Colors.orange),
                 ],
                 payments: const [
-                  SheetOption('KBank', Icons.account_balance, Colors.green),
-                  SheetOption('Cash', Icons.payments, Colors.teal),
+                  SheetOption(
+                      'KBank', Icons.account_balance_rounded, Colors.green),
+                  SheetOption('Cash', Icons.payments_rounded, Colors.teal),
                 ],
                 onSave: (t) async => saved.add(t),
               ),

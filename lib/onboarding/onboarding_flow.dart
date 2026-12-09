@@ -347,7 +347,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         value: p.reading ? p.fraction : 1,
                       ),
                     ),
-                    Icon(p.reading ? Icons.edit_outlined : Icons.check,
+                    Icon(p.reading ? Icons.edit_rounded : Icons.check_rounded,
                         size: 16, color: scheme.primary),
                   ],
                 ),

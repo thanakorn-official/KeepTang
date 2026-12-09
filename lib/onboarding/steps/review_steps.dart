@@ -68,7 +68,7 @@ class ReviewStep extends StatelessWidget {
     final slips = state.stagedSlips;
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.fact_check_outlined,
+      icon: Icons.fact_check_rounded,
       title: T.get('obReviewTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -196,7 +196,7 @@ class FinishStep extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: T.get('copyGuestId'),
-                        icon: const Icon(Icons.copy_outlined),
+                        icon: const Icon(Icons.copy_rounded),
                         onPressed: () async {
                           await Clipboard.setData(
                               ClipboardData(text: GuestService.guestId));

@@ -121,7 +121,7 @@ class _GuestUpgradeScreenState extends State<GuestUpgradeScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Icon(Icons.check_circle,
+                                  Icon(Icons.check_circle_rounded,
                                       size: 72, color: scheme.primary),
                                   const SizedBox(height: 12),
                                   ScrambleText(T.get('obMigrationDone'),

@@ -19,26 +19,27 @@ class PaymentStyles {
 
   /// The icons a user can pick for an account (saved by code).
   static const selectableIcons = <IconData>[
-    Icons.payments_outlined,
-    Icons.account_balance_wallet_outlined,
-    Icons.account_balance_wallet,
-    Icons.wallet,
-    Icons.credit_card,
-    Icons.account_balance,
-    Icons.qr_code_scanner,
-    Icons.contactless,
-    Icons.currency_exchange,
-    Icons.monetization_on,
-    Icons.card_membership,
-    Icons.store,
+    Icons.payments_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.wallet_rounded,
+    Icons.credit_card_rounded,
+    Icons.account_balance_rounded,
+    Icons.qr_code_scanner_rounded,
+    Icons.contactless_rounded,
+    Icons.currency_exchange_rounded,
+    Icons.monetization_on_rounded,
+    Icons.card_membership_rounded,
+    Icons.store_rounded,
   ];
 
   /// A name that is not one of the user's accounts is drawn red with a "?".
-  IconData iconOf(String payment) => icons[payment] ?? Icons.help_outline;
+  IconData iconOf(String payment) =>
+      icons[payment] ?? Icons.help_outline_rounded;
   Color colorOf(String payment) => colors[payment] ?? Colors.red;
 
   static Future<PaymentStyles> load() async {
-    final icons = <String, IconData>{unspecified: Icons.help_outline};
+    final icons = <String, IconData>{unspecified: Icons.help_outline_rounded};
     final colors = <String, Color>{unspecified: Colors.blueGrey};
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -75,7 +76,7 @@ class PaymentStyles {
     } catch (_) {
       // Unreadable settings: the dashboard falls back to defaults the same way.
     }
-    icons.putIfAbsent(unspecified, () => Icons.help_outline);
+    icons.putIfAbsent(unspecified, () => Icons.help_outline_rounded);
     colors.putIfAbsent(unspecified, () => Colors.blueGrey);
     return PaymentStyles(icons, colors);
   }

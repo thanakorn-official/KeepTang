@@ -132,21 +132,21 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                       labelText: T.get('titleLabel'),
-                      prefixIcon: const Icon(Icons.edit_outlined))),
+                      prefixIcon: const Icon(Icons.edit_rounded))),
               const SizedBox(height: 12),
               TextField(
                   controller: category,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                       labelText: T.get('categoryLabel'),
-                      prefixIcon: const Icon(Icons.category_outlined))),
+                      prefixIcon: const Icon(Icons.category_rounded))),
               const SizedBox(height: 12),
               TextField(
                   controller: payment,
                   decoration: InputDecoration(
                       labelText: T.get('paymentLabel'),
                       prefixIcon:
-                          const Icon(Icons.account_balance_wallet_outlined))),
+                          const Icon(Icons.account_balance_wallet_rounded))),
               const SizedBox(height: 20),
               Row(children: [
                 Expanded(
@@ -200,11 +200,11 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
               IconButton(
                   tooltip: T.get('smartMemoryRebuild'),
                   onPressed: memory == null ? null : _rebuild,
-                  icon: const Icon(Icons.refresh)),
+                  icon: const Icon(Icons.refresh_rounded)),
               IconButton(
                   tooltip: T.get('smartMemoryReset'),
                   onPressed: memory == null || memory.isEmpty ? null : _reset,
-                  icon: const Icon(Icons.delete_sweep_outlined)),
+                  icon: const Icon(Icons.delete_sweep_rounded)),
             ],
           ),
           body: _failed
@@ -246,7 +246,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.local_fire_department_outlined,
+              Icon(Icons.local_fire_department_rounded,
                   size: 56, color: scheme.outline),
               const SizedBox(height: 12),
               Text(T.get('smartMemoryEmpty'),
@@ -319,7 +319,8 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
-        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+        child:
+            Icon(Icons.delete_outline_rounded, color: scheme.onErrorContainer),
       ),
       onDismissed: (_) => _delete(e),
       child: Card(
@@ -353,20 +354,23 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                             '${e.uses} ${T.get('smartMemoryUses')}',
                             tint: scheme.primary),
                         if (typical != null)
-                          chip(Icons.sell_outlined,
+                          chip(Icons.sell_rounded,
                               '${Money.symbol}${Money.toBaht(typical).toStringAsFixed(2)}'),
                         if (e.category != null)
-                          chip(Icons.label_outline, e.category!),
+                          chip(Icons.label_outline_rounded, e.category!),
                         if (e.payment != null)
-                          chip(Icons.account_balance_wallet_outlined,
-                              e.payment!),
+                          chip(
+                              Icons.account_balance_wallet_rounded, e.payment!),
                       ]),
                     ],
                   ),
                 ),
                 IconButton(
                   tooltip: T.get('smartMemoryStar'),
-                  icon: Icon(e.favorite ? Icons.star : Icons.star_border,
+                  icon: Icon(
+                      e.favorite
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
                       color: e.favorite ? Colors.amber : null),
                   onPressed: () {
                     _memory!.toggleFavorite(e.key);

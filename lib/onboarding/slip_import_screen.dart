@@ -497,7 +497,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
               DropdownMenuItem(
                   value: '__create__',
                   child: Row(children: [
-                    const Icon(Icons.add_circle_outline, size: 18),
+                    const Icon(Icons.add_circle_outline_rounded, size: 18),
                     const SizedBox(width: 8),
                     Text(T.get('obCreateAccountHere')),
                   ])),
@@ -602,7 +602,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                       Row(children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            icon: const Icon(Icons.event),
+                            icon: const Icon(Icons.event_rounded),
                             label: Text(DateFormat('d MMM y').format(at)),
                             onPressed: () async {
                               final d = await showDatePicker(
@@ -620,7 +620,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: OutlinedButton.icon(
-                            icon: const Icon(Icons.schedule),
+                            icon: const Icon(Icons.schedule_rounded),
                             label: Text(DateFormat('HH:mm').format(at)),
                             onPressed: () async {
                               final t = await showTimePicker(
@@ -670,7 +670,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         controller: reference,
                         textCapitalization: TextCapitalization.characters,
                         decoration: obDecoration(T.get('transactionReference'))
-                            .copyWith(prefixIcon: const Icon(Icons.tag)),
+                            .copyWith(
+                                prefixIcon: const Icon(Icons.tag_rounded)),
                       ),
                       if (item.rawText.trim().isNotEmpty)
                         Align(
@@ -689,7 +690,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                                 ],
                               ),
                             ),
-                            icon: const Icon(Icons.text_snippet_outlined,
+                            icon: const Icon(Icons.text_snippet_rounded,
                                 size: 18),
                             label: Text(T.get('obRawText')),
                           ),
@@ -1120,9 +1121,13 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
     };
     final reasons = item.edited ? const <ReviewReason>{} : p.reviewReasons;
     final (kindKey, kindIcon, kindColor) = switch (item.kind) {
-      SlipKind.transfer => ('obTxTransfer', Icons.swap_horiz, Colors.blue),
-      SlipKind.income => ('income', Icons.south_west, Colors.green),
-      SlipKind.expense => ('expense', Icons.north_east, Colors.red),
+      SlipKind.transfer => (
+          'obTxTransfer',
+          Icons.swap_horiz_rounded,
+          Colors.blue
+        ),
+      SlipKind.income => ('income', Icons.south_west_rounded, Colors.green),
+      SlipKind.expense => ('expense', Icons.north_east_rounded, Colors.red),
     };
     final picked = item.selected && !item.skipped;
     final bankColor = accountColor(PaymentAccountType.bank, p.issuerBank);
@@ -1199,7 +1204,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                       if (p.issuerBank != null) ...[
                         const SizedBox(height: 3),
                         Row(children: [
-                          Icon(Icons.account_balance,
+                          Icon(Icons.account_balance_rounded,
                               size: 13, color: bankColor),
                           const SizedBox(width: 4),
                           Text(p.issuerBank!,
@@ -1224,7 +1229,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                       tooltip: T.get('obEdit'),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _edit(item),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      icon: const Icon(Icons.edit_rounded, size: 20),
                     ),
                   ]),
               ]),
@@ -1236,21 +1241,25 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                   if (reasons.isEmpty)
                     pill(
                         switch (p.status) {
-                          SlipStatus.duplicate => Icons.content_copy,
-                          SlipStatus.notSlip => Icons.block,
-                          _ => Icons.check_circle_outline,
+                          SlipStatus.duplicate => Icons.content_copy_rounded,
+                          SlipStatus.notSlip => Icons.block_rounded,
+                          _ => Icons.check_circle_outline_rounded,
                         },
                         label,
                         color),
                   if (!item.skipped) ...[
                     if (item.kind != SlipKind.income)
-                      pill(Icons.logout, _accountText(item.from, item.newFrom),
+                      pill(
+                          Icons.logout_rounded,
+                          _accountText(item.from, item.newFrom),
                           scheme.onSurfaceVariant),
                     if (item.kind != SlipKind.expense)
-                      pill(Icons.login, _accountText(item.to, item.newTo),
+                      pill(
+                          Icons.login_rounded,
+                          _accountText(item.to, item.newTo),
                           scheme.onSurfaceVariant),
                     if ((other ?? '').trim().isNotEmpty)
-                      pill(Icons.person_outline, other!.trim(),
+                      pill(Icons.person_outline_rounded, other!.trim(),
                           scheme.onSurfaceVariant),
                   ],
                 ],
@@ -1259,7 +1268,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Row(children: [
-                    Icon(Icons.tag, size: 13, color: scheme.onSurfaceVariant),
+                    Icon(Icons.tag_rounded,
+                        size: 13, color: scheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(item.reference,
@@ -1329,10 +1339,11 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           children: [
             Expanded(
               child: Wrap(spacing: 14, runSpacing: 4, children: [
-                count(Icons.check_circle_outline, '${ready.length}',
+                count(Icons.check_circle_outline_rounded, '${ready.length}',
                     scheme.primary),
                 if (review > 0)
-                  count(Icons.error_outline, '$review', Colors.orange.shade800),
+                  count(Icons.error_outline_rounded, '$review',
+                      Colors.orange.shade800),
               ]),
             ),
             IconButton(
@@ -1344,7 +1355,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                           i.selected = ready.contains(i);
                         }
                       }),
-              icon: const Icon(Icons.done_all),
+              icon: const Icon(Icons.done_all_rounded),
             ),
             IconButton(
               tooltip: T.get('obClearSelection'),
@@ -1355,7 +1366,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                           i.selected = false;
                         }
                       }),
-              icon: const Icon(Icons.deselect),
+              icon: const Icon(Icons.deselect_rounded),
             ),
           ],
         ),
@@ -1399,9 +1410,9 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         .withValues(alpha: .18),
                 child: Icon(
                   key == skippedKey
-                      ? Icons.block
+                      ? Icons.block_rounded
                       : key == otherKey
-                          ? Icons.folder_outlined
+                          ? Icons.folder_rounded
                           : Icons.folder_open_rounded,
                   color: key == skippedKey || key == otherKey
                       ? scheme.onSurfaceVariant
@@ -1455,7 +1466,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: widget.onNext,
-              icon: const Icon(Icons.arrow_forward),
+              icon: const Icon(Icons.arrow_forward_rounded),
               label: Text(T.get('obNext')),
             ),
           ],
@@ -1463,7 +1474,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           TextButton.icon(
             onPressed:
                 _cancelRead ? null : () => setState(() => _cancelRead = true),
-            icon: const Icon(Icons.stop_circle_outlined),
+            icon: const Icon(Icons.stop_circle_rounded),
             label: Text(T.get('obStopReading')),
           ),
         ],
@@ -1489,7 +1500,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(Icons.document_scanner_outlined, color: scheme.primary),
+              Icon(Icons.document_scanner_rounded, color: scheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(T.get('obScanTitle'),
@@ -1531,7 +1542,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                         setState(() => _scanOpen = false);
                         _scanPhotos();
                       },
-                icon: const Icon(Icons.search),
+                icon: const Icon(Icons.search_rounded),
                 label: Text(T.get('obScanStart')),
               ),
             ),
@@ -1564,7 +1575,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                 : IconButton(
                     tooltip:
                         MaterialLocalizations.of(context).backButtonTooltip,
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: widget.onClose,
                   ),
           ),
@@ -1588,8 +1599,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                                 if (_items.isEmpty || _scanOpen) ...[
                                   OutlinedButton.icon(
                                     onPressed: busy ? null : _pickGallery,
-                                    icon: const Icon(
-                                        Icons.photo_library_outlined),
+                                    icon:
+                                        const Icon(Icons.photo_library_rounded),
                                     label:
                                         ScrambleText(T.get('obGalleryImport')),
                                   ),
@@ -1601,7 +1612,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                                       child: OutlinedButton.icon(
                                         onPressed: busy ? null : _pickGallery,
                                         icon: const Icon(
-                                            Icons.photo_library_outlined),
+                                            Icons.photo_library_rounded),
                                         label: Text(T.get('obGalleryShort'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis),
@@ -1615,7 +1626,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                                             : () => setState(
                                                 () => _scanOpen = true),
                                         icon: const Icon(
-                                            Icons.document_scanner_outlined),
+                                            Icons.document_scanner_rounded),
                                         label: Text(T.get('obScanAgain'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis),
@@ -1691,7 +1702,8 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                           if (widget.onNext != null)
                             TextButton.icon(
                               onPressed: _saving ? null : widget.onNext,
-                              icon: const Icon(Icons.arrow_forward, size: 18),
+                              icon: const Icon(Icons.arrow_forward_rounded,
+                                  size: 18),
                               label: Text(T.get('obNext')),
                             ),
                         ],

@@ -5,10 +5,10 @@ import 'package:keeptang/services/payment_chart_data.dart';
 void main() {
   final styles = PaymentStyles(
     {
-      'KBank': Icons.account_balance,
-      'Cash': Icons.payments_outlined,
-      'Wallet': Icons.wallet,
-      PaymentStyles.unspecified: Icons.help_outline,
+      'KBank': Icons.account_balance_rounded,
+      'Cash': Icons.payments_rounded,
+      'Wallet': Icons.wallet_rounded,
+      PaymentStyles.unspecified: Icons.help_outline_rounded,
     },
     {
       'KBank': Colors.green,
@@ -53,6 +53,6 @@ void main() {
     expect(slices.map((s) => s.name), ['Old name']);
     // A name that is not one of the user's accounts is red with a "?".
     expect(slices.single.color, Colors.red);
-    expect(slices.single.icon, Icons.help_outline);
+    expect(slices.single.icon, Icons.help_outline_rounded);
   });
 }

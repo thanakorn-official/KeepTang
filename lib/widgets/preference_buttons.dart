@@ -26,7 +26,7 @@ class PreferenceButtons extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    const Icon(Icons.translate, size: 26),
+                    const Icon(Icons.translate_rounded, size: 26),
                     Positioned(
                       right: -10,
                       bottom: -6,

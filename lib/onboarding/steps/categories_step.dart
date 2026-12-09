@@ -129,7 +129,7 @@ class CategoriesStep extends StatelessWidget {
           for (final c in custom)
             _CategoryCard(
               label: c.name,
-              icon: Icons.category,
+              icon: Icons.category_rounded,
               color: Color(c.colorValue),
               selected: true,
               customTag: T.get('obCustom'),
@@ -145,7 +145,7 @@ class CategoriesStep extends StatelessWidget {
   Widget build(BuildContext context) {
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.category_outlined,
+      icon: Icons.category_rounded,
       title: T.get('obCategoriesTitle'),
       subtitle: T.get('obCategoriesDesc'),
       stepNumber: state.stepNumber,
@@ -255,12 +255,14 @@ class _CategoryCard extends StatelessWidget {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: T.get('obDelete'),
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: onDelete,
                     )
                   else
                     Icon(
-                      selected ? Icons.check_circle : Icons.circle_outlined,
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.circle_rounded,
                       size: 22,
                       color: selected ? color : scheme.outline,
                     ),

@@ -139,19 +139,19 @@ void main() {
 
   group('CategoryStyle', () {
     test('known and unknown categories', () {
-      expect(CategoryStyle.categoryIcon('อาหาร'), Icons.restaurant);
+      expect(CategoryStyle.categoryIcon('อาหาร'), Icons.restaurant_rounded);
       expect(CategoryStyle.categoryColor('อาหาร'), Colors.orange);
-      expect(CategoryStyle.categoryIcon('transfer'), Icons.swap_horiz);
-      expect(CategoryStyle.categoryIcon('something else'), Icons.label);
+      expect(CategoryStyle.categoryIcon('transfer'), Icons.swap_horiz_rounded);
+      expect(CategoryStyle.categoryIcon('something else'), Icons.label_rounded);
       expect(CategoryStyle.categoryColor('something else'), Colors.blueGrey);
     });
 
     test('payments by id, Thai name and bank keyword', () {
-      expect(CategoryStyle.paymentIcon('cash'), Icons.payments_outlined);
-      expect(
-          CategoryStyle.paymentIcon('ธนาคารกสิกรไทย'), Icons.account_balance);
+      expect(CategoryStyle.paymentIcon('cash'), Icons.payments_rounded);
+      expect(CategoryStyle.paymentIcon('ธนาคารกสิกรไทย'),
+          Icons.account_balance_rounded);
       expect(CategoryStyle.paymentIcon('TrueMoney Wallet'),
-          Icons.account_balance_wallet);
+          Icons.account_balance_wallet_rounded);
       expect(CategoryStyle.paymentColor('KBank'), Colors.green);
       expect(CategoryStyle.paymentColor('paotang'), Colors.lightBlue);
       expect(CategoryStyle.paymentColor('???'), Colors.blueGrey);

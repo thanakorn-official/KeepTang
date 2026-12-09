@@ -609,7 +609,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           icon: _reading
               ? const SkeletonPulse(
                   child: SkeletonBlock(width: 18, height: 18, radius: 9))
-              : const Icon(Icons.document_scanner_outlined),
+              : const Icon(Icons.document_scanner_rounded),
           label: ScrambleText(T.get('scanSlip')),
           style: OutlinedButton.styleFrom(
             foregroundColor: _color,
@@ -713,7 +713,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           scheme.tertiary
         ),
       _Src.slip => (Icons.document_scanner_rounded, 'srcSlip', scheme.primary),
-      _Src.none => (Icons.circle, '', scheme.primary),
+      _Src.none => (Icons.circle_rounded, '', scheme.primary),
     };
     return Padding(
       padding: EdgeInsets.only(top: pad ? 6 : 0, bottom: pad ? 0 : 6),
@@ -1149,7 +1149,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     }),
                     decoration: _field(
                       T.get(transfer ? 'optionalNote' : 'titleLabel'),
-                      transfer ? Icons.notes : Icons.edit_outlined,
+                      transfer ? Icons.notes_rounded : Icons.edit_rounded,
                       error: _titleError,
                     ),
                   ),
@@ -1163,11 +1163,11 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                   if (_receiptItems.isNotEmpty) _receiptCard(),
                   const SizedBox(height: 12),
                   Row(children: [
-                    _pill(Icons.calendar_today_outlined,
+                    _pill(Icons.calendar_today_rounded,
                         DateFormat.yMMMd(locale).format(_date), _pickDate),
                     const SizedBox(width: 10),
-                    _pill(Icons.schedule, DateFormat.Hm(locale).format(_date),
-                        _pickTime),
+                    _pill(Icons.schedule_rounded,
+                        DateFormat.Hm(locale).format(_date), _pickTime),
                   ]),
                   if (_slipDuplicate)
                     Padding(
@@ -1201,8 +1201,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     controller: _reference,
                     enabled: !_reading && !_saving,
                     textCapitalization: TextCapitalization.characters,
-                    decoration:
-                        _field(T.get('transactionReference'), Icons.tag),
+                    decoration: _field(
+                        T.get('transactionReference'), Icons.tag_rounded),
                   ),
                   const SizedBox(height: 18),
                 ],

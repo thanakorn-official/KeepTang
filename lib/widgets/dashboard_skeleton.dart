@@ -393,8 +393,8 @@ class DashboardSkeleton extends StatelessWidget {
         appBar: AppBar(
           title: ScrambleText(T.get('appTitle')),
           actions: const [
-            IconButton(onPressed: null, icon: Icon(Icons.swap_horiz)),
-            IconButton(onPressed: null, icon: Icon(Icons.settings)),
+            IconButton(onPressed: null, icon: Icon(Icons.swap_horiz_rounded)),
+            IconButton(onPressed: null, icon: Icon(Icons.settings_rounded)),
           ],
         ),
         body: SafeArea(child: DashboardSkeletonBody(chart: chart)),

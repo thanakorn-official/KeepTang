@@ -7,9 +7,9 @@ import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
 
 IconData iconForAccountType(PaymentAccountType type) => switch (type) {
-      PaymentAccountType.bank => Icons.account_balance,
-      PaymentAccountType.eWallet => Icons.account_balance_wallet,
-      PaymentAccountType.cash => Icons.payments_outlined,
+      PaymentAccountType.bank => Icons.account_balance_rounded,
+      PaymentAccountType.eWallet => Icons.account_balance_wallet_rounded,
+      PaymentAccountType.cash => Icons.payments_rounded,
     };
 
 String labelForAccountType(PaymentAccountType type) => T.get(switch (type) {
@@ -330,7 +330,7 @@ class ChoiceCard extends StatelessWidget {
                     child: Icon(
                         selected
                             ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
+                            : Icons.circle_rounded,
                         key: ValueKey(selected),
                         color: selected ? scheme.primary : scheme.outline),
                   ),
@@ -668,7 +668,8 @@ class AccountCard extends StatelessWidget {
                     if (onDelete != null)
                       IconButton(
                         tooltip: T.get('obDelete'),
-                        icon: const Icon(Icons.close, color: Colors.white),
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white),
                         onPressed: onDelete,
                       ),
                   ],
@@ -727,7 +728,7 @@ class AddCardTile extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.add_circle_outline, color: scheme.primary),
+                Icon(Icons.add_circle_outline_rounded, color: scheme.primary),
                 const SizedBox(width: 8),
                 Text(label,
                     style: TextStyle(

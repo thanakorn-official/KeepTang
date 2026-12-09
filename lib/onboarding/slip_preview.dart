@@ -81,7 +81,7 @@ class SlipThumb extends StatelessWidget {
               cacheWidth: 200,
               errorBuilder: (_, __, ___) => ColoredBox(
                 color: scheme.surfaceContainerHighest,
-                child: const Icon(Icons.receipt_long),
+                child: const Icon(Icons.receipt_long_rounded),
               ),
             ),
           ),

@@ -218,7 +218,7 @@ class OnboardingState extends ChangeNotifier {
     _custom.add(CategoryChoice(
       name: name.trim(),
       kind: kind,
-      iconCode: iconCode ?? Icons.category.codePoint,
+      iconCode: iconCode ?? Icons.category_rounded.codePoint,
       colorValue: colorValue ?? Colors.blueGrey.toARGB32(),
       isCustom: true,
     ));

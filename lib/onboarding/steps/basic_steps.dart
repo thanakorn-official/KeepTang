@@ -113,7 +113,7 @@ class WelcomeStep extends StatelessWidget {
                           child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _feature(context, Icons.document_scanner_outlined,
+                          _feature(context, Icons.document_scanner_rounded,
                               T.get('obFeatSlip')),
                           const SizedBox(width: 10),
                           _feature(context, Icons.donut_large_rounded,
@@ -188,14 +188,14 @@ class UserTypeStep extends StatelessWidget {
       child: Column(
         children: [
           ChoiceCard(
-            icon: Icons.person_outline,
+            icon: Icons.person_outline_rounded,
             title: T.get('obGuestTitle'),
             description: T.get('obGuestDesc'),
             selected: state.userType == UserType.guest,
             onTap: () => state.selectUserType(UserType.guest),
           ),
           ChoiceCard(
-            icon: Icons.verified_user_outlined,
+            icon: Icons.verified_user_rounded,
             title: T.get('obAccountTitle'),
             description: T.get('obAccountDesc'),
             selected: state.userType == UserType.account,
@@ -251,7 +251,7 @@ class _UsernameStepState extends State<UsernameStep> {
     final state = widget.state;
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.badge_outlined,
+      icon: Icons.badge_rounded,
       title: T.get('obUsernameTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -281,7 +281,7 @@ class _UsernameStepState extends State<UsernameStep> {
             },
             decoration: obDecoration(T.get('obUsernameHint'),
                     error: _error, helper: T.get('obUsernameHelp'))
-                .copyWith(prefixIcon: const Icon(Icons.person_outline)),
+                .copyWith(prefixIcon: const Icon(Icons.person_outline_rounded)),
           ),
           if (widget.errorKey != null)
             Semantics(
@@ -317,7 +317,7 @@ class ThemeStep extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.palette_outlined,
+      icon: Icons.palette_rounded,
       title: T.get('obThemeTitle'),
       subtitle: T.get('obThemeDesc'),
       stepNumber: state.stepNumber,

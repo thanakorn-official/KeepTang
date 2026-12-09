@@ -277,7 +277,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           children: [
             SheetHeader(
-              icon: Icons.history,
+              icon: Icons.history_rounded,
               title: T.get('obAdjustHistory'),
               subtitle: a.name,
             ),
@@ -414,9 +414,11 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           onTap: () => _edit(a),
           // Left to right: edit, history, delete (all inside the card).
           actions: [
-            _cardIcon(Icons.edit_outlined, 'obEdit', () => _edit(a)),
-            _cardIcon(Icons.history, 'obAdjustHistory', () => _history(a)),
-            _cardIcon(Icons.delete_outline, 'obDelete', () => _delete(a)),
+            _cardIcon(Icons.edit_rounded, 'obEdit', () => _edit(a)),
+            _cardIcon(
+                Icons.history_rounded, 'obAdjustHistory', () => _history(a)),
+            _cardIcon(
+                Icons.delete_outline_rounded, 'obDelete', () => _delete(a)),
           ],
         ),
         const SizedBox(height: 14),
@@ -440,7 +442,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _add,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: ScrambleText(T.get('obAddAccount')),
           ),
           body: _loading
@@ -464,7 +466,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Row(children: [
-                            Icon(Icons.info_outline,
+                            Icon(Icons.info_outline_rounded,
                                 size: 14, color: Colors.orange.shade800),
                             const SizedBox(width: 6),
                             Expanded(
@@ -520,7 +522,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                           margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
                             leading: const CircleAvatar(
-                                child: Icon(Icons.payments_outlined)),
+                                child: Icon(Icons.payments_rounded)),
                             title: Text(name,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w700)),
@@ -530,7 +532,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                                     : T.get('obLegacyHint'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
-                            trailing: const Icon(Icons.add_circle_outline),
+                            trailing:
+                                const Icon(Icons.add_circle_outline_rounded),
                             onTap: () => _adopt(name),
                           ),
                         ),
@@ -620,7 +623,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetHeader(
-              icon: Icons.tune,
+              icon: Icons.tune_rounded,
               title: T.get('obAdjustBalance'),
               subtitle: widget.account.name,
             ),
@@ -639,7 +642,7 @@ class _AdjustSheetState extends State<_AdjustSheet> {
                   obDecoration(T.get('obAdjustReason'), error: _reasonError),
             ),
             OutlinedButton.icon(
-              icon: const Icon(Icons.event),
+              icon: const Icon(Icons.event_rounded),
               label: Text(
                   '${T.get('obAdjustDate')}: ${DateFormat('d MMM y HH:mm').format(_at)}'),
               onPressed: () async {

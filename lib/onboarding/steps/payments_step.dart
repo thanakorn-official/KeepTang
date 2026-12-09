@@ -36,7 +36,7 @@ class PaymentsStep extends StatelessWidget {
     final payments = state.payments;
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.account_balance_wallet_outlined,
+      icon: Icons.account_balance_wallet_rounded,
       title: T.get('obPaymentsTitle'),
       subtitle: T.get('obPaymentsDesc'),
       stepNumber: state.stepNumber,
@@ -54,7 +54,7 @@ class PaymentsStep extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(children: [
-                  Icon(Icons.lightbulb_outline, color: scheme.primary),
+                  Icon(Icons.lightbulb_outline_rounded, color: scheme.primary),
                   const SizedBox(width: 12),
                   Expanded(child: ScrambleText(T.get('obPaymentsRecommend'))),
                 ]),

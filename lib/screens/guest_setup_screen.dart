@@ -113,7 +113,7 @@ class _GuestSetupScreenState extends State<GuestSetupScreen> {
                           onSubmitted: (_) => _restore(),
                           decoration: InputDecoration(
                             labelText: T.get('restoreGuestIdLabel'),
-                            prefixIcon: const Icon(Icons.vpn_key),
+                            prefixIcon: const Icon(Icons.vpn_key_rounded),
                             counterText: '',
                           ),
                         ),
@@ -149,7 +149,7 @@ class _GuestSetupScreenState extends State<GuestSetupScreen> {
                           width: double.infinity,
                           child: FilledButton.icon(
                             onPressed: _createNew,
-                            icon: const Icon(Icons.person_add_outlined),
+                            icon: const Icon(Icons.person_add_rounded),
                             label: ScrambleText(T.get('createGuestId')),
                           ),
                         ),
@@ -158,7 +158,7 @@ class _GuestSetupScreenState extends State<GuestSetupScreen> {
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () => setState(() => _restoring = true),
-                            icon: const Icon(Icons.key_outlined),
+                            icon: const Icon(Icons.key_rounded),
                             label: ScrambleText(T.get('useExistingGuestId')),
                           ),
                         ),

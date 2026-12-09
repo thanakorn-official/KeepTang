@@ -43,12 +43,14 @@ void main() {
                 ctx,
                 memory: memory,
                 categories: const [
-                  SheetOption('Food', Icons.restaurant, Colors.orange),
-                  SheetOption('Travel', Icons.directions_car, Colors.blue),
+                  SheetOption('Food', Icons.restaurant_rounded, Colors.orange),
+                  SheetOption(
+                      'Travel', Icons.directions_car_rounded, Colors.blue),
                 ],
                 payments: const [
-                  SheetOption('KBank', Icons.account_balance, Colors.green),
-                  SheetOption('Cash', Icons.payments, Colors.teal),
+                  SheetOption(
+                      'KBank', Icons.account_balance_rounded, Colors.green),
+                  SheetOption('Cash', Icons.payments_rounded, Colors.teal),
                 ],
                 onSave: (_) async {},
               ),

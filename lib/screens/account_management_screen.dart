@@ -50,7 +50,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
           maxLength: 30,
           decoration: InputDecoration(
             labelText: T.get('usernameLabel'),
-            prefixIcon: const Icon(Icons.person_outline),
+            prefixIcon: const Icon(Icons.person_outline_rounded),
             counterText: '',
           ),
         ),
@@ -202,7 +202,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           icon: Icon(
-            Icons.delete_forever_outlined,
+            Icons.delete_forever_rounded,
             color: Theme.of(dialogContext).colorScheme.error,
             size: 32,
           ),
@@ -282,7 +282,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             icon: Icon(
-              Icons.delete_forever_outlined,
+              Icons.delete_forever_rounded,
               color: Theme.of(dialogContext).colorScheme.error,
               size: 32,
             ),
@@ -484,7 +484,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   backgroundColor: Colors.white.withValues(alpha: 0.16),
                   foregroundColor: Colors.white,
                 ),
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(Icons.edit_rounded),
               ),
             ],
           ),
@@ -512,7 +512,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   tooltip: T.get('copyGuestId'),
                   onPressed: _copyGuestId,
                   color: Colors.white,
-                  icon: const Icon(Icons.copy_outlined),
+                  icon: const Icon(Icons.copy_rounded),
                 ),
               ),
             ),
@@ -542,30 +542,30 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
               ),
             ListTile(
               enabled: !_busy,
-              leading: const Icon(Icons.alternate_email_outlined),
+              leading: const Icon(Icons.alternate_email_rounded),
               title: ScrambleText(T.get('changeEmail')),
               subtitle: ScrambleText(T.get('emailVerificationHelpShort')),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _changeEmail,
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
               enabled: !_busy,
-              leading: const Icon(Icons.lock_reset_outlined),
+              leading: const Icon(Icons.lock_reset_rounded),
               title: ScrambleText(T.get('resetPasswordLink')),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _sendPasswordReset,
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
               enabled: !_busy,
-              leading: Icon(Icons.delete_outline, color: colorsError),
+              leading: Icon(Icons.delete_outline_rounded, color: colorsError),
               title: ScrambleText(
                 T.get('deleteAccount'),
                 style: TextStyle(color: colorsError),
               ),
               subtitle: ScrambleText(T.get('deleteAccountWarning')),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _deleteMember,
             ),
           ],
@@ -581,9 +581,9 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             if (GuestService.hasActiveGuest) ...[
               ListTile(
                 enabled: !_busy,
-                leading: const Icon(Icons.upgrade),
+                leading: const Icon(Icons.upgrade_rounded),
                 title: ScrambleText(T.get('obSettingsUpgrade')),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const GuestUpgradeScreen()),
                 ),
@@ -592,9 +592,9 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ],
             ListTile(
               enabled: !_busy,
-              leading: const Icon(Icons.person_add_alt_1_outlined),
+              leading: const Icon(Icons.person_add_alt_1_rounded),
               title: ScrambleText(T.get('authSignInOrRegister')),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AccountScreen()),
               ),
@@ -602,13 +602,13 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             const Divider(height: 1, indent: 56),
             ListTile(
               enabled: !_busy,
-              leading: Icon(Icons.delete_outline, color: colorsError),
+              leading: Icon(Icons.delete_outline_rounded, color: colorsError),
               title: ScrambleText(
                 T.get('deleteGuestAccount'),
                 style: TextStyle(color: colorsError),
               ),
               subtitle: ScrambleText(T.get('deleteGuestSubtitle')),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _deleteGuest,
             ),
           ],
@@ -624,9 +624,9 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.logout),
+              : const Icon(Icons.logout_rounded),
           title: ScrambleText(T.get('signOut')),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(Icons.chevron_right_rounded),
           onTap: _signOut,
         ),
       );

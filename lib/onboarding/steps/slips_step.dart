@@ -26,7 +26,7 @@ class SlipsStep extends StatelessWidget {
   Widget build(BuildContext context) {
     return StepScaffold(
       pattern: BgPattern.grid,
-      icon: Icons.document_scanner_outlined,
+      icon: Icons.document_scanner_rounded,
       title: T.get('obSlipTitle'),
       subtitle: T.get('obSlipDesc'),
       stepNumber: state.stepNumber,
@@ -40,7 +40,7 @@ class SlipsStep extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: onGalleryImport,
-            icon: const Icon(Icons.photo_library_outlined),
+            icon: const Icon(Icons.photo_library_rounded),
             label: ScrambleText(T.get('obGalleryImport')),
           ),
           const SizedBox(height: 12),
