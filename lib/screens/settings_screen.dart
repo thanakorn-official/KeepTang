@@ -18,6 +18,7 @@ import 'smart_memory_screen.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
+import '../widgets/theme_mode_tile.dart';
 import '../widgets/theme_transition.dart';
 import '../utils/app_theme.dart';
 
@@ -851,7 +852,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Row(children: [
                     for (final key in const ['light', 'dark']) ...[
                       Expanded(
-                        child: _ThemeModeTile(
+                        child: ThemeModeTile(
                           dark: key == 'dark',
                           label:
                               T.get(key == 'dark' ? 'darkMode' : 'lightMode'),
@@ -1159,86 +1160,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
             ));
       },
-    );
-  }
-}
-
-class _ThemeModeTile extends StatelessWidget {
-  const _ThemeModeTile({
-    required this.dark,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final bool dark;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bg = dark ? const Color(0xFF0E1013) : const Color(0xFFF2F2F7);
-    final card = dark ? const Color(0xFF171A20) : Colors.white;
-    final ink = dark ? Colors.white : Colors.black87;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-          child: Column(children: [
-            Container(
-              height: 64,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                      width: 34,
-                      height: 6,
-                      decoration: BoxDecoration(
-                          color: ink.withValues(alpha: .7),
-                          borderRadius: BorderRadius.circular(3))),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                          color: card, borderRadius: BorderRadius.circular(6)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                  size: 16, color: selected ? scheme.primary : null),
-              const SizedBox(width: 6),
-              Text(label,
-                  style: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.w800 : FontWeight.w600)),
-            ]),
-          ]),
-        ),
-      ),
     );
   }
 }

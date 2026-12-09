@@ -61,7 +61,7 @@ class _PenWritingLoaderState extends State<PenWritingLoader>
                         ink: scheme.primary,
                         paper: scheme.surfaceContainerHighest,
                         line: scheme.outlineVariant,
-                        arm: AppLogo.backgroundColor,
+                        arm: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),

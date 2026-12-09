@@ -170,7 +170,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
     if (mounted) {
       setState(() => _busy = false);
-      _state.goTo(OnboardingStep.categories);
+      _state.goTo(
+          widget.resume ? OnboardingStep.categories : OnboardingStep.theme);
     }
   }
 
@@ -469,6 +470,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           busy: _busy,
           errorKey: _errorKey,
           onContinue: _saveUsername,
+          onBack: _back,
+        ),
+      OnboardingStep.theme => ThemeStep(
+          key: const ValueKey('theme'),
+          state: s,
+          onContinue: s.next,
           onBack: _back,
         ),
       OnboardingStep.categories => CategoriesStep(

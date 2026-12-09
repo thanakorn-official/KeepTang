@@ -38,7 +38,7 @@ void main() {
       s.setUsername('  สมชาย  ');
       expect(OnboardingState.validateUsername('  สมชาย  '), isNull);
       expect(s.next(), isTrue);
-      expect(s.step, OnboardingStep.categories);
+      expect(s.step, OnboardingStep.theme);
     });
 
     test('identity comes first: user type, auth and username follow welcome',
@@ -49,6 +49,7 @@ void main() {
         OnboardingStep.userType,
         OnboardingStep.auth,
         OnboardingStep.username,
+        OnboardingStep.theme,
         OnboardingStep.categories,
         OnboardingStep.slips,
         OnboardingStep.payments,

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../main.dart' show languageNotifier, themeNotifier;
+import '../main.dart' show languageNotifier;
 import '../utils/l10n.dart';
-import 'theme_transition.dart';
 
-/// Language and theme switches as icon buttons. The language change is
-/// animated by the text itself (see ScrambleText); the theme change plays a
-/// soft sweep over the app and the icon turns from sun to moon.
+/// The language switch as an icon button. The change is animated by the
+/// text itself (see ScrambleText). The theme is chosen in setup and in
+/// settings.
 class PreferenceButtons extends StatelessWidget {
   const PreferenceButtons({super.key});
 
@@ -40,32 +39,6 @@ class PreferenceButtons extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        ValueListenableBuilder<String>(
-          valueListenable: themeNotifier,
-          builder: (context, mode, _) => Builder(
-            builder: (btn) => IconButton(
-              tooltip: T.get('theme'),
-              icon: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 450),
-                transitionBuilder: (child, anim) => RotationTransition(
-                  turns: Tween<double>(begin: .75, end: 1).animate(anim),
-                  child: ScaleTransition(scale: anim, child: child),
-                ),
-                child: Icon(
-                  mode == 'dark'
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  key: ValueKey(mode),
-                ),
-              ),
-              onPressed: () => ThemeTransition.run(
-                  btn,
-                  () =>
-                      themeNotifier.value = mode == 'dark' ? 'light' : 'dark'),
             ),
           ),
         ),

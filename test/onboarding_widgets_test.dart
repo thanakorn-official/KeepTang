@@ -57,8 +57,6 @@ void main() {
     await tester.pump();
     expect(find.text('Cash'), findsOneWidget);
     expect(find.byType(BareLogo), findsOneWidget);
-    // The bare logo has no green tile behind it.
-    expect(find.byType(AppLogo), findsNothing);
   });
 }
 

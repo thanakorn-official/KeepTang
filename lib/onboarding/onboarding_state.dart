@@ -10,6 +10,7 @@ enum OnboardingStep {
   userType,
   auth,
   username,
+  theme,
   categories,
   payments,
   slips,
@@ -92,6 +93,8 @@ class OnboardingState extends ChangeNotifier {
         if (!identityReady) OnboardingStep.userType,
         if (!identityReady && userType == UserType.account) OnboardingStep.auth,
         if (!identityReady) OnboardingStep.username,
+        // The look of the app is chosen right after the name.
+        if (!identityReady) OnboardingStep.theme,
         OnboardingStep.categories,
         // Slips come first: they can propose the accounts (banks) the next
         // step then lists, with balances still to be confirmed.

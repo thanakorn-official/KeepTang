@@ -4749,7 +4749,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         SliverToBoxAdapter(child: SizedBox(height: topInset)),
         SliverToBoxAdapter(
             child: _buildUserProfileHeader(
-                currentBalance: profileBalance, trailing: paymentSelector)),
+                currentBalance: profileBalance,
+                trailing: paymentSelector,
+                paymentScope: paymentScope)),
         if (isSelecting)
           SliverPersistentHeader(
             pinned: true,
@@ -5060,26 +5062,43 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildUserProfileHeader(
-      {required double? currentBalance, Widget? trailing}) {
-    final username = GuestService.workspaceName?.trim() ?? '';
-    final displayName = username.isEmpty ? T.get('guestMode') : username;
+      {required double? currentBalance,
+      Widget? trailing,
+      String? paymentScope}) {
+    // The card takes the chosen account's name, icon and colour; all
+    // accounts use the app's accent.
+    final displayName = paymentScope ?? T.get('allAccounts');
     final colors = Theme.of(context).colorScheme;
+    final Color from, to;
+    if (paymentScope == null) {
+      from = colors.primary;
+      to = colors.secondary;
+    } else {
+      from = _paymentColorOf(paymentScope);
+      final hsl = HSLColor.fromColor(from);
+      to = hsl
+          .withLightness((hsl.lightness - .16).clamp(0.0, 1.0))
+          .withHue((hsl.hue + 18) % 360)
+          .toColor();
+    }
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           gradient: LinearGradient(
-            colors: [colors.primary, colors.secondary],
+            colors: [from, to],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           boxShadow: [
             BoxShadow(
-                color: colors.primary.withValues(alpha: .30),
+                color: from.withValues(alpha: .30),
                 blurRadius: 22,
                 offset: const Offset(0, 10)),
           ],
@@ -5091,13 +5110,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               radius: 24,
               backgroundColor: Colors.white.withValues(alpha: .22),
               foregroundColor: Colors.white,
-              child: username.isEmpty
-                  ? const Icon(Icons.person_outline)
-                  : Text(
-                      String.fromCharCode(username.runes.first).toUpperCase(),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800, fontSize: 18),
-                    ),
+              child: Icon(
+                  paymentScope == null
+                      ? Icons.account_balance_wallet_outlined
+                      : _paymentIconOf(paymentScope),
+                  size: 24),
             ),
             const SizedBox(width: 12),
             Expanded(

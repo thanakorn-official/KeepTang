@@ -339,6 +339,9 @@ class T {
       'obStep': 'ขั้นตอน',
       'obOf': 'จาก',
       'obUsernameTitle': 'ให้เรียกคุณว่าอะไรดี',
+      'obThemeTitle': 'เลือกหน้าตาแอป',
+      'obThemeDesc':
+          'โหมดสว่างหรือมืด และสีหลักที่ชอบ เปลี่ยนทีหลังได้ในตั้งค่า',
       'obUsernameHint': 'ชื่อที่แสดง',
       'obUsernameHelp': 'จำเป็นต้องกรอก แก้ไขได้ภายหลังในการตั้งค่า',
       'obNameEmpty': 'กรุณากรอกชื่อ',
@@ -886,6 +889,9 @@ class T {
       'obStep': 'Step',
       'obOf': 'of',
       'obUsernameTitle': 'What should we call you?',
+      'obThemeTitle': 'Pick your look',
+      'obThemeDesc':
+          'Light or dark, and the colour you like. You can change it later in Settings.',
       'obUsernameHint': 'Display name',
       'obUsernameHelp': 'Required. You can change it later in Settings.',
       'obNameEmpty': 'Please enter a name',

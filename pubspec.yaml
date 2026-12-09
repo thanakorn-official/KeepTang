@@ -37,32 +37,31 @@ flutter:
   uses-material-design: true
   assets:
     - assets/Logo.png
-    - assets/LogoStone.png
     - assets/bank_logos/
 
 flutter_launcher_icons:
   android: "keeptang_receipt"
   ios: true
-  image_path: "assets/LogoIcon.png"
-  adaptive_icon_background: "#585C61"
-  adaptive_icon_foreground: "assets/LogoStone.png"
+  image_path: "assets/Logo.png"
+  adaptive_icon_background: "#007AFF"
+  adaptive_icon_foreground: "assets/Logo.png"
   adaptive_icon_monochrome: "assets/Logo.png"
   adaptive_icon_foreground_inset: 18
   remove_alpha_ios: true
-  background_color_ios: "#585C61"
+  background_color_ios: "#007AFF"
   min_sdk_android: 21
   web:
     generate: true
-    image_path: "assets/LogoIcon.png"
-    background_color: "#585C61"
-    theme_color: "#585C61"
+    image_path: "assets/Logo.png"
+    background_color: "#007AFF"
+    theme_color: "#007AFF"
   windows:
     generate: true
-    image_path: "assets/LogoIcon.png"
+    image_path: "assets/Logo.png"
     icon_size: 256
   macos:
     generate: true
-    image_path: "assets/LogoIcon.png"
+    image_path: "assets/Logo.png"
 
 flutter_native_splash:
   color: "#0A665E"
