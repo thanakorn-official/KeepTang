@@ -3,6 +3,7 @@ import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +36,7 @@ import 'settings_screen.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
+import '../widgets/account_credit_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen(
@@ -1385,7 +1387,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  void _selectPaymentAccount(int index, {int slideDirection = 1}) {
+  void _selectPaymentAccount(int index,
+      {int slideDirection = 1, bool resetScroll = true}) {
     final payments = _paymentIcons.keys.toList();
     final targetIndex = index.clamp(0, payments.length).toInt();
     if (targetIndex == _selectedPaymentPage) return;
@@ -1395,6 +1398,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       _selectedChartCategory = null;
       _selectedTransactionIds.clear();
     });
+    if (!resetScroll) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_dashboardScrollController.hasClients) {
         _dashboardScrollController.jumpTo(0);
@@ -1418,11 +1422,14 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _overviewDragEnd(DragEndDetails details, double width) async {
     final dx = _overviewDx.value;
     final velocity = details.primaryVelocity ?? 0;
-    final direction = (dx < -width * .25 || velocity < -700)
-        ? 1
-        : (dx > width * .25 || velocity > 700)
-            ? -1
-            : 0;
+    // A flick only counts once the finger has really travelled sideways, so
+    // a fast, slightly slanted scroll down the page never changes account.
+    final direction =
+        (dx < -width * .25 || (velocity < -700 && dx < -width * .12))
+            ? 1
+            : (dx > width * .25 || (velocity > 700 && dx > width * .12))
+                ? -1
+                : 0;
     final target = _selectedPaymentPage + direction;
     if (direction == 0 || target < 0 || target > _paymentIcons.length) {
       await _animateOverviewTo(0);
@@ -1430,7 +1437,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
     await _animateOverviewTo(-direction * width);
     if (!mounted) return;
-    _selectPaymentAccount(target, slideDirection: direction);
+    _selectPaymentAccount(target,
+        slideDirection: direction, resetScroll: false);
     _overviewDx.value = direction * width;
     await _animateOverviewTo(0);
   }
@@ -1461,12 +1469,24 @@ class _DashboardScreenState extends State<DashboardScreen>
     required double selectedNet,
   }) {
     final width = MediaQuery.sizeOf(context).width;
-    return GestureDetector(
+    // The sideways swipe needs twice the usual travel before it claims the
+    // finger, so the page's own vertical scroll wins any slanted fling.
+    return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => _overviewAnim.stop(),
-      onHorizontalDragUpdate: (details) => _overviewDragUpdate(details, width),
-      onHorizontalDragEnd: (details) => _overviewDragEnd(details, width),
-      onHorizontalDragCancel: () => _animateOverviewTo(0),
+      gestures: {
+        HorizontalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<
+            HorizontalDragGestureRecognizer>(
+          () => HorizontalDragGestureRecognizer(debugOwner: this),
+          (recognizer) {
+            recognizer
+              ..gestureSettings = const DeviceGestureSettings(touchSlop: 36)
+              ..onStart = ((_) => _overviewAnim.stop())
+              ..onUpdate = ((details) => _overviewDragUpdate(details, width))
+              ..onEnd = ((details) => _overviewDragEnd(details, width))
+              ..onCancel = (() => _animateOverviewTo(0));
+          },
+        ),
+      },
       child: ValueListenableBuilder<double>(
         valueListenable: _overviewDx,
         builder: (context, dx, child) => Opacity(
@@ -4906,52 +4926,41 @@ class _DashboardScreenState extends State<DashboardScreen>
                 : list[(_selectedPaymentPage - 1).clamp(0, list.length - 1)];
           }
 
+          final locale = languageNotifier.value == 'th' ? 'th' : 'en';
+          final money = NumberFormat.currency(
+              locale: locale, symbol: '฿', decimalDigits: 2);
+          final shown = _cachedAvailableTransactions
+              .where((tx) => !tx.hiddenFromDashboard)
+              .toList();
+          double balanceOf(String? name) => shown
+              .where((tx) => name == null || tx.paymentMethod == name)
+              .fold<double>(
+                  0, (t, tx) => t + (tx.isExpense ? -tx.amount : tx.amount));
+          int countOf(String? name) => name == null
+              ? shown.length
+              : shown.where((tx) => tx.paymentMethod == name).length;
+
           Widget card(
-            String title,
-            IconData icon,
-            Color color,
+            String? name,
             bool selected,
             VoidCallback onTap, {
             Widget? trailing,
           }) =>
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: selected
-                        ? colors.primary
-                        : colors.outlineVariant.withValues(alpha: .5),
-                    width: selected ? 1.6 : 1,
-                  ),
-                ),
-                child: InkWell(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: AccountCreditCard(
+                  name: name ?? T.get('allAccounts'),
+                  icon: name == null
+                      ? Icons.account_balance_wallet_rounded
+                      : _paymentIconOf(name),
+                  color: name == null ? colors.primary : _paymentColorOf(name),
+                  balanceLabel: money.format(balanceOf(name)),
+                  caption: T.get('currentBalance'),
+                  footnote:
+                      T.get('nEntries').replaceAll('{n}', '${countOf(name)}'),
+                  selected: selected,
                   onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                    child: Row(children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: color.withValues(alpha: .16),
-                        child: Icon(icon, color: color, size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: selected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600)),
-                      ),
-                      if (selected)
-                        Icon(Icons.check_circle_rounded, color: colors.primary),
-                      if (trailing != null) trailing,
-                    ]),
-                  ),
+                  trailing: trailing,
                 ),
               );
 
@@ -4992,26 +5001,23 @@ class _DashboardScreenState extends State<DashboardScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(T.get('switchAccount'),
+                Text(T.get('myAccounts'),
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w800)),
-                if (names.length > 1)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 10),
-                    child: Text(T.get('dragToReorder'),
-                        style: TextStyle(
-                            fontSize: 12, color: colors.onSurfaceVariant)),
-                  )
-                else
-                  const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 14),
+                  child: Text(T.get('tapCardToView'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
+                ),
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
                     children: [
                       card(
-                        T.get('allAccounts'),
-                        Icons.account_balance_wallet_rounded,
-                        colors.primary,
+                        null,
                         _selectedPaymentPage == 0,
                         () => choose(null, sheetContext),
                       ),
@@ -5019,6 +5025,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         buildDefaultDragHandles: false,
+                        proxyDecorator: (child, _, __) =>
+                            Material(color: Colors.transparent, child: child),
                         onReorderItem: (oldIndex, newIndex) {
                           final keepName = selectedName();
                           final next = [...names];
@@ -5033,18 +5041,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                               index: i,
                               child: card(
                                 name,
-                                _paymentIconOf(name),
-                                _paymentColorOf(name),
                                 selectedName() == name,
                                 () => choose(name, sheetContext),
-                                trailing: ReorderableDragStartListener(
-                                  index: i,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Icon(Icons.drag_indicator_rounded,
-                                        color: colors.onSurfaceVariant),
-                                  ),
-                                ),
+                                trailing: names.length < 2
+                                    ? null
+                                    : ReorderableDragStartListener(
+                                        index: i,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                              Icons.drag_indicator_rounded,
+                                              color: Colors.white
+                                                  .withValues(alpha: .85)),
+                                        ),
+                                      ),
                               ),
                             ),
                         ],
@@ -5052,8 +5062,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                       if (_paymentIcons.containsKey(reserved))
                         card(
                           reserved,
-                          _paymentIconOf(reserved),
-                          _paymentColorOf(reserved),
                           selectedName() == reserved,
                           () => choose(reserved, sheetContext),
                         ),
@@ -5092,86 +5100,90 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: LinearGradient(
-            colors: [from, to],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: from.withValues(alpha: .30),
-                blurRadius: 22,
-                offset: const Offset(0, 10)),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: Colors.white.withValues(alpha: .22),
-              foregroundColor: Colors.white,
-              child: Icon(
-                  paymentScope == null
-                      ? Icons.account_balance_wallet_rounded
-                      : _paymentIconOf(paymentScope),
-                  size: 24),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _showAccountSwitcher,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: LinearGradient(
+              colors: [from, to],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  ScrambleText(
-                    T.get('currentBalance'),
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: .8),
-                        fontSize: 11),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      currentBalance == null
-                          ? '--'
-                          : NumberFormat.currency(
-                              locale: locale,
-                              symbol: '฿',
-                              decimalDigits: 2,
-                            ).format(currentBalance),
+            boxShadow: [
+              BoxShadow(
+                  color: from.withValues(alpha: .30),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10)),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: Colors.white.withValues(alpha: .22),
+                foregroundColor: Colors.white,
+                child: Icon(
+                    paymentScope == null
+                        ? Icons.account_balance_wallet_rounded
+                        : _paymentIconOf(paymentScope),
+                    size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          height: 1.15),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    ScrambleText(
+                      T.get('currentBalance'),
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: .8),
+                          fontSize: 11),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        currentBalance == null
+                            ? '--'
+                            : NumberFormat.currency(
+                                locale: locale,
+                                symbol: '฿',
+                                decimalDigits: 2,
+                              ).format(currentBalance),
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: 8),
-              // The account button lives beside the profile.
-              trailing,
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                // The account button lives beside the profile.
+                trailing,
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

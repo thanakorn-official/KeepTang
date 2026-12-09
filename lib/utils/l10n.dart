@@ -545,6 +545,9 @@ class T {
       'obRetry': 'ลองใหม่',
       'obRerunConfirm': 'เปิดขั้นตอนตั้งค่าอีกครั้ง? ข้อมูลเดิมจะไม่ถูกลบ',
       'obClose': 'ปิด',
+      'myAccounts': 'บัญชีของฉัน',
+      'tapCardToView': 'แตะการ์ดเพื่อดูบัญชีนั้น · กดค้างที่ไอคอนลากเพื่อเรียงใหม่',
+      'nEntries': '{n} รายการ',
     },
     'en': {
       'appTitle': 'KeepTang',
@@ -1104,6 +1107,9 @@ class T {
       'obRerunConfirm':
           'Run setup again? Your existing data will not be deleted.',
       'obClose': 'Close',
+      'myAccounts': 'My accounts',
+      'tapCardToView': 'Tap a card to view it · drag the handle to reorder',
+      'nEntries': '{n} entries',
     }
   };
 
