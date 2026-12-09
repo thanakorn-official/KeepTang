@@ -3,6 +3,7 @@ import '../../widgets/pattern_background.dart';
 
 import '../../utils/l10n.dart';
 import '../../widgets/app_logo.dart';
+import '../../widgets/glow_badge.dart';
 import '../../widgets/preference_buttons.dart';
 import '../onboarding_config.dart';
 import '../onboarding_state.dart';
@@ -22,6 +23,24 @@ class WelcomeStep extends StatelessWidget {
   final VoidCallback onSignIn;
   final VoidCallback onRestore;
 
+  Widget _feature(BuildContext context, IconData icon, String label) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18, color: scheme.primary),
+        const SizedBox(width: 8),
+        Text(label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -34,40 +53,80 @@ class WelcomeStep extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Padding(
-                padding: const EdgeInsets.all(28),
+                padding: const EdgeInsets.fromLTRB(28, 12, 28, 20),
                 child: Column(
                   children: [
                     const Align(
                       alignment: Alignment.centerRight,
                       child: PreferenceButtons(),
                     ),
-                    const Spacer(),
-                    BareLogo(size: 136, semanticLabel: T.get('appTitle')),
-                    const SizedBox(height: 28),
-                    ScrambleText(
-                      T.get(config.headlineKey),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.w800, height: 1.15),
-                    ),
-                    const SizedBox(height: 12),
-                    ScrambleText(
-                      T.get(config.subtitleKey),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                    const Spacer(),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton(
-                        onPressed: onStart,
-                        child: ScrambleText(T.get('obGetStarted'),
-                            style: const TextStyle(fontSize: 16)),
+                    const Spacer(flex: 2),
+                    RiseIn(
+                      child: GlowBadge(
+                        size: 150,
+                        child: BareLogo(
+                            size: 150, semanticLabel: T.get('appTitle')),
                       ),
                     ),
                     const SizedBox(height: 8),
+                    RiseIn(
+                      delay: const Duration(milliseconds: 100),
+                      child: ScrambleText(
+                        T.get(config.headlineKey),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineLarge?.copyWith(
+                            fontWeight: FontWeight.w800, height: 1.12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    RiseIn(
+                      delay: const Duration(milliseconds: 180),
+                      child: ScrambleText(
+                        T.get(config.subtitleKey),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    RiseIn(
+                      delay: const Duration(milliseconds: 260),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _feature(context, Icons.document_scanner_outlined,
+                              T.get('obFeatSlip')),
+                          _feature(context, Icons.donut_large_rounded,
+                              T.get('obFeatChart')),
+                          _feature(context, Icons.lock_outline_rounded,
+                              T.get('obFeatPrivate')),
+                        ],
+                      ),
+                    ),
+                    const Spacer(flex: 3),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 58,
+                      child: FilledButton(
+                        onPressed: onStart,
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ScrambleText(T.get('obGetStarted'),
+                                style: const TextStyle(fontSize: 17)),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward_rounded, size: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     TextButton(
                         onPressed: onSignIn,
                         child: ScrambleText(T.get('obHaveAccount'))),
@@ -100,6 +159,7 @@ class UserTypeStep extends StatelessWidget {
   Widget build(BuildContext context) {
     return StepScaffold(
       pattern: BgPattern.grid,
+      icon: Icons.waving_hand_rounded,
       title: T.get('obChooseTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -172,6 +232,7 @@ class _UsernameStepState extends State<UsernameStep> {
     final state = widget.state;
     return StepScaffold(
       pattern: BgPattern.grid,
+      icon: Icons.badge_outlined,
       title: T.get('obUsernameTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,

@@ -36,6 +36,7 @@ class PaymentsStep extends StatelessWidget {
     final payments = state.payments;
     return StepScaffold(
       pattern: BgPattern.grid,
+      icon: Icons.account_balance_wallet_outlined,
       title: T.get('obPaymentsTitle'),
       subtitle: T.get('obPaymentsDesc'),
       stepNumber: state.stepNumber,

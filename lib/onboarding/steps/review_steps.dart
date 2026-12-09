@@ -3,6 +3,7 @@ import '../../widgets/pattern_background.dart';
 
 import '../../services/guest_service.dart';
 import '../../utils/l10n.dart';
+import '../../widgets/glow_badge.dart';
 import '../onboarding_config.dart';
 import '../onboarding_state.dart';
 import '../account_donut.dart';
@@ -67,6 +68,7 @@ class ReviewStep extends StatelessWidget {
     final slips = state.stagedSlips;
     return StepScaffold(
       pattern: BgPattern.grid,
+      icon: Icons.fact_check_outlined,
       title: T.get('obReviewTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -150,7 +152,30 @@ class FinishStep extends StatelessWidget {
       onPrimary: onEnter,
       child: Column(
         children: [
-          Icon(Icons.check_circle, size: 88, color: scheme.primary),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.elasticOut,
+            builder: (context, t, child) =>
+                Transform.scale(scale: t.clamp(0.0, 1.2), child: child),
+            child: GlowBadge(
+              size: 96,
+              child: Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [scheme.primary, scheme.secondary],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Icon(Icons.check_rounded,
+                    size: 56, color: scheme.onPrimary),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
           if (isGuest && GuestService.hasActiveGuest)
             Card(

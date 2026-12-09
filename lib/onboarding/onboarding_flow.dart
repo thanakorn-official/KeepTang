@@ -525,7 +525,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           Positioned.fill(
             key: const ValueKey('flow-body'),
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                          begin: const Offset(.06, 0), end: Offset.zero)
+                      .animate(animation),
+                  child: child,
+                ),
+              ),
               child: body,
             ),
           ),

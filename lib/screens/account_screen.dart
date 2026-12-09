@@ -1,3 +1,4 @@
+import '../widgets/glow_badge.dart';
 import '../widgets/pattern_background.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -188,11 +189,15 @@ class _AccountScreenState extends State<AccountScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Center(child: AppLogo(size: 76)),
-                            const SizedBox(height: 20),
+                            const Center(
+                              child:
+                                  GlowBadge(size: 76, child: AppLogo(size: 76)),
+                            ),
+                            const SizedBox(height: 4),
                             Text(title,
                                 textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall),
+                                style: theme.textTheme.headlineMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 8),
                             ScrambleText(
                               T.get(resetting
@@ -201,7 +206,7 @@ class _AccountScreenState extends State<AccountScreen> {
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium,
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 28),
                             TextFormField(
                               controller: _email,
                               enabled: !_busy,
@@ -305,6 +310,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             ],
                             const SizedBox(height: 20),
                             FilledButton(
+                              style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(56),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18))),
                               onPressed: _busy ? null : _submit,
                               child: _busy
                                   ? const SizedBox.square(

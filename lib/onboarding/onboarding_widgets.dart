@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/payment_account.dart';
 import '../utils/l10n.dart';
+import '../widgets/glow_badge.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
 
@@ -17,8 +18,9 @@ String labelForAccountType(PaymentAccountType type) => T.get(switch (type) {
       PaymentAccountType.cash => 'obTypeCash',
     });
 
-/// Shared frame for every onboarding step: progress, title, scrollable body
-/// and a bottom action bar. Content is capped in width for tablets/web.
+/// Shared frame for every onboarding step: a round back button, a segmented
+/// progress bar, a big title, a scrollable body and a bottom action panel.
+/// Content is capped in width for tablets/web.
 class StepScaffold extends StatelessWidget {
   const StepScaffold({
     super.key,
@@ -34,6 +36,7 @@ class StepScaffold extends StatelessWidget {
     this.onSkip,
     this.skipHint,
     this.pattern = BgPattern.grid,
+    this.icon,
   });
 
   final String title;
@@ -49,91 +52,173 @@ class StepScaffold extends StatelessWidget {
   final String? skipHint;
   final BgPattern pattern;
 
+  /// Optional icon shown in a tinted tile above the title.
+  final IconData? icon;
+
+  Widget _topBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 20, 4),
+      child: Row(
+        children: [
+          if (onBack != null)
+            Material(
+              color: scheme.surfaceContainerHigh,
+              shape:
+                  CircleBorder(side: BorderSide(color: scheme.outlineVariant)),
+              child: IconButton(
+                tooltip: T.get('obBack'),
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: busy ? null : onBack,
+              ),
+            )
+          else
+            const SizedBox(width: 48, height: 48),
+          const SizedBox(width: 14),
+          if (stepNumber != null)
+            Expanded(
+              child: Semantics(
+                label:
+                    '${T.get('obStep')} $stepNumber ${T.get('obOf')} $stepCount',
+                child: Row(
+                  children: [
+                    for (var i = 1; i <= stepCount!; i++)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.easeOutCubic,
+                          height: 6,
+                          margin:
+                              EdgeInsets.only(right: i == stepCount ? 0 : 5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(3),
+                            color: i <= stepNumber!
+                                ? scheme.primary
+                                : scheme.outlineVariant.withValues(alpha: .55),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            )
+          else
+            const Spacer(),
+          if (stepNumber != null) ...[
+            const SizedBox(width: 12),
+            Text('$stepNumber/$stepCount',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700)),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return PatternBackground(
       pattern: pattern,
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          automaticallyImplyLeading: false,
-          leading: onBack == null
-              ? null
-              : IconButton(
-                  tooltip: T.get('obBack'),
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: busy ? null : onBack,
-                ),
-          title: stepNumber == null
-              ? null
-              : Semantics(
-                  label:
-                      '${T.get('obStep')} $stepNumber ${T.get('obOf')} $stepCount',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: stepNumber! / stepCount!,
-                      minHeight: 8,
-                    ),
-                  ),
-                ),
-          actions: [
-            if (stepNumber != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Text('$stepNumber/$stepCount',
-                      style: theme.textTheme.labelLarge),
-                ),
-              ),
-          ],
-        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
                 children: [
+                  _topBar(context),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
                       children: [
-                        Text(title,
-                            style: theme.textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w800)),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 8),
-                          Text(subtitle!,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant)),
-                        ],
-                        const SizedBox(height: 20),
-                        child,
+                        RiseIn(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (icon != null) ...[
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        scheme.primary,
+                                        scheme.secondary,
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(18),
+                                    boxShadow: [
+                                      BoxShadow(
+                                          color: scheme.primary
+                                              .withValues(alpha: .35),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6)),
+                                    ],
+                                  ),
+                                  child: Icon(icon,
+                                      color: scheme.onPrimary, size: 28),
+                                ),
+                                const SizedBox(height: 18),
+                              ],
+                              Text(title,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.15)),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 10),
+                                Text(subtitle!,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        height: 1.35)),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        RiseIn(
+                            delay: const Duration(milliseconds: 90),
+                            child: child),
                       ],
                     ),
                   ),
                   if (primaryLabel != null || onSkip != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: .92),
+                        border: Border(
+                            top: BorderSide(
+                                color: scheme.outlineVariant
+                                    .withValues(alpha: .6))),
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (primaryLabel != null)
                             SizedBox(
                               width: double.infinity,
-                              height: 52,
+                              height: 56,
                               child: FilledButton(
                                 onPressed: busy ? null : onPrimary,
+                                style: FilledButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18)),
+                                ),
                                 child: busy
                                     ? const SizedBox(
                                         width: 22,
                                         height: 22,
                                         child: CircularProgressIndicator(
                                             strokeWidth: 2.5))
-                                    : Text(primaryLabel!),
+                                    : Text(primaryLabel!,
+                                        style: const TextStyle(fontSize: 16)),
                               ),
                             ),
                           if (onSkip != null)
@@ -175,43 +260,82 @@ class ChoiceCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2 : 1),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: scheme.primary.withValues(alpha: .12),
-                  child: Icon(icon, color: scheme.primary),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(description,
-                          style: TextStyle(
-                              color: scheme.onSurfaceVariant, height: 1.3)),
-                    ],
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: selected
+                    ? scheme.primary.withValues(alpha: .10)
+                    : scheme.surfaceContainer,
+                border: Border.all(
+                    color: selected ? scheme.primary : scheme.outlineVariant,
+                    width: selected ? 2 : 1),
+                boxShadow: [
+                  if (selected)
+                    BoxShadow(
+                        color: scheme.primary.withValues(alpha: .20),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6)),
+                ],
+              ),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: selected
+                          ? LinearGradient(
+                              colors: [scheme.primary, scheme.secondary],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight)
+                          : null,
+                      color: selected
+                          ? null
+                          : scheme.primary.withValues(alpha: .12),
+                    ),
+                    child: Icon(icon,
+                        size: 28,
+                        color: selected ? scheme.onPrimary : scheme.primary),
                   ),
-                ),
-                Icon(selected ? Icons.check_circle : Icons.circle_outlined,
-                    color: selected ? scheme.primary : scheme.outline),
-              ],
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(description,
+                            style: TextStyle(
+                                color: scheme.onSurfaceVariant, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        key: ValueKey(selected),
+                        color: selected ? scheme.primary : scheme.outline),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
