@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 
@@ -55,7 +56,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _sortOrderPreferenceKey = 'dashboard_sort_order';
   static const _groupTypePreferenceKey = 'dashboard_group_type';
   static const _sortOrderOptions = ['newest', 'oldest', 'highest', 'lowest'];
@@ -99,6 +100,30 @@ class _DashboardScreenState extends State<DashboardScreen>
     vsync: this,
     duration: const Duration(milliseconds: 220),
   );
+
+  /// Plays whenever what the page shows changes (another account, other
+  /// filters, grouping or order): the content fades and rises into place.
+  late final AnimationController _changeAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
+  late final Animation<double> _changeFade =
+      CurvedAnimation(parent: _changeAnim, curve: Curves.easeOutCubic);
+  late final Animation<Offset> _changeRise =
+      Tween<Offset>(begin: const Offset(0, .04), end: Offset.zero)
+          .animate(_changeFade);
+  String? _lastChangeKey;
+
+  /// The account changed by swiping the overview, which already slides:
+  /// the fade is skipped once so the two motions do not stack.
+  bool _skipNextChange = false;
+
+  void _playChange() {
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) return;
+    _changeAnim.forward(from: 0);
+  }
+
   String? _selectedChartCategory;
   String? _focusedCategoryAtPointerDown;
 
@@ -242,6 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     _dashboardScrollController.dispose();
     _chromeHidden.dispose();
     _overviewAnim.dispose();
+    _changeAnim.dispose();
     _overviewDx.dispose();
     _searchController.dispose();
     super.dispose();
@@ -1459,6 +1485,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
     await _animateOverviewTo(-direction * width);
     if (!mounted) return;
+    _skipNextChange = true;
     _selectPaymentAccount(target,
         slideDirection: direction, resetScroll: false);
     _overviewDx.value = direction * width;
@@ -1997,9 +2024,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: .10),
+          color: Color.alphaBlend(
+              color.withValues(alpha: .10), Theme.of(context).cardColor),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: color.withValues(alpha: .22)),
+          boxShadow: [
+            BoxShadow(
+                color: color.withValues(alpha: .16),
+                blurRadius: 16,
+                offset: const Offset(0, 6)),
+          ],
         ),
         child: Row(
           children: [
@@ -4513,37 +4547,39 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 54,
-                        sections: sections,
-                        pieTouchData: PieTouchData(
-                          touchCallback: (event, response) {
-                            if (event is! FlTapUpEvent) return;
-                            final index =
-                                response?.touchedSection?.touchedSectionIndex;
-                            if (index == null ||
-                                index < 0 ||
-                                index >= categoryTotals.length) {
-                              return;
-                            }
-                            final category =
-                                categoryTotals.keys.elementAt(index);
-                            final focusedCategoryAtPointerDown =
-                                _focusedCategoryAtPointerDown;
-                            _focusedCategoryAtPointerDown = null;
-                            setState(() {
-                              _selectedChartCategory =
-                                  focusedCategoryAtPointerDown == category
-                                      ? null
-                                      : category;
-                            });
-                          },
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTapUp: (details) {
+                        final category = _pieCategoryAt(
+                            details.localPosition,
+                            const Size.square(220),
+                            categoryTotals,
+                            selectedCategory);
+                        if (category == null) return;
+                        final focusedCategoryAtPointerDown =
+                            _focusedCategoryAtPointerDown;
+                        _focusedCategoryAtPointerDown = null;
+                        setState(() {
+                          _selectedChartCategory =
+                              focusedCategoryAtPointerDown == category
+                                  ? null
+                                  : category;
+                        });
+                      },
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 2,
+                          centerSpaceRadius: 54,
+                          sections: sections,
+                          // fl_chart's own touch handling claims every drag
+                          // that starts on the ring, which stopped the page
+                          // from scrolling; taps are read by the
+                          // GestureDetector around the chart instead.
+                          pieTouchData: PieTouchData(enabled: false),
                         ),
+                        duration: const Duration(milliseconds: 360),
+                        curve: Curves.easeInOutCubic,
                       ),
-                      duration: const Duration(milliseconds: 360),
-                      curve: Curves.easeInOutCubic,
                     ),
                     IgnorePointer(
                       child: AnimatedSwitcher(
@@ -4580,6 +4616,30 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 16),
       ],
     );
+  }
+
+  /// Which slice of the 220 x 220 pie lies under [pos], or null for the
+  /// hole and the corners. Slices start at 3 o'clock and run clockwise,
+  /// sized by their share of the total (as fl_chart draws them).
+  String? _pieCategoryAt(
+      Offset pos, Size size, Map<String, double> totals, String? selected) {
+    final total = totals.values.fold(0.0, (a, b) => a + b);
+    if (total <= 0) return null;
+    final d = pos - size.center(Offset.zero);
+    final r = d.distance;
+    if (r < 54) return null;
+    var angle = math.atan2(d.dy, d.dx) * 180 / math.pi;
+    if (angle < 0) angle += 360;
+    var start = 0.0;
+    for (final e in totals.entries) {
+      final sweep = e.value / total * 360;
+      if (angle >= start && angle < start + sweep) {
+        final outer = 54 + (e.key == selected ? 72 : 65);
+        return r <= outer + 6 ? e.key : null;
+      }
+      start += sweep;
+    }
+    return null;
   }
 
   Widget _buildGroupHeaderWidget(String text) {
@@ -4871,16 +4931,35 @@ class _DashboardScreenState extends State<DashboardScreen>
             _showEditDialog(tx);
           }
         },
-        child: Card(
+        child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-          color: isHidden
-              ? colors.surfaceContainerHighest.withValues(alpha: 0.72)
-              : (isSelected ? colors.primaryContainer : null),
-          shape: RoundedRectangleBorder(
+          decoration: BoxDecoration(
+            color: isHidden
+                ? colors.surfaceContainerHighest.withValues(alpha: 0.72)
+                : (isSelected
+                    ? colors.primaryContainer
+                    : Theme.of(context).cardColor),
             borderRadius: BorderRadius.circular(20),
-            side: isSelected
-                ? BorderSide(color: colors.primary.withValues(alpha: 0.6))
-                : BorderSide.none,
+            border: isSelected
+                ? Border.all(color: colors.primary.withValues(alpha: 0.6))
+                : null,
+            // A soft, low shadow: the cards float a little off the page.
+            boxShadow: isHidden
+                ? null
+                : [
+                    BoxShadow(
+                      color: (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
+                              : categoryColor)
+                          .withValues(
+                              alpha: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? .35
+                                  : .10),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5028,6 +5107,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       _categoryIcons.length,
       _paymentIcons.length,
     ]);
+    final changeKey = jsonEncode([
+      paymentScope,
+      _sortOrder,
+      _groupType,
+      typeKey,
+      _categoryFilterActive,
+      categoryKey,
+      _paymentFilterActive,
+      paymentKey,
+    ]);
+    if (_lastChangeKey != null && _lastChangeKey != changeKey) {
+      if (_skipNextChange) {
+        _skipNextChange = false;
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _playChange();
+        });
+      }
+    }
+    _lastChangeKey = changeKey;
     if (!identical(_cachedVisibleSource, allTransactions) ||
         _cachedVisibleKey != visibleKey) {
       _cachedVisibleSource = allTransactions;
@@ -5120,14 +5219,21 @@ class _DashboardScreenState extends State<DashboardScreen>
         SliverToBoxAdapter(
           child: Column(
             children: [
-              _buildAccountOverview(
-                paymentScope: paymentScope,
-                accountTransactions:
-                    isSelecting ? selectedTransactions : accountTransactions,
-                chartTransactions: filteredForStats,
-                income: totalIncome,
-                expense: totalExpense,
-                selectedNet: isSelecting ? selectedNet : 0,
+              FadeTransition(
+                opacity: _changeFade,
+                child: SlideTransition(
+                  position: _changeRise,
+                  child: _buildAccountOverview(
+                    paymentScope: paymentScope,
+                    accountTransactions: isSelecting
+                        ? selectedTransactions
+                        : accountTransactions,
+                    chartTransactions: filteredForStats,
+                    income: totalIncome,
+                    expense: totalExpense,
+                    selectedNet: isSelecting ? selectedNet : 0,
+                  ),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -5158,15 +5264,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                             : T.get('noMatch'),
                         style: const TextStyle(color: Colors.grey))),
               )
-            : SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = listItems[index];
-                    if (item is String) return _buildGroupHeaderWidget(item);
-                    return _buildTransactionItem(
-                        context, item as TransactionModel);
-                  },
-                  childCount: listItems.length,
+            : SliverFadeTransition(
+                opacity: _changeFade,
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final item = listItems[index];
+                      if (item is String) return _buildGroupHeaderWidget(item);
+                      return _buildTransactionItem(
+                          context, item as TransactionModel);
+                    },
+                    childCount: listItems.length,
+                  ),
                 ),
               ),
         // Room for the two floating buttons (and the undo notice), so the last
