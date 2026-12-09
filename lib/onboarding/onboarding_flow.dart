@@ -133,6 +133,13 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
     _freshAccount = await AccountService.isPendingNewAccount();
     _state.setUsername(AccountService.displayName);
+    // A new account that set its name on the sign-up form skips the name
+    // step and goes straight to the theme.
+    final typedName = AccountService.user?.displayName?.trim() ?? '';
+    if (_freshAccount && typedName.isNotEmpty) {
+      _state.goTo(OnboardingStep.theme);
+      return;
+    }
     _state.goTo(OnboardingStep.username);
   }
 

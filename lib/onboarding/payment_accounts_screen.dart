@@ -638,8 +638,8 @@ class _AdjustSheetState extends State<_AdjustSheet> {
             TextField(
               controller: _reason,
               maxLength: 120,
-              decoration:
-                  obDecoration(T.get('obAdjustReason'), error: _reasonError),
+              decoration: obDecoration(T.get('obAdjustReason'),
+                  error: _reasonError, hint: T.get('obReasonHint')),
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.event_rounded),

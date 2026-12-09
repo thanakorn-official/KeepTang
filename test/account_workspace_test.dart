@@ -31,13 +31,16 @@ void main() {
     languageNotifier.value = 'en';
     addTearDown(() => languageNotifier.value = language);
     await tester.pumpWidget(const MaterialApp(home: AccountScreen()));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Create account'));
+    final toRegister = find.widgetWithText(OutlinedButton, 'Create account');
+    await tester.ensureVisible(toRegister);
+    await tester.tap(toRegister);
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'person@example.com');
-    await tester.enterText(fields.at(1), 'sample-password');
-    await tester.enterText(fields.at(2), 'different-password');
+    await tester.enterText(fields.at(0), 'Person');
+    await tester.enterText(fields.at(1), 'person@example.com');
+    await tester.enterText(fields.at(2), 'sample-password');
+    await tester.enterText(fields.at(3), 'different-password');
     final submit = find.widgetWithText(FilledButton, 'Create account');
     await tester.ensureVisible(submit);
     await tester.tap(submit);

@@ -9,8 +9,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(
         home: AccountScreen(embedded: true, startInRegister: true)));
     await tester.pump(const Duration(milliseconds: 300));
-    // email + password + confirm password
-    expect(find.byType(TextFormField), findsNWidgets(3));
+    // username + email + password + confirm password
+    expect(find.byType(TextFormField), findsNWidgets(4));
   });
 
   testWidgets('by default the screen still opens on sign in', (tester) async {

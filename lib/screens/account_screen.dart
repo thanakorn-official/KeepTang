@@ -41,6 +41,7 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   final _form = GlobalKey<FormState>();
+  final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
@@ -53,6 +54,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   void dispose() {
+    _username.dispose();
     _email.dispose();
     _password.dispose();
     _confirmation.dispose();
@@ -90,6 +92,16 @@ class _AccountScreenState extends State<AccountScreen> {
       }
       if (_mode == _AccountForm.register) {
         await AccountService.register(email, _password.text);
+        // The name typed at sign-up becomes the account's display name, so
+        // setup does not ask for it again.
+        final name = _username.text.trim();
+        if (name.isNotEmpty) {
+          try {
+            await AccountService.updateDisplayName(name);
+          } catch (_) {
+            // Setup asks for the name again if this did not stick.
+          }
+        }
       } else {
         await AccountService.signIn(email, _password.text);
       }
@@ -149,6 +161,40 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  /// A form box: the label sits above the field at all times so the
+  /// example inside is visible before typing.
+  InputDecoration _field(String label, String hint, IconData icon) {
+    final scheme = Theme.of(context).colorScheme;
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      hintStyle: TextStyle(
+          color: scheme.onSurfaceVariant.withValues(alpha: .55),
+          fontWeight: FontWeight.w400),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 6, right: 2),
+        child: Icon(icon, color: scheme.primary),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      filled: true,
+      fillColor: scheme.primary.withValues(alpha: .05),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final registering = _mode == _AccountForm.register;
@@ -202,97 +248,146 @@ class _AccountScreenState extends State<AccountScreen> {
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium,
                             ),
-                            const SizedBox(height: 28),
-                            TextFormField(
-                              controller: _email,
-                              enabled: !_busy,
-                              keyboardType: TextInputType.emailAddress,
-                              autofillHints: const [AutofillHints.email],
-                              autocorrect: false,
-                              textInputAction: resetting
-                                  ? TextInputAction.done
-                                  : TextInputAction.next,
-                              onFieldSubmitted:
-                                  resetting ? (_) => _submit() : null,
-                              validator: (value) =>
-                                  RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                          .hasMatch(value?.trim() ?? '')
-                                      ? null
-                                      : T.get('authInvalidEmail'),
-                              decoration: InputDecoration(
-                                labelText: T.get('authEmail'),
-                                prefixIcon:
-                                    const Icon(Icons.mail_outline_rounded),
+                            const SizedBox(height: 24),
+                            Container(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                borderRadius: BorderRadius.circular(28),
+                                border: Border.all(
+                                    color: theme.colorScheme.outlineVariant
+                                        .withValues(alpha: .6)),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: .05),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 10)),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (registering) ...[
+                                    TextFormField(
+                                      controller: _username,
+                                      enabled: !_busy,
+                                      maxLength: 40,
+                                      textCapitalization:
+                                          TextCapitalization.words,
+                                      autofillHints: const [AutofillHints.name],
+                                      textInputAction: TextInputAction.next,
+                                      validator: (value) =>
+                                          (value ?? '').trim().isEmpty
+                                              ? T.get('authUsernameRequired')
+                                              : null,
+                                      decoration: _field(
+                                        T.get('authUsername'),
+                                        T.get('authUsernameHint'),
+                                        Icons.person_outline_rounded,
+                                      ).copyWith(counterText: ''),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  TextFormField(
+                                    controller: _email,
+                                    enabled: !_busy,
+                                    keyboardType: TextInputType.emailAddress,
+                                    autofillHints: const [AutofillHints.email],
+                                    autocorrect: false,
+                                    textInputAction: resetting
+                                        ? TextInputAction.done
+                                        : TextInputAction.next,
+                                    onFieldSubmitted:
+                                        resetting ? (_) => _submit() : null,
+                                    validator: (value) =>
+                                        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                                .hasMatch(value?.trim() ?? '')
+                                            ? null
+                                            : T.get('authInvalidEmail'),
+                                    decoration: _field(
+                                      T.get('authEmail'),
+                                      T.get('authEmailHint'),
+                                      Icons.mail_outline_rounded,
+                                    ),
+                                  ),
+                                  if (!resetting) ...[
+                                    const SizedBox(height: 14),
+                                    TextFormField(
+                                      controller: _password,
+                                      enabled: !_busy,
+                                      obscureText: !_showPassword,
+                                      enableSuggestions: false,
+                                      autocorrect: false,
+                                      autofillHints: [
+                                        registering
+                                            ? AutofillHints.newPassword
+                                            : AutofillHints.password,
+                                      ],
+                                      textInputAction: registering
+                                          ? TextInputAction.next
+                                          : TextInputAction.done,
+                                      onFieldSubmitted:
+                                          registering ? null : (_) => _submit(),
+                                      validator: (value) {
+                                        if (value == null || value.isEmpty) {
+                                          return T.get('authPasswordRequired');
+                                        }
+                                        return registering && value.length < 6
+                                            ? T.get('authWeakPassword')
+                                            : null;
+                                      },
+                                      decoration: _field(
+                                        T.get('authPassword'),
+                                        registering
+                                            ? T.get('authPasswordHint')
+                                            : '••••••',
+                                        Icons.lock_outline_rounded,
+                                      ).copyWith(
+                                        suffixIcon: IconButton(
+                                          tooltip: T.get(_showPassword
+                                              ? 'authHidePassword'
+                                              : 'authShowPassword'),
+                                          onPressed: _busy
+                                              ? null
+                                              : () => setState(() =>
+                                                  _showPassword =
+                                                      !_showPassword),
+                                          icon: Icon(_showPassword
+                                              ? Icons.visibility_off_rounded
+                                              : Icons.visibility_rounded),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (registering) ...[
+                                    const SizedBox(height: 14),
+                                    TextFormField(
+                                      controller: _confirmation,
+                                      enabled: !_busy,
+                                      obscureText: !_showPassword,
+                                      enableSuggestions: false,
+                                      autocorrect: false,
+                                      autofillHints: const [
+                                        AutofillHints.newPassword
+                                      ],
+                                      textInputAction: TextInputAction.done,
+                                      onFieldSubmitted: (_) => _submit(),
+                                      validator: (value) =>
+                                          value == _password.text
+                                              ? null
+                                              : T.get('authPasswordMismatch'),
+                                      decoration: _field(
+                                        T.get('authConfirmPassword'),
+                                        T.get('authConfirmHint'),
+                                        Icons.lock_reset_rounded,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (!resetting) ...[
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _password,
-                                enabled: !_busy,
-                                obscureText: !_showPassword,
-                                enableSuggestions: false,
-                                autocorrect: false,
-                                autofillHints: [
-                                  registering
-                                      ? AutofillHints.newPassword
-                                      : AutofillHints.password,
-                                ],
-                                textInputAction: registering
-                                    ? TextInputAction.next
-                                    : TextInputAction.done,
-                                onFieldSubmitted:
-                                    registering ? null : (_) => _submit(),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return T.get('authPasswordRequired');
-                                  }
-                                  return registering && value.length < 6
-                                      ? T.get('authWeakPassword')
-                                      : null;
-                                },
-                                decoration: InputDecoration(
-                                  labelText: T.get('authPassword'),
-                                  prefixIcon:
-                                      const Icon(Icons.lock_outline_rounded),
-                                  suffixIcon: IconButton(
-                                    tooltip: T.get(_showPassword
-                                        ? 'authHidePassword'
-                                        : 'authShowPassword'),
-                                    onPressed: _busy
-                                        ? null
-                                        : () => setState(() =>
-                                            _showPassword = !_showPassword),
-                                    icon: Icon(_showPassword
-                                        ? Icons.visibility_off_rounded
-                                        : Icons.visibility_rounded),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (registering) ...[
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _confirmation,
-                                enabled: !_busy,
-                                obscureText: !_showPassword,
-                                enableSuggestions: false,
-                                autocorrect: false,
-                                autofillHints: const [
-                                  AutofillHints.newPassword
-                                ],
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _submit(),
-                                validator: (value) => value == _password.text
-                                    ? null
-                                    : T.get('authPasswordMismatch'),
-                                decoration: InputDecoration(
-                                  labelText: T.get('authConfirmPassword'),
-                                  prefixIcon:
-                                      const Icon(Icons.lock_outline_rounded),
-                                ),
-                              ),
-                            ],
                             if (_error != null || _resetSent) ...[
                               const SizedBox(height: 12),
                               Semantics(

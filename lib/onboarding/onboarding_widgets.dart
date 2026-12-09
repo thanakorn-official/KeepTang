@@ -345,14 +345,20 @@ class ChoiceCard extends StatelessWidget {
 }
 
 /// Shows a validation error text field row with consistent styling.
-InputDecoration obDecoration(String label, {String? error, String? helper}) =>
+/// The setup forms' input box: rounded and filled (from the theme), with
+/// an optional example inside. With an example the label always sits on
+/// the border, so the example is visible before typing.
+InputDecoration obDecoration(String label,
+        {String? error, String? helper, String? hint}) =>
     InputDecoration(
       labelText: label,
+      hintText: hint,
+      floatingLabelBehavior: hint == null ? null : FloatingLabelBehavior.always,
+      labelStyle: const TextStyle(fontWeight: FontWeight.w600),
       errorText: error,
       helperText: helper,
       helperMaxLines: 3,
       errorMaxLines: 3,
-      border: const OutlineInputBorder(),
     );
 
 /// Brand colours for the banks/wallets the slip reader recognises.

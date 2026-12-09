@@ -232,7 +232,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 maxLength: 30,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
-                decoration: obDecoration(T.get('obBankName')),
+                decoration: obDecoration(T.get('obBankName'),
+                    hint: T.get('obBankNameHint')),
               ),
             ],
             const SizedBox(height: 4),
@@ -243,6 +244,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() => _nameTouched = true),
               decoration: obDecoration(T.get('obAccountName'),
+                  hint: T.get('obAccountNameHint'),
                   error: nameError,
                   helper: widget.lockName ? T.get('obNameLocked') : null),
             ),
@@ -257,7 +259,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               onSubmitted: (_) => _submit(),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               decoration: obDecoration(T.get('obBalanceLabel'),
-                      error: balanceError, helper: T.get('obBalanceHelp'))
+                      hint: T.get('obBalanceHint'),
+                      error: balanceError,
+                      helper: T.get('obBalanceHelp'))
                   .copyWith(prefixText: '${Money.symbol} '),
             ),
             const SizedBox(height: 8),

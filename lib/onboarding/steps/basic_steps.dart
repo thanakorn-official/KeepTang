@@ -280,7 +280,9 @@ class _UsernameStepState extends State<UsernameStep> {
               if (state.canContinue()) widget.onContinue();
             },
             decoration: obDecoration(T.get('obUsernameHint'),
-                    error: _error, helper: T.get('obUsernameHelp'))
+                    error: _error,
+                    helper: T.get('obUsernameHelp'),
+                    hint: T.get('authUsernameHint'))
                 .copyWith(prefixIcon: const Icon(Icons.person_outline_rounded)),
           ),
           if (widget.errorKey != null)
