@@ -53,19 +53,20 @@ class WelcomeStep extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(28, 12, 28, 20),
+                padding: EdgeInsets.fromLTRB(
+                    28, 12, 28, 20 + MediaQuery.viewPaddingOf(context).bottom),
                 child: Column(
                   children: [
                     const Align(
                       alignment: Alignment.centerRight,
                       child: PreferenceButtons(),
                     ),
-                    const Spacer(flex: 2),
+                    const Spacer(),
                     RiseIn(
                       child: GlowBadge(
-                        size: 150,
+                        size: 104,
                         child: BareLogo(
-                            size: 150, semanticLabel: T.get('appTitle')),
+                            size: 104, semanticLabel: T.get('appTitle')),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -74,8 +75,8 @@ class WelcomeStep extends StatelessWidget {
                       child: ScrambleText(
                         T.get(config.headlineKey),
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineLarge?.copyWith(
-                            fontWeight: FontWeight.w800, height: 1.12),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800, height: 1.15),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -105,7 +106,7 @@ class WelcomeStep extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Spacer(flex: 3),
+                    const Spacer(),
                     SizedBox(
                       width: double.infinity,
                       height: 58,

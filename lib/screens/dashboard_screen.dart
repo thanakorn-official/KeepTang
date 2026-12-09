@@ -1943,40 +1943,85 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildSummaryItem(String title, double amount, Color color) {
-    return Column(
-      children: [
-        Text(title, style: const TextStyle(fontSize: 14, color: Colors.grey)),
-        const SizedBox(height: 4),
-        Text(
-          '${NumberFormat('#,##0.00').format(amount)} ฿',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
+  Widget _buildSummaryItem(
+      String title, double amount, Color color, IconData icon) {
+    final colors = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: .22)),
         ),
-      ],
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 20, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      NumberFormat('#,##0.00').format(amount),
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildSummaryRow(double income, double expense) {
-    return Column(
-      children: [
-        if (_totalsCaption.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(_totalsCaption,
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          if (_totalsCaption.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(_totalsCaption,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurfaceVariant)),
+            ),
+          Row(
+            children: [
+              _buildSummaryItem(T.get('totalIncome'), income,
+                  const Color(0xFF1FA463), Icons.south_west_rounded),
+              const SizedBox(width: 12),
+              _buildSummaryItem(T.get('totalExpense'), expense,
+                  const Color(0xFFE5484D), Icons.north_east_rounded),
+            ],
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildSummaryItem(T.get('totalIncome'), income, Colors.green),
-            _buildSummaryItem(T.get('totalExpense'), expense, Colors.redAccent),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -4204,12 +4249,24 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildGroupHeaderWidget(String text) {
     return Padding(
-      padding: const EdgeInsets.only(left: 24, right: 16, top: 16, bottom: 4),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.primary)),
+      padding: const EdgeInsets.only(left: 22, right: 16, top: 18, bottom: 6),
+      child: Row(children: [
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text,
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.onSurface)),
+        ),
+      ]),
     );
   }
 
@@ -4379,7 +4436,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     final formattedAmount = NumberFormat('#,##0.00', locale).format(tx.amount);
     final formattedDate =
         DateFormat('dd/MM/yyyy HH:mm', locale).format(tx.date);
-    final amountColor = tx.isExpense ? Colors.red : Colors.green;
+    final amountColor =
+        tx.isExpense ? const Color(0xFFE5484D) : const Color(0xFF1FA463);
 
     final isCategoryValid =
         _categoryIcons.containsKey(tx.category) || tx.category == 'transfer';
@@ -4478,12 +4536,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           }
         },
         child: Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           color: isHidden
               ? colors.surfaceContainerHighest.withValues(alpha: 0.72)
               : (isSelected ? colors.primaryContainer : null),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(20),
             side: isSelected
                 ? BorderSide(color: colors.primary.withValues(alpha: 0.6))
                 : BorderSide.none,
@@ -4492,10 +4550,17 @@ class _DashboardScreenState extends State<DashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: isSelected && !isHidden
-                      ? colors.primary
-                      : mutedColor.withValues(alpha: 0.16),
+                contentPadding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+                leading: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    color: isSelected && !isHidden
+                        ? colors.primary
+                        : (isHidden ? mutedColor : categoryColor)
+                            .withValues(alpha: isHidden ? 0.16 : 0.14),
+                  ),
                   child: Icon(
                     isSelected && !isHidden
                         ? Icons.check_rounded
@@ -4556,23 +4621,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ],
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      tx.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
+                trailing: Text(
+                  '${tx.isExpense ? '-' : '+'}$formattedAmount ฿',
+                  style: TextStyle(
                       color: isHidden ? mutedColor : amountColor,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${tx.isExpense ? '-' : '+'}$formattedAmount ฿',
-                      style: TextStyle(
-                          color: isHidden ? mutedColor : amountColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16),
-                    ),
-                  ],
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16),
                 ),
               ),
             ],
@@ -5013,74 +5067,88 @@ class _DashboardScreenState extends State<DashboardScreen>
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          CircleAvatar(
-            radius: 26,
-            backgroundColor: colors.primaryContainer,
-            foregroundColor: colors.onPrimaryContainer,
-            child: username.isEmpty
-                ? const Icon(Icons.person_outline)
-                : Text(
-                    String.fromCharCode(username.runes.first).toUpperCase(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(
+            colors: [colors.primary, colors.secondary],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: AnimatedCrossFade(
-              firstChild: Column(
+          boxShadow: [
+            BoxShadow(
+                color: colors.primary.withValues(alpha: .30),
+                blurRadius: 22,
+                offset: const Offset(0, 10)),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: Colors.white.withValues(alpha: .22),
+              foregroundColor: Colors.white,
+              child: username.isEmpty
+                  ? const Icon(Icons.person_outline)
+                  : Text(
+                      String.fromCharCode(username.runes.first).toUpperCase(),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 18),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   ScrambleText(
                     T.get('currentBalance'),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: .8),
+                        fontSize: 11),
                   ),
-                  Text(
-                    currentBalance == null
-                        ? '--'
-                        : NumberFormat.currency(
-                            locale: locale,
-                            symbol: '฿',
-                            decimalDigits: 2,
-                          ).format(currentBalance),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      currentBalance == null
+                          ? '--'
+                          : NumberFormat.currency(
+                              locale: locale,
+                              symbol: '฿',
+                              decimalDigits: 2,
+                            ).format(currentBalance),
+                      maxLines: 1,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
+                          height: 1.15),
+                    ),
                   ),
                 ],
               ),
-              secondChild: const SizedBox.shrink(),
-              crossFadeState: CrossFadeState.showFirst,
-              duration: const Duration(milliseconds: 220),
-              sizeCurve: Curves.easeInOutCubic,
             ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            // The account button lives beside the profile.
-            trailing,
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              // The account button lives beside the profile.
+              trailing,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

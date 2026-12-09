@@ -30,10 +30,10 @@ class AppThemes {
 
     return _build(
       scheme: scheme,
-      scaffold: const Color(0xFFF2F2F7),
+      scaffold: const Color(0xFFF4F6FB),
       card: Colors.white,
-      border: const Color(0xFFE3E3E8),
-      inputFill: const Color(0xFFF2F2F7),
+      border: const Color(0xFFE4E8F1),
+      inputFill: const Color(0xFFEEF1F8),
       dialog: Colors.white,
       fabBg: primary,
       fabFg: Colors.white,
@@ -136,10 +136,35 @@ class AppThemes {
 
       cardTheme: CardThemeData(
         color: card,
-        elevation: 0,
+        // Light cards float on a soft blue-grey shadow; dark cards are
+        // separated by their hairline border instead.
+        elevation: scheme.brightness == Brightness.light ? 2 : 0,
+        shadowColor: const Color(0x1F2A3A6B),
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: border, width: 0.8),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: border.withValues(alpha: .7), width: 0.8),
+        ),
+      ),
+
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        side: BorderSide(color: border),
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? Colors.white : null),
+        trackColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? scheme.primary : null),
+      ),
+
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
 
@@ -177,12 +202,16 @@ class AppThemes {
           horizontal: 16,
           vertical: 14,
         ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: border),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: border.withValues(alpha: .8)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
             color: scheme.primary,
             width: 1.6,
@@ -238,10 +267,10 @@ class AppThemes {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: fabBg,
         foregroundColor: fabFg,
-        elevation: 0,
-        highlightElevation: 2,
+        elevation: 4,
+        highlightElevation: 6,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
         ),
       ),
 

@@ -134,38 +134,45 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   /// Same row as the real dashboard: avatar, name / balance, and the account
   /// switcher on the right.
   Widget _profile(ColorScheme scheme) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(
-          children: [
-            const _Circle(52),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBlock(width: 100, height: 16),
-                  SizedBox(height: 8),
-                  SkeletonBlock(width: 80, height: 10),
-                  SizedBox(height: 8),
-                  SkeletonBlock(width: 130, height: 26),
-                ],
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            color: scheme.surfaceContainerHighest.withValues(alpha: .6),
+          ),
+          child: Row(
+            children: [
+              const _Circle(48),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBlock(width: 100, height: 15),
+                    SizedBox(height: 8),
+                    SkeletonBlock(width: 80, height: 10),
+                    SizedBox(height: 8),
+                    SkeletonBlock(width: 130, height: 26),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            // The small account button of the real page.
-            Container(
-              width: 58,
-              height: 40,
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: .8)),
-                borderRadius: BorderRadius.circular(14),
+              const SizedBox(width: 8),
+              // The small account button of the real page.
+              Container(
+                width: 58,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: .8)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: const SkeletonBlock(width: 22, height: 18, radius: 9),
               ),
-              alignment: Alignment.center,
-              child: const SkeletonBlock(width: 22, height: 18, radius: 9),
-            ),
-          ],
+            ],
+          ),
         ),
       );
 
