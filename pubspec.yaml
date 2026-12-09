@@ -42,26 +42,26 @@ flutter:
 flutter_launcher_icons:
   android: "keeptang_receipt"
   ios: true
-  image_path: "assets/Logo.png"
-  adaptive_icon_background: "#007AFF"
-  adaptive_icon_foreground: "assets/Logo.png"
+  image_path: "assets/LogoIconColor.png"
+  adaptive_icon_background: "#00000000"
+  adaptive_icon_foreground: "assets/LogoIconColor.png"
   adaptive_icon_monochrome: "assets/Logo.png"
   adaptive_icon_foreground_inset: 18
   remove_alpha_ios: true
-  background_color_ios: "#007AFF"
+  background_color_ios: "#FFFFFF"
   min_sdk_android: 21
   web:
     generate: true
-    image_path: "assets/Logo.png"
-    background_color: "#007AFF"
+    image_path: "assets/LogoIconColor.png"
+    background_color: "#FFFFFF"
     theme_color: "#007AFF"
   windows:
     generate: true
-    image_path: "assets/Logo.png"
+    image_path: "assets/LogoIconColor.png"
     icon_size: 256
   macos:
     generate: true
-    image_path: "assets/Logo.png"
+    image_path: "assets/LogoIconColor.png"
 
 flutter_native_splash:
   color: "#0A665E"

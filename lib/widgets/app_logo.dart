@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// The app logo (assets/Logo.png, a white head) on an accent-coloured
-/// rounded tile, so it shows on light and dark pages alike. No grey.
+/// The app logo: assets/Logo.png (a white head with grey shading) drawn
+/// directly, with no tile, plate or glow behind it. It is multiplied with the
+/// theme's accent colour so it stays visible on light and dark pages while
+/// keeping its shading.
 class AppLogo extends StatelessWidget {
   static const assetName = 'assets/Logo.png';
 
@@ -16,37 +18,20 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
+    return Image.asset(
+      assetName,
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.1),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.secondary],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.26),
-        boxShadow: [
-          BoxShadow(
-              color: scheme.primary.withValues(alpha: .30),
-              blurRadius: size * .22,
-              offset: Offset(0, size * .08)),
-        ],
-      ),
-      child: Image.asset(
-        assetName,
-        fit: BoxFit.contain,
-        semanticLabel: semanticLabel,
-        excludeFromSemantics: semanticLabel == null,
-      ),
+      fit: BoxFit.contain,
+      color: Theme.of(context).colorScheme.primary,
+      colorBlendMode: BlendMode.modulate,
+      semanticLabel: semanticLabel,
+      excludeFromSemantics: semanticLabel == null,
     );
   }
 }
 
-/// Same logo, used where a tile-less call site existed before: it now draws
-/// the single approved logo (Logo.png) in the same accent tile.
+/// Same logo; kept as a separate name for the call sites that used it.
 class BareLogo extends StatelessWidget {
   const BareLogo({super.key, required this.size, this.semanticLabel});
 

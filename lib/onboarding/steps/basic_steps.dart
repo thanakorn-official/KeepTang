@@ -83,13 +83,10 @@ class WelcomeStep extends StatelessWidget {
                     ),
                     const Spacer(),
                     RiseIn(
-                      child: GlowBadge(
-                        size: 104,
-                        child: BareLogo(
-                            size: 104, semanticLabel: T.get('appTitle')),
-                      ),
+                      child:
+                          BareLogo(size: 132, semanticLabel: T.get('appTitle')),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     RiseIn(
                       delay: const Duration(milliseconds: 100),
                       child: ScrambleText(

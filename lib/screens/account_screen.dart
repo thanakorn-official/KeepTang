@@ -1,4 +1,3 @@
-import '../widgets/glow_badge.dart';
 import '../widgets/pattern_background.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -189,11 +188,8 @@ class _AccountScreenState extends State<AccountScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Center(
-                              child:
-                                  GlowBadge(size: 76, child: AppLogo(size: 76)),
-                            ),
-                            const SizedBox(height: 4),
+                            const Center(child: AppLogo(size: 92)),
+                            const SizedBox(height: 8),
                             Text(title,
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.headlineMedium
