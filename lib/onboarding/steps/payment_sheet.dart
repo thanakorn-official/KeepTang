@@ -9,6 +9,7 @@ import '../../utils/l10n.dart';
 import '../../utils/money.dart';
 import '../onboarding_state.dart';
 import '../onboarding_widgets.dart';
+import '../../widgets/balance_input_box.dart';
 import '../../widgets/scramble_text.dart';
 
 typedef PaymentValidator = String? Function({
@@ -74,7 +75,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   late final _balance = TextEditingController(
       text: widget.initial == null
           ? ''
-          : Money.format(widget.initial!.balanceSatang).replaceAll(',', ''));
+          : Money.format(widget.initial!.balanceSatang)
+              .replaceFirst(RegExp(r'\.00$'), ''));
   String? _error;
   late bool _nameTouched = widget.initial != null;
   late int? _iconCode = widget.initial?.iconCode == null
@@ -249,22 +251,21 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   helper: widget.lockName ? T.get('obNameLocked') : null),
             ),
             const SizedBox(height: 8),
-            TextField(
+            BalanceInputBox(
               controller: _balance,
+              tint: _colorValue != null
+                  ? Color(_colorValue!)
+                  : accountColor(
+                      _type, (bankText ?? '').isEmpty ? null : bankText),
               enabled: !widget.lockBalance,
-              keyboardType: TextInputType.numberWithOptions(
-                  decimal: true, signed: widget.allowNegative),
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-              decoration: obDecoration(T.get('obBalanceLabel'),
-                      hint: T.get('obBalanceHint'),
-                      error: balanceError,
-                      helper: T.get('obBalanceHelp'))
-                  .copyWith(prefixText: '${Money.symbol} '),
+              allowNegative: widget.allowNegative,
+              error: balanceError,
+              onChanged: () => setState(() {
+                if (_error == 'obBalanceInvalid') _error = null;
+              }),
+              onSubmitted: _submit,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             ScrambleText(T.get('pickColor'),
                 style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 8),
