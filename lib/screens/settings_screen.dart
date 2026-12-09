@@ -508,6 +508,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  /// Removes [cats] and moves their entries to "unspecified".
+  Future<void> _deleteCategories(List<String> cats) async {
+    setState(() {
+      for (final cat in cats) {
+        _categories.remove(cat);
+        _categoryIconCodes.remove(cat);
+        _categoryColorValues.remove(cat);
+      }
+    });
+    await _saveCategories();
+    for (final cat in cats) {
+      await _updateTransactionsCategory(cat, _unspecified);
+    }
+  }
+
+  /// The add / edit sheet: a live preview on top, then the name, the icon
+  /// and the colour; one big save button at the bottom.
   void _showCategoryDialog(StateSetter setModalState, {String? oldCategory}) {
     final isEditing = oldCategory != null;
     final controller =
@@ -517,133 +534,213 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : _selectableCategoryIcons.first;
     Color selectedColor =
         isEditing ? _getCategoryColor(oldCategory) : _availableColors.first;
+    String? error;
 
-    showDialog(
+    showSafeSheet<void>(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(isEditing ? T.get('editItem') : T.get('addCategory')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: controller,
-                    decoration: InputDecoration(
-                      labelText: T.get('categoryName'),
-                      border: const OutlineInputBorder(),
+          final scheme = Theme.of(context).colorScheme;
+          final name = controller.text.trim();
+
+          Future<void> save() async {
+            final text = controller.text.trim();
+            if (text.isEmpty) return;
+            final clash = text != oldCategory && _categories.contains(text);
+            if (clash) {
+              setDialogState(() => error = T.get('categoryExists'));
+              return;
+            }
+            setState(() {
+              if (isEditing) {
+                final index = _categories.indexOf(oldCategory);
+                if (index != -1) _categories[index] = text;
+                if (oldCategory != text) {
+                  _categoryIconCodes.remove(oldCategory);
+                  _categoryColorValues.remove(oldCategory);
+                  _updateTransactionsCategory(oldCategory, text);
+                }
+              } else {
+                _categories.add(text);
+              }
+              _categoryIconCodes[text] = selectedIcon.codePoint;
+              _categoryColorValues[text] = selectedColor.toARGB32();
+            });
+            await _saveCategories();
+            setModalState(() {});
+            if (ctx.mounted) Navigator.pop(ctx);
+          }
+
+          Widget label(String text) => Padding(
+                padding: const EdgeInsets.only(top: 18, bottom: 10),
+                child: Text(text,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 14)),
+              );
+
+          return Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(isEditing ? T.get('editItem') : T.get('addCategory'),
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 14),
+                    // Live preview: how the category looks in the list.
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: selectedColor.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: selectedColor.withValues(alpha: .35)),
+                      ),
+                      child: Row(children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: selectedColor,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child:
+                              Icon(selectedIcon, color: Colors.white, size: 28),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            name.isEmpty ? T.get('categoryName') : name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: name.isEmpty
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ]),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  ScrambleText(T.get('selectIcon'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _selectableCategoryIcons.map((icon) {
-                      final isSelected =
-                          selectedIcon.codePoint == icon.codePoint;
-                      return GestureDetector(
-                        onTap: () => setDialogState(() => selectedIcon = icon),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : Colors.transparent,
-                            border: Border.all(
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(8),
+                    label(T.get('categoryName')),
+                    TextField(
+                      controller: controller,
+                      autofocus: !isEditing,
+                      textInputAction: TextInputAction.done,
+                      style: const TextStyle(fontSize: 17),
+                      onChanged: (_) => setDialogState(() => error = null),
+                      onSubmitted: (_) => save(),
+                      decoration: InputDecoration(
+                        hintText: T.get('categoryNameHint'),
+                        errorText: error,
+                        prefixIcon: const Icon(Icons.edit_rounded),
+                      ),
+                    ),
+                    label(T.get('selectIcon')),
+                    GridView.count(
+                      crossAxisCount: 6,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      children: [
+                        for (final icon in _selectableCategoryIcons)
+                          Builder(builder: (context) {
+                            final on = selectedIcon.codePoint == icon.codePoint;
+                            return Material(
+                              color: on
+                                  ? selectedColor
+                                  : scheme.surfaceContainerHighest
+                                      .withValues(alpha: .6),
+                              borderRadius: BorderRadius.circular(14),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () =>
+                                    setDialogState(() => selectedIcon = icon),
+                                child: Icon(icon,
+                                    color: on
+                                        ? Colors.white
+                                        : scheme.onSurfaceVariant),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                    label(T.get('pickColor')),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final color in _availableColors)
+                          GestureDetector(
+                            onTap: () =>
+                                setDialogState(() => selectedColor = color),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selectedColor.toARGB32() ==
+                                          color.toARGB32()
+                                      ? scheme.onSurface
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                              child:
+                                  selectedColor.toARGB32() == color.toARGB32()
+                                      ? const Icon(Icons.check_rounded,
+                                          color: Colors.white, size: 20)
+                                      : null,
+                            ),
                           ),
-                          child: Icon(icon,
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.grey),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  ScrambleText(T.get('pickColor'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _availableColors.map((color) {
-                      final isSelected =
-                          selectedColor.toARGB32() == color.toARGB32();
-                      return GestureDetector(
-                        onTap: () =>
-                            setDialogState(() => selectedColor = color),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(color: Colors.white, width: 3)
-                                : null,
-                            boxShadow: [
-                              if (isSelected)
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    blurRadius: 4,
-                                    spreadRadius: 1)
-                            ],
-                          ),
-                          child: isSelected
-                              ? const Icon(Icons.check_rounded,
-                                  color: Colors.white, size: 18)
-                              : null,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      height: 54,
+                      child: FilledButton.icon(
+                        onPressed: name.isEmpty ? null : save,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(T.get('save'),
+                            style: const TextStyle(fontSize: 16)),
+                      ),
+                    ),
+                    if (isEditing && oldCategory != _unspecified) ...[
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                            foregroundColor: scheme.error,
+                            minimumSize: const Size.fromHeight(48)),
+                        onPressed: () async {
+                          final ok = await _confirmDeleteCategory(oldCategory);
+                          if (ok != true) return;
+                          await _deleteCategories([oldCategory]);
+                          setModalState(() {});
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: Text(T.get('deleteCategory')),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: ScrambleText(T.get('cancel'))),
-              ElevatedButton(
-                onPressed: () async {
-                  final text = controller.text.trim();
-                  if (text.isNotEmpty) {
-                    setState(() {
-                      if (isEditing) {
-                        final index = _categories.indexOf(oldCategory);
-                        if (index != -1) _categories[index] = text;
-                        if (oldCategory != text) {
-                          _categoryIconCodes.remove(oldCategory);
-                          _categoryColorValues.remove(oldCategory);
-                          _updateTransactionsCategory(oldCategory, text);
-                        }
-                      } else if (!_categories.contains(text)) {
-                        _categories.add(text);
-                      }
-                      _categoryIconCodes[text] = selectedIcon.codePoint;
-                      _categoryColorValues[text] = selectedColor.toARGB32();
-                    });
-                    await _saveCategories();
-                    setModalState(() {});
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: ScrambleText(T.get('save')),
-              ),
-            ],
           );
         },
       ),
@@ -654,17 +751,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: const Icon(Icons.delete_outline_rounded),
         title: ScrambleText(T.get('deleteConfirmTitle')),
-        content: ScrambleText(
-            T.get('deleteNamedConfirmContent').replaceAll('{name}', category)),
+        content: Text(
+            '${T.get('deleteNamedConfirmContent').replaceAll('{name}', category)}\n${T.get('categoryDeletedNote')}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: ScrambleText(T.get('cancel'))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red, foregroundColor: Colors.white),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError),
             onPressed: () => Navigator.pop(ctx, true),
             child: ScrambleText(T.get('delete')),
           ),
@@ -673,125 +771,260 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Manage categories: a search box and a count on top, one card per
+  /// category (tap to edit, swipe left to delete, drag the handle to
+  /// reorder, long-press to pick several) and a big "add" button.
   void _openManageCategoriesScreen() {
     final selected = <String>{};
+    final search = TextEditingController();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => StatefulBuilder(
           builder: (context, setModalState) {
+            final scheme = Theme.of(context).colorScheme;
+            final query = search.text.trim().toLowerCase();
+            final searching = query.isNotEmpty;
+            final visible = [
+              for (final (i, cat) in _categories.indexed)
+                if (!searching || cat.toLowerCase().contains(query)) (i, cat)
+            ];
+
+            Widget tile(int index, String cat) {
+              final color = _getCategoryColor(cat);
+              final locked = cat == _unspecified;
+              final isPicked = selected.contains(cat);
+              return Card(
+                key: ValueKey(cat),
+                margin: const EdgeInsets.only(bottom: 10),
+                color: isPicked ? scheme.primaryContainer : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: isPicked
+                      ? BorderSide(color: scheme.primary, width: 1.5)
+                      : BorderSide.none,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onLongPress: locked
+                      ? null
+                      : () => setModalState(() => selected.add(cat)),
+                  onTap: locked
+                      ? null
+                      : selected.isNotEmpty
+                          ? () => setModalState(() => isPicked
+                              ? selected.remove(cat)
+                              : selected.add(cat))
+                          : () => _showCategoryDialog(setModalState,
+                              oldCategory: cat),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                    child: Row(children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: isPicked
+                              ? scheme.primary
+                              : color.withValues(alpha: .15),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Icon(
+                          isPicked
+                              ? Icons.check_rounded
+                              : locked
+                                  ? Icons.lock_outline_rounded
+                                  : _getCategoryIcon(cat),
+                          color: isPicked ? scheme.onPrimary : color,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(cat,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w700)),
+                            if (locked)
+                              Text(T.get('categoryLockedHint'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                      if (!locked && selected.isEmpty)
+                        Icon(Icons.chevron_right_rounded,
+                            color:
+                                scheme.onSurfaceVariant.withValues(alpha: .6)),
+                      if (!searching)
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 12),
+                            child: Icon(Icons.drag_indicator_rounded,
+                                color: scheme.onSurfaceVariant),
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 12),
+                    ]),
+                  ),
+                ),
+              );
+            }
+
+            Widget swipeable(int index, String cat) => Dismissible(
+                  key: ValueKey('d-$cat'),
+                  direction: cat == _unspecified
+                      ? DismissDirection.none
+                      : DismissDirection.endToStart,
+                  confirmDismiss: (_) => _confirmDeleteCategory(cat),
+                  onDismissed: (_) async {
+                    await _deleteCategories([cat]);
+                    setModalState(() {});
+                  },
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 22),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: scheme.error,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.delete_rounded, color: scheme.onError),
+                      const SizedBox(width: 8),
+                      Text(T.get('delete'),
+                          style: TextStyle(
+                              color: scheme.onError,
+                              fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                  child: tile(index, cat),
+                );
+
+            final header = Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: search,
+                    onChanged: (_) => setModalState(() {}),
+                    decoration: InputDecoration(
+                      hintText: T.get('searchCategory'),
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: searching
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                search.clear();
+                                setModalState(() {});
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        T
+                            .get('categoriesCount')
+                            .replaceAll('{n}', '${_categories.length}'),
+                        style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(T.get('manageCategoriesHint'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: scheme.onSurfaceVariant)),
+                    ),
+                  ]),
+                ],
+              ),
+            );
+
+            final bottomPad = MediaQuery.of(context).padding.bottom + 96;
             return PatternBackground(
                 pattern: BgPattern.circuit,
                 child: Scaffold(
                   backgroundColor: Colors.transparent,
                   appBar: AppBar(
                     title: ScrambleText(T.get('manageCategories')),
-                    actions: [
-                      IconButton(
-                        tooltip: T.get('addCategory'),
-                        onPressed: () => _showCategoryDialog(setModalState),
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
                   ),
-                  body: ReorderableListView.builder(
-                    buildDefaultDragHandles: false,
-                    onReorderItem: (oldIndex, newIndex) async {
-                      setState(() {
-                        final category = _categories.removeAt(oldIndex);
-                        _categories.insert(newIndex, category);
-                      });
-                      await _saveCategories();
-                      setModalState(() {});
-                    },
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 16,
-                      bottom: MediaQuery.of(context).padding.bottom + 16,
+                  body: Column(children: [
+                    header,
+                    Expanded(
+                      child: visible.isEmpty
+                          ? Center(
+                              child: Text(T.get('noCategoryMatch'),
+                                  style: TextStyle(
+                                      color: scheme.onSurfaceVariant)))
+                          : searching
+                              ? ListView(
+                                  padding:
+                                      EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+                                  children: [
+                                    for (final (i, cat) in visible)
+                                      swipeable(i, cat)
+                                  ],
+                                )
+                              : ReorderableListView.builder(
+                                  buildDefaultDragHandles: false,
+                                  proxyDecorator: (child, _, __) => Material(
+                                      color: Colors.transparent,
+                                      elevation: 6,
+                                      borderRadius: BorderRadius.circular(18),
+                                      child: child),
+                                  onReorderItem: (oldIndex, newIndex) async {
+                                    setState(() {
+                                      final category =
+                                          _categories.removeAt(oldIndex);
+                                      _categories.insert(newIndex, category);
+                                    });
+                                    setModalState(() {});
+                                    await _saveCategories();
+                                  },
+                                  padding:
+                                      EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+                                  itemCount: _categories.length,
+                                  itemBuilder: (context, index) => KeyedSubtree(
+                                    key: ValueKey('k-${_categories[index]}'),
+                                    child: swipeable(index, _categories[index]),
+                                  ),
+                                ),
                     ),
-                    itemCount: _categories.length,
-                    itemBuilder: (context, index) {
-                      final cat = _categories[index];
-                      final catColor = _getCategoryColor(cat);
-                      return Dismissible(
-                        key: ValueKey(cat),
-                        direction: DismissDirection.endToStart,
-                        confirmDismiss: (direction) async {
-                          if (cat == _unspecified) return false;
-                          return await _confirmDeleteCategory(cat);
-                        },
-                        onDismissed: (direction) async {
-                          setState(() {
-                            _categories.remove(cat);
-                            _categoryIconCodes.remove(cat);
-                            _categoryColorValues.remove(cat);
-                          });
-                          await _saveCategories();
-                          await _updateTransactionsCategory(cat, _unspecified);
-                          setModalState(() {});
-                        },
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.delete_rounded,
-                                  color: Colors.white),
-                              const SizedBox(width: 8),
-                              ScrambleText(T.get('delete'),
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ),
+                  ]),
+                  floatingActionButtonLocation:
+                      FloatingActionButtonLocation.centerFloat,
+                  floatingActionButton: selected.isNotEmpty
+                      ? null
+                      : FloatingActionButton.extended(
+                          onPressed: () => _showCategoryDialog(setModalState),
+                          icon: const Icon(Icons.add_rounded),
+                          label: Text(T.get('addCategory'),
+                              style: const TextStyle(fontSize: 16)),
                         ),
-                        child: Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          child: ListTile(
-                            title: Text(cat,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                            trailing: ReorderableDelayedDragStartListener(
-                              index: index,
-                              child: const Icon(Icons.drag_handle_rounded),
-                            ),
-                            leading: cat == _unspecified
-                                ? const CircleAvatar(
-                                    child: Icon(Icons.lock_outline_rounded))
-                                : selected.contains(cat)
-                                    ? const CircleAvatar(
-                                        child: Icon(Icons.check_rounded))
-                                    : CircleAvatar(
-                                        backgroundColor:
-                                            catColor.withValues(alpha: 0.2),
-                                        child: Icon(_getCategoryIcon(cat),
-                                            color: catColor)),
-                            onLongPress: cat == _unspecified
-                                ? null
-                                : () => setModalState(() => selected.add(cat)),
-                            onTap: cat == _unspecified
-                                ? null
-                                : selected.isNotEmpty
-                                    ? () => setModalState(() =>
-                                        selected.contains(cat)
-                                            ? selected.remove(cat)
-                                            : selected.add(cat))
-                                    : () => _showCategoryDialog(setModalState,
-                                        oldCategory: cat),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
                   bottomNavigationBar: selected.isEmpty
                       ? null
                       : SafeArea(
@@ -800,24 +1033,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               child: Row(children: [
                                 Expanded(
                                     child: Text(
-                                        '${selected.length} ${T.get('selectedTransactions')}')),
+                                        '${selected.length} ${T.get('selectedTransactions')}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700))),
                                 TextButton(
                                     onPressed: () =>
                                         setModalState(selected.clear),
                                     child: ScrambleText(T.get('cancel'))),
                                 const SizedBox(width: 8),
                                 FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: scheme.error,
+                                        foregroundColor: scheme.onError),
                                     onPressed: () async {
                                       final remove = selected.toList();
-                                      for (final cat in remove) {
-                                        await _updateTransactionsCategory(
-                                            cat, _unspecified);
-                                        _categories.remove(cat);
-                                        _categoryIconCodes.remove(cat);
-                                        _categoryColorValues.remove(cat);
-                                      }
                                       selected.clear();
-                                      await _saveCategories();
+                                      await _deleteCategories(remove);
                                       setModalState(() {});
                                     },
                                     icon: const Icon(
