@@ -6,6 +6,7 @@ import '../screens/account_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/guest_setup_screen.dart';
 import '../screens/splash_screen.dart';
+import '../services/balance_fill_service.dart';
 import '../services/account_service.dart';
 import '../services/duplicate_detector.dart';
 import '../utils/l10n.dart';
@@ -253,6 +254,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       }
       await batch.commit().timeout(const Duration(seconds: 25));
     }
+    // The balances typed for the new accounts show on the main page: each
+    // gets one carried-balance entry = balance - what its slips add up to.
+    await BalanceFillService.syncAll(
+        accounts.where((a) => _state.payments.any((p) => p.id == a.id)));
   }
 
   Future<void> _galleryImport() async {

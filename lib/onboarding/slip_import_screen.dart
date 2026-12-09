@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/payment_account.dart';
 import '../models/transaction_model.dart';
+import '../services/balance_fill_service.dart';
 import '../services/bank_logo_detector.dart';
 import '../services/duplicate_detector.dart';
 import '../services/guest_service.dart';
@@ -134,8 +135,13 @@ class SlipImportScreen extends StatefulWidget {
     this.onNext,
     this.onClose,
     this.onResult,
+    this.forAccount,
   });
   final bool autoScanEnabled;
+
+  /// Opened from one account ("upload this account's slips"): every slip is
+  /// booked on it, and afterwards its carried balance is worked out again.
+  final PaymentAccount? forAccount;
 
   /// Hosted inside the onboarding flow (not as its own route): the host gets
   /// progress here, "Next" lets the user move on while reading continues,
@@ -340,11 +346,36 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       }
       final item = _Item(plan, name, f.$1, read.rawText)
         ..category = _defaultCategory(plan.kind);
+      _bookOnForAccount(item);
       _items.add(item);
       _bump();
     }
     if (mounted) setState(() => _reading = false);
     _pub();
+  }
+
+  /// With [SlipImportScreen.forAccount], the user's side of every slip is
+  /// that account.
+  void _bookOnForAccount(_Item item) {
+    final acc = widget.forAccount;
+    if (acc == null) return;
+    final live = _accounts.firstWhere((a) => a.id == acc.id, orElse: () => acc);
+    switch (item.kind) {
+      case SlipKind.expense:
+        item
+          ..from = live
+          ..newFrom = null;
+      case SlipKind.income:
+        item
+          ..to = live
+          ..newTo = null;
+      case SlipKind.transfer:
+        if (item.from?.id != live.id && item.to?.id != live.id) {
+          item
+            ..from = live
+            ..newFrom = null;
+        }
+    }
   }
 
   Future<void> _pickGallery() async {
@@ -812,7 +843,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       name = '${p.bankName} ${p.accountSuffix}';
     }
     final nameC = TextEditingController(text: name);
-    final balC = TextEditingController(text: '0');
+    final balC = TextEditingController();
     String? err;
     final ok = await showDialog<bool>(
       context: context,
@@ -834,7 +865,10 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                   controller: balC,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: obDecoration(T.get('obBalanceLabel'), error: err),
+                  decoration: obDecoration(T.get('obBalanceLabel'),
+                      error: err,
+                      hint: T.get('obBalanceHint'),
+                      helper: T.get('obBalanceHelp')),
                 ),
               ],
             ),
@@ -1058,6 +1092,34 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       }
       await batch.commit().timeout(const Duration(seconds: 20));
       await _learnFromSlips(docs);
+      // Accounts created here (or the one the slips were uploaded for) get
+      // their carried balance worked out: typed balance minus what the
+      // slips add up to.
+      final fills = <PaymentAccount, (int, int, FillPlan?)>{};
+      final toBalance = <PaymentAccount>[
+        if (widget.forAccount != null)
+          _accounts.firstWhere((a) => a.id == widget.forAccount!.id,
+              orElse: () => widget.forAccount!),
+        ...created.values,
+        ...manualUsed,
+      ];
+      for (final a in toBalance) {
+        var inc = 0, exp = 0;
+        for (final d in docs) {
+          if (d.data['paymentMethod'] != a.name) continue;
+          final satang = Money.fromBaht(d.data['amount'] as num);
+          if (d.data['isExpense'] == 1) {
+            exp += satang;
+          } else {
+            inc += satang;
+          }
+        }
+        try {
+          fills[a] = (inc, exp, await BalanceFillService.sync(a));
+        } catch (error) {
+          debugPrint('Could not balance ${a.name}: $error');
+        }
+      }
       if (!mounted) return;
       final dup =
           _items.where((i) => i.plan.status == SlipStatus.duplicate).length;
@@ -1068,6 +1130,7 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: ScrambleText(T.get('obImportSummary')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1081,6 +1144,42 @@ class _SlipImportScreenState extends State<SlipImportScreen> {
                 const SizedBox(height: 8),
                 for (final a in created.values)
                   Text('${T.get('obImportNewAccount')}: ${a.name}'),
+              ],
+              for (final e in fills.entries) ...[
+                const SizedBox(height: 12),
+                Text('${T.get('fillCalcTitle')} · ${e.key.name}',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(T
+                    .get('fillCalcLine')
+                    .replaceAll(
+                        '{bal}',
+                        Money.format(e.key.referenceBalanceSatang,
+                            withSymbol: true))
+                    .replaceAll(
+                        '{inc}', Money.format(e.value.$1, withSymbol: true))
+                    .replaceAll(
+                        '{exp}', Money.format(e.value.$2, withSymbol: true))),
+                if (e.value.$3 != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      T
+                          .get('fillCalcResult')
+                          .replaceAll(
+                              '{title}',
+                              T.get(e.value.$3!.isExpense
+                                  ? 'balanceFillExpense'
+                                  : 'balanceFillIncome'))
+                          .replaceAll(
+                              '{amt}',
+                              Money.format(e.value.$3!.amountSatang,
+                                  withSymbol: true)),
+                      style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.primary,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
               ],
             ],
           ),

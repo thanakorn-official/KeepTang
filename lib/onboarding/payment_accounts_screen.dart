@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/payment_account.dart';
+import '../services/balance_fill_service.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
 import '../utils/account_style.dart';
@@ -11,6 +12,7 @@ import '../utils/l10n.dart';
 import '../utils/money.dart';
 import 'onboarding_state.dart';
 import 'onboarding_widgets.dart';
+import 'slip_import_screen.dart';
 import 'steps/payment_sheet.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
@@ -96,21 +98,53 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   Future<void> _add() async {
     final d = await showPaymentSheet(context, validator: _validate);
     if (d == null) return;
-    await _save([
-      ..._accounts,
-      PaymentAccount(
-        id: d.id,
-        ownerScope: GuestService.workspaceScope,
-        type: d.type,
-        name: d.name,
-        bankName: d.bankName,
-        referenceBalanceSatang: d.balanceSatang,
-        referenceAt: DateTime.now(),
-      ),
-    ]);
+    final account = PaymentAccount(
+      id: d.id,
+      ownerScope: GuestService.workspaceScope,
+      type: d.type,
+      name: d.name,
+      bankName: d.bankName,
+      referenceBalanceSatang: d.balanceSatang,
+      referenceAt: DateTime.now(),
+    );
+    await _save([..._accounts, account]);
     await PaymentAccountStore.saveStyle(d.name,
         iconCode: d.iconCode, colorValue: d.colorValue);
     await _load();
+    // The typed balance shows on the main page as one "carried balance"
+    // entry, which the user can split up later.
+    await BalanceFillService.syncAll([account]);
+    if (!mounted) return;
+    await _offerSlipUpload(account);
+  }
+
+  /// After a hand-made account: offer to read its slips, then work out the
+  /// income/spending they do not show (see [BalanceFillService]).
+  Future<void> _offerSlipUpload(PaymentAccount account) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.receipt_long_rounded, size: 32),
+        title: Text(account.name),
+        content: Text(T.get('uploadSlipsAsk')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(T.get('uploadSlipsLater'))),
+          FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.upload_rounded),
+              label: Text(T.get('uploadSlipsForAccount'))),
+        ],
+      ),
+    );
+    if (go == true && mounted) await _uploadSlips(account);
+  }
+
+  Future<void> _uploadSlips(PaymentAccount account) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SlipImportScreen(forAccount: account)));
+    if (mounted) await _load();
   }
 
   /// An old payment name becomes a real account of the same name, so the
@@ -157,6 +191,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     await PaymentAccountStore.saveStyle(d.name,
         iconCode: d.iconCode, colorValue: d.colorValue);
     await _load();
+    await BalanceFillService.syncAll(
+        _accounts.where((a) => a.id == d.id).toList());
   }
 
   /// Moves an account within its group; the dashboard follows this order.
@@ -241,7 +277,11 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           _accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
       final updated = await showBalanceAdjustSheet(context, current,
           initialBalanceSatang: d.balanceSatang);
-      if (updated != null) await _load();
+      if (updated != null) {
+        await _load();
+        // The main page follows the new balance.
+        await BalanceFillService.syncAll([updated]);
+      }
     }
   }
 
@@ -414,6 +454,8 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           onTap: () => _edit(a),
           // Left to right: edit, history, delete (all inside the card).
           actions: [
+            _cardIcon(Icons.upload_file_rounded, 'uploadSlipsForAccount',
+                () => _uploadSlips(a)),
             _cardIcon(Icons.edit_rounded, 'obEdit', () => _edit(a)),
             _cardIcon(
                 Icons.history_rounded, 'obAdjustHistory', () => _history(a)),

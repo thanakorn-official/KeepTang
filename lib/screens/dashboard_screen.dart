@@ -3001,6 +3001,34 @@ class _DashboardScreenState extends State<DashboardScreen>
                             slipMessage!,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                        if (tx.category != 'transfer') ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: tx.isBalanceFill
+                                ? FilledButton.tonalIcon(
+                                    onPressed: isSaving
+                                        ? null
+                                        : () {
+                                            Navigator.pop(ctx);
+                                            _showSplitSheet(tx);
+                                          },
+                                    icon: const Icon(Icons.call_split_rounded),
+                                    label: Text(T.get('splitEntry')),
+                                  )
+                                : OutlinedButton.icon(
+                                    onPressed: isSaving
+                                        ? null
+                                        : () {
+                                            Navigator.pop(ctx);
+                                            _showSplitSheet(tx);
+                                          },
+                                    icon: const Icon(Icons.call_split_rounded),
+                                    label: Text(T.get('splitEntry')),
+                                  ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -3094,6 +3122,265 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
       ),
     );
+  }
+
+  /// Splits an entry into several: each part becomes its own entry (same
+  /// date, account and direction) and what is left stays in the original.
+  /// Made for the automatic fill entry, whose money usually came from
+  /// several places that had no slip (salary, gifts, ...).
+  Future<void> _showSplitSheet(TransactionModel tx) async {
+    final total = Money.fromBaht(tx.amount);
+    final parts = <({
+      TextEditingController title,
+      TextEditingController amount,
+      ValueNotifier<String> category,
+    })>[];
+    final categories = _categoryIcons.keys.toList();
+    void addPart() => parts.add((
+          title: TextEditingController(),
+          amount: TextEditingController(),
+          category: ValueNotifier(categories.contains(tx.category)
+              ? tx.category
+              : categories.first),
+        ));
+    addPart();
+    var saving = false;
+    final kindColor =
+        tx.isExpense ? const Color(0xFFE5484D) : const Color(0xFF1FA463);
+
+    final done = await showSafeSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (context, setSheet) {
+        final scheme = Theme.of(context).colorScheme;
+        final used =
+            parts.fold<int>(0, (t, p) => t + (Money.parse(p.amount.text) ?? 0));
+        final left = total - used;
+        final valid = left >= 0 &&
+            parts.any((p) => (Money.parse(p.amount.text) ?? 0) > 0);
+
+        Future<void> save() async {
+          setSheet(() => saving = true);
+          try {
+            final batch = FirebaseFirestore.instance.batch();
+            for (final p in parts) {
+              final satang = Money.parse(p.amount.text) ?? 0;
+              if (satang <= 0) continue;
+              batch.set(_transactionsCollection.doc(), {
+                'title': p.title.text.trim().isEmpty
+                    ? tx.title
+                    : p.title.text.trim(),
+                'amount': Money.toBaht(satang),
+                'date': tx.date.toIso8601String(),
+                'isExpense': tx.isExpense ? 1 : 0,
+                'category': p.category.value,
+                'paymentMethod': tx.paymentMethod,
+                'splitFrom': tx.id,
+                ...TransactionModel.referenceFields(''),
+              });
+            }
+            final original = _transactionsCollection.doc(tx.id);
+            if (left == 0) {
+              batch.update(
+                  original, {'deletedAt': FieldValue.serverTimestamp()});
+            } else {
+              batch.update(original, {
+                'amount': Money.toBaht(left),
+                'updatedAt': DateTime.now().toIso8601String(),
+              });
+            }
+            await batch.commit().timeout(const Duration(seconds: 20));
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          } catch (_) {
+            if (!ctx.mounted) return;
+            setSheet(() => saving = false);
+            ScaffoldMessenger.of(ctx)
+                .showSnackBar(SnackBar(content: Text(T.get('saveError'))));
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 0, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(T.get('splitTitle'),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(T.get('splitDesc'),
+                  style:
+                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 14),
+              // What is left in the original entry, live.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: (left < 0 ? scheme.error : kindColor)
+                      .withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                      color: (left < 0 ? scheme.error : kindColor)
+                          .withValues(alpha: .35)),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tx.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                            left < 0
+                                ? T.get('splitOver')
+                                : T.get('splitRemaining'),
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: left < 0
+                                    ? scheme.error
+                                    : scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Text(Money.format(left, withSymbol: true),
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: left < 0 ? scheme.error : kindColor)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, p) in parts.indexed)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(children: [
+                                  Expanded(
+                                    child: Text(
+                                        T
+                                            .get('splitPart')
+                                            .replaceAll('{n}', '${i + 1}'),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                  ),
+                                  if (parts.length > 1)
+                                    IconButton(
+                                      tooltip: T.get('delete'),
+                                      onPressed: () =>
+                                          setSheet(() => parts.removeAt(i)),
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                                ]),
+                                TextField(
+                                  controller: p.title,
+                                  decoration: InputDecoration(
+                                    labelText: T.get('titleLabel'),
+                                    hintText: T.get('splitPartHint'),
+                                    floatingLabelBehavior:
+                                        FloatingLabelBehavior.always,
+                                    prefixIcon: const Icon(Icons.edit_rounded),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: p.amount,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  onChanged: (_) => setSheet(() {}),
+                                  style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700),
+                                  decoration: InputDecoration(
+                                    labelText: T.get('amountLabel'),
+                                    hintText: '0.00',
+                                    floatingLabelBehavior:
+                                        FloatingLabelBehavior.always,
+                                    prefixText: '${Money.symbol} ',
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                ValueListenableBuilder<String>(
+                                  valueListenable: p.category,
+                                  builder: (context, value, _) =>
+                                      DropdownButtonFormField<String>(
+                                    initialValue: value,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                        labelText: T.get('categoryLabel')),
+                                    items: [
+                                      for (final c in categories)
+                                        DropdownMenuItem(
+                                          value: c,
+                                          child: Row(children: [
+                                            Icon(_iconOf(c),
+                                                color: _colorOf(c), size: 19),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                                child: Text(c,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis)),
+                                          ]),
+                                        ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v != null) p.category.value = v;
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () => setSheet(addPart),
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(T.get('splitAddPart')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: !valid || saving ? null : save,
+                  icon: saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.call_split_rounded),
+                  label: Text(T.get('splitSave'),
+                      style: const TextStyle(fontSize: 16)),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(T.get('splitDone'))));
+    }
   }
 
   Widget _buildReferenceNumberField(
@@ -4646,6 +4933,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                       ],
                     ),
+                    if (tx.isBalanceFill)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Row(children: [
+                          Icon(Icons.auto_awesome_rounded,
+                              size: 13, color: colors.primary),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(T.get('balanceFillBadge'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.primary)),
+                          ),
+                        ]),
+                      ),
                   ],
                 ),
                 trailing: Text(

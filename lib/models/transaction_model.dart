@@ -20,6 +20,15 @@ class TransactionModel {
   /// `SlipImageStore`); empty when the transaction did not come from a slip.
   final String slipImage;
 
+  /// Set on an account's automatic "fill" entry (the income or spending the
+  /// slips did not show, see BalanceFillService): the account's id.
+  final String balanceFillFor;
+
+  /// Id of the entry this one was split off from.
+  final String splitFrom;
+
+  bool get isBalanceFill => balanceFillFor.isNotEmpty;
+
   TransactionModel({
     required this.id,
     required this.title,
@@ -38,6 +47,8 @@ class TransactionModel {
     String? customerName,
     this.hiddenFromDashboard = false,
     this.slipImage = '',
+    this.balanceFillFor = '',
+    this.splitFrom = '',
   })  : vatAmount = vatAmount ?? amount - (amount / 1.07),
         invoiceNo = invoiceNo ?? id,
         referenceNumber = (referenceNumber ?? transactionNo).trim(),
@@ -63,6 +74,8 @@ class TransactionModel {
       customerName: map['customerName'],
       hiddenFromDashboard: map['hiddenFromDashboard'] == true,
       slipImage: map['slipImage']?.toString() ?? '',
+      balanceFillFor: map['balanceFillFor']?.toString() ?? '',
+      splitFrom: map['splitFrom']?.toString() ?? '',
     );
   }
 
@@ -82,6 +95,8 @@ class TransactionModel {
       'customerName': customerName,
       'hiddenFromDashboard': hiddenFromDashboard,
       if (slipImage.isNotEmpty) 'slipImage': slipImage,
+      if (balanceFillFor.isNotEmpty) 'balanceFillFor': balanceFillFor,
+      if (splitFrom.isNotEmpty) 'splitFrom': splitFrom,
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
     };
   }
