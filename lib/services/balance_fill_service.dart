@@ -14,6 +14,7 @@ class FillEntry {
     required this.signedSatang,
     required this.at,
     this.splitFrom,
+    this.hidden = false,
   });
 
   /// Positive = money in, negative = money out.
@@ -22,6 +23,11 @@ class FillEntry {
 
   /// Id of the entry this one was split off from, if any.
   final String? splitFrom;
+
+  /// Hidden from the dashboard. The fill still counts it, so hiding an
+  /// entry takes its money out of the balance instead of the fill making
+  /// up for it.
+  final bool hidden;
 }
 
 /// What the fill entry of an account should be.
@@ -104,6 +110,7 @@ class BalanceFillService {
   }) {
     var later = 0;
     for (final e in entries) {
+      if (e.hidden) continue;
       if (e.splitFrom == fillId || !e.at.isAfter(referenceAt)) continue;
       later += e.signedSatang;
     }
@@ -128,15 +135,14 @@ class BalanceFillService {
         fillId: fillId,
         entries: [
           for (final t in transactions)
-            if (t.paymentMethod == account.name &&
-                t.id != fillId &&
-                !t.hiddenFromDashboard)
+            if (t.paymentMethod == account.name && t.id != fillId)
               FillEntry(
                 signedSatang: t.isExpense
                     ? -Money.fromBaht(t.amount)
                     : Money.fromBaht(t.amount),
                 at: t.date,
                 splitFrom: t.splitFrom.isEmpty ? null : t.splitFrom,
+                hidden: t.hiddenFromDashboard,
               ),
         ],
       );
@@ -229,7 +235,7 @@ class BalanceFillService {
         existing = d;
         continue;
       }
-      if (d['deletedAt'] != null || d['hiddenFromDashboard'] == true) continue;
+      if (d['deletedAt'] != null) continue;
       final amount = d['amount'];
       final at = DateTime.tryParse('${d['date']}');
       if (amount is! num || at == null) continue;
@@ -239,6 +245,7 @@ class BalanceFillService {
         signedSatang: expense ? -satang : satang,
         at: at,
         splitFrom: d['splitFrom']?.toString(),
+        hidden: d['hiddenFromDashboard'] == true,
       ));
     }
     final p = plan(

@@ -75,18 +75,52 @@ void main() {
       expect(changes.single.plan!.amountSatang, 10000);
     });
 
-    test('hidden (future) entries and entries after the balance do not count',
-        () {
+    test('entries after the balance do not count', () {
       expect(
         BalanceFillService.staleFills([
           account
         ], [
           tx('lunch', 100, slipAt),
-          tx('next week', 500, DateTime(2026, 12, 4), hidden: true),
           tx('tonight', 40, now.add(const Duration(hours: 6))),
+          tx('hidden tonight', 70, now.add(const Duration(hours: 7)),
+              hidden: true),
           rightFill,
         ]),
         isEmpty,
+      );
+    });
+
+    test('hiding an old entry leaves the fill alone, so the balance drops',
+        () {
+      final hidden = [
+        tx('lunch', 100, slipAt, hidden: true),
+        rightFill,
+      ];
+      expect(BalanceFillService.staleFills([account], hidden), isEmpty);
+      // The dashboard leaves the hidden lunch out: 100 in, nothing out.
+      final balance = hidden
+          .where((t) => !t.hiddenFromDashboard)
+          .fold<double>(0, (b, t) => b + (t.isExpense ? -t.amount : t.amount));
+      expect(balance, 100);
+    });
+
+    test('a hidden entry after the balance is not part of the balance now',
+        () {
+      expect(
+        BalanceFillService.balanceNow(
+          referenceSatang: 0,
+          referenceAt: now,
+          fillId: fillId,
+          entries: [
+            FillEntry(
+                signedSatang: -4000,
+                at: now.add(const Duration(hours: 1)),
+                hidden: true),
+            FillEntry(
+                signedSatang: -1000, at: now.add(const Duration(hours: 2))),
+          ],
+        ),
+        -1000,
       );
     });
   });
