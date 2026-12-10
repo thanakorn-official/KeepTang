@@ -2089,11 +2089,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                         ? T
                             .get('slipPhaseFindNow')
                             .replaceAll('{n}', '$_foundPhotos')
-                        : T
-                            .get(_fromScan
-                                ? 'slipPhaseFindDone'
-                                : 'slipPhasePicked')
-                            .replaceAll('{n}', '$_total')),
+                        : T.count(
+                            _fromScan ? 'slipPhaseFindDone' : 'slipPhasePicked',
+                            _total)),
                 step(
                     _finding ? 0 : (readDone ? 2 : 1),
                     Icons.text_snippet_rounded,
@@ -2274,7 +2272,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 label: Text(
                   selectable == 0
                       ? T.get('slipNothingSelected')
-                      : T.get('slipSaveN').replaceAll('{n}', '$selectable'),
+                      : T.count('slipSaveN', selectable),
                   style: const TextStyle(
                       fontSize: 17, fontWeight: FontWeight.w800),
                 ),
@@ -2454,8 +2452,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                     widget.onOpenInbox != null)
                                   _notice(
                                     Icons.inbox_rounded,
-                                    T.get('slipInboxPending').replaceAll(
-                                        '{n}', '${widget.pendingInbox}'),
+                                    T.count('slipInboxPending',
+                                        widget.pendingInbox),
                                     Colors.orange.shade800,
                                     action: IconButton(
                                       onPressed: widget.onOpenInbox,

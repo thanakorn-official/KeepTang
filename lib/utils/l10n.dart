@@ -540,6 +540,16 @@ class T {
       'obRetry': 'ลองใหม่',
       'obRerunConfirm': 'เปิดขั้นตอนตั้งค่าอีกครั้ง? ข้อมูลเดิมจะไม่ถูกลบ',
       'obClose': 'ปิด',
+      'slipSaveNOne': 'บันทึก {n} รายการ',
+      'nEntriesOne': '{n} รายการ',
+      'slipPhaseFindDoneOne': 'พบรูปที่อาจเป็นสลิป {n} รูป',
+      'slipPhasePickedOne': 'เลือกไว้ {n} รูป',
+      'slipInboxPendingOne': 'สลิปที่ค้างไว้ {n} ใบ แตะเพื่อดู',
+      'categoriesCountOne': '{n} หมวดหมู่',
+      'frequentHiddenOne': 'ซ่อนอีก {n} รายการที่ใช้น้อยกว่า',
+      'smartMemoryRebuiltOne': 'เรียนรู้จากประวัติแล้ว {n} รายการ',
+      'frequentHintOne': 'แสดงรายการที่ใช้ตั้งแต่ {n} ครั้งขึ้นไป',
+      'accTypedBalance': 'ตั้งยอด {amount} เมื่อ {date}',
       'settingsHint': 'แตะหัวข้อเพื่อเปิด · ดูสอนใช้งานได้ด้านล่าง',
       'settingsHelp': 'ช่วยเหลือ',
       'settingsTourAgain': 'ดูสอนใช้งานอีกครั้ง',
@@ -1254,6 +1264,16 @@ class T {
       'obRerunConfirm':
           'Run setup again? Your existing data will not be deleted.',
       'obClose': 'Close',
+      'slipSaveNOne': 'Save {n} entry',
+      'nEntriesOne': '{n} entry',
+      'slipPhaseFindDoneOne': '{n} photo may be a slip',
+      'slipPhasePickedOne': '{n} photo picked',
+      'slipInboxPendingOne': '{n} slip waiting, tap to view',
+      'categoriesCountOne': '{n} category',
+      'frequentHiddenOne': '{n} item used less often is hidden',
+      'smartMemoryRebuiltOne': 'Learned {n} item from history',
+      'frequentHintOne': 'Showing items used {n} time or more',
+      'accTypedBalance': 'Set to {amount} on {date}',
       'settingsHint': 'Tap a topic to open it · the tour is below',
       'settingsHelp': 'Help',
       'settingsTourAgain': 'Show the tour again',
@@ -1425,5 +1445,14 @@ class T {
   static String get(String key) {
     final lang = languageNotifier.value == 'en' ? 'en' : 'th';
     return _dict[lang]?[key] ?? _dict['th']?[key] ?? key;
+  }
+
+  /// [key] with `{n}` filled in, using its "<key>One" text for exactly one
+  /// ("Save 1 entry", never "Save 1 entries"). Thai has no plural forms, so
+  /// its One texts read the same as the others.
+  static String count(String key, int n) {
+    final lang = languageNotifier.value == 'en' ? 'en' : 'th';
+    final one = n == 1 ? (_dict[lang]?['${key}One']) : null;
+    return (one ?? get(key)).replaceAll('{n}', '$n');
   }
 }

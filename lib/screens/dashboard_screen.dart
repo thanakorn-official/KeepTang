@@ -21,6 +21,7 @@ import 'dart:io';
 
 import '../models/transaction_model.dart';
 import '../main.dart';
+import '../services/balance_fill_service.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
 import '../services/payment_chart_data.dart';
@@ -159,6 +160,19 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!mounted) return;
       _tourQueued = false;
       if (_chromeHidden.value) return;
+      // A tour asked for again from Settings starts at the top, where the
+      // parts it points at are.
+      final scroll = _dashboardScrollController;
+      if (!await CoachTour.isDone('dashboard') &&
+          mounted &&
+          scroll.hasClients &&
+          scroll.offset > 0) {
+        await scroll.animateTo(0,
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        if (!mounted) return;
+      }
       await _showTour();
       // A newer version on GitHub is offered once the tour is out of the
       // way (quietly: at most every 12 hours, never a skipped version).
@@ -331,6 +345,44 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   final _slipInbox = SlipInboxService(GuestService.workspaceScope);
 
+  /// Keeps each account's carried-balance entry right after any change
+  /// (an entry added, edited, moved or deleted before the typed balance),
+  /// so this page and "My accounts" always show the same balance.
+  Timer? _fillTimer;
+  bool _fillRunning = false;
+  bool _fillAgain = false;
+
+  void _scheduleFillReconcile() {
+    _fillTimer?.cancel();
+    _fillTimer = Timer(const Duration(milliseconds: 350), _reconcileFills);
+  }
+
+  Future<void> _reconcileFills() async {
+    if (!mounted) return;
+    if (_fillRunning) {
+      _fillAgain = true;
+      return;
+    }
+    _fillRunning = true;
+    try {
+      final accounts = await PaymentAccountStore.load();
+      if (accounts.isNotEmpty && mounted) {
+        // What the page shows (an entry waiting out its undo is already
+        // gone), so the balance never jumps while the undo bar is up.
+        await BalanceFillService.reconcile(
+            accounts, List.of(_cachedAvailableTransactions));
+      }
+    } catch (error) {
+      debugPrint('Could not bring account balances up to date: $error');
+    } finally {
+      _fillRunning = false;
+    }
+    if (_fillAgain && mounted) {
+      _fillAgain = false;
+      _scheduleFillReconcile();
+    }
+  }
+
   String _groupType = 'monthly';
   String _sortOrder = 'newest';
   String _searchQuery = '';
@@ -365,6 +417,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void dispose() {
     _floatingActionsTimer?.cancel();
     _undoTimer?.cancel();
+    _fillTimer?.cancel();
     _dashboardScrollController.removeListener(_handleDashboardScroll);
     _dashboardScrollController.dispose();
     _chromeHidden.dispose();
@@ -3469,27 +3522,41 @@ class _DashboardScreenState extends State<DashboardScreen>
                         Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                            padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Row(children: [
-                                  Expanded(
-                                    child: Text(
-                                        T
-                                            .get('splitPart')
-                                            .replaceAll('{n}', '${i + 1}'),
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w800)),
-                                  ),
-                                  if (parts.length > 1)
-                                    IconButton(
-                                      tooltip: T.get('delete'),
-                                      onPressed: () =>
-                                          setSheet(() => parts.removeAt(i)),
-                                      icon: const Icon(Icons.close_rounded),
+                                // Same height with or without the remove
+                                // button, so nothing jumps when a part is
+                                // added.
+                                SizedBox(
+                                  height: 40,
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Text(
+                                          T
+                                              .get('splitPart')
+                                              .replaceAll('{n}', '${i + 1}'),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w800)),
                                     ),
-                                ]),
+                                    if (parts.length > 1)
+                                      IconButton(
+                                        tooltip: T.get('delete'),
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () =>
+                                            setSheet(() => parts.removeAt(i)),
+                                        icon: const Icon(Icons.close_rounded,
+                                            size: 20),
+                                      ),
+                                  ]),
+                                ),
+                                // Each field's label sits on its top border
+                                // and rises above it (Thai letters are tall),
+                                // so every field gets room above it: the
+                                // label never touches the heading or the
+                                // field before.
+                                const SizedBox(height: 12),
                                 TextField(
                                   controller: p.title,
                                   decoration: InputDecoration(
@@ -3500,7 +3567,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     prefixIcon: const Icon(Icons.edit_rounded),
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 20),
                                 TextField(
                                   controller: p.amount,
                                   keyboardType:
@@ -3518,7 +3585,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     prefixText: '${Money.symbol} ',
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 20),
                                 ValueListenableBuilder<String>(
                                   valueListenable: p.category,
                                   builder: (context, value, _) =>
@@ -3743,10 +3810,17 @@ class _DashboardScreenState extends State<DashboardScreen>
     });
   }
 
-  bool get _allVisibleSelected =>
-      _cachedVisibleTransactions.isNotEmpty &&
+  /// What "select all" picks: shown entries, not hidden ones and not the
+  /// app's carried-balance entries.
+  Iterable<TransactionModel> get _selectableVisible =>
       _cachedVisibleTransactions
-          .every((tx) => _selectedTransactionIds.contains(tx.id));
+          .where((tx) => !tx.hiddenFromDashboard && !tx.isBalanceFill);
+
+  bool get _allVisibleSelected {
+    final selectable = _selectableVisible;
+    return selectable.isNotEmpty &&
+        selectable.every((tx) => _selectedTransactionIds.contains(tx.id));
+  }
 
   /// Selects every transaction the current filters show, or clears the
   /// selection when they are all selected already.
@@ -3755,9 +3829,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (_allVisibleSelected) {
         _selectedTransactionIds.clear();
       } else {
-        _selectedTransactionIds.addAll(_cachedVisibleTransactions
-            .where((tx) => !tx.hiddenFromDashboard)
-            .map((tx) => tx.id));
+        _selectedTransactionIds.addAll(_selectableVisible.map((tx) => tx.id));
       }
     });
   }
@@ -4731,77 +4803,81 @@ class _DashboardScreenState extends State<DashboardScreen>
         // so the centre text never gets the yellow "no Material" underline
         // while it flies.
         Center(
-          key: _tourChartKey,
-          child: Hero(
-            tag: 'keepTangDashboardPieChart',
-            child: Material(
-              type: MaterialType.transparency,
-              child: SizedBox.square(
-                dimension: 220,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTapUp: (details) {
-                        final category = _pieCategoryAt(
-                            details.localPosition,
-                            const Size.square(220),
-                            categoryTotals,
-                            selectedCategory);
-                        if (category == null) return;
-                        final focusedCategoryAtPointerDown =
-                            _focusedCategoryAtPointerDown;
-                        _focusedCategoryAtPointerDown = null;
-                        setState(() {
-                          _selectedChartCategory =
-                              focusedCategoryAtPointerDown == category
-                                  ? null
-                                  : category;
-                        });
-                      },
-                      child: PieChart(
-                        PieChartData(
-                          sectionsSpace: 2,
-                          centerSpaceRadius: 54,
-                          sections: sections,
-                          // fl_chart's own touch handling claims every drag
-                          // that starts on the ring, which stopped the page
-                          // from scrolling; taps are read by the
-                          // GestureDetector around the chart instead.
-                          pieTouchData: PieTouchData(enabled: false),
+          // The tour rings the pie itself, not the full-width row it sits in.
+          child: KeyedSubtree(
+            key: _tourChartKey,
+            child: Hero(
+              tag: 'keepTangDashboardPieChart',
+              child: Material(
+                type: MaterialType.transparency,
+                child: SizedBox.square(
+                  dimension: 220,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTapUp: (details) {
+                          final category = _pieCategoryAt(
+                              details.localPosition,
+                              const Size.square(220),
+                              categoryTotals,
+                              selectedCategory);
+                          if (category == null) return;
+                          final focusedCategoryAtPointerDown =
+                              _focusedCategoryAtPointerDown;
+                          _focusedCategoryAtPointerDown = null;
+                          setState(() {
+                            _selectedChartCategory =
+                                focusedCategoryAtPointerDown == category
+                                    ? null
+                                    : category;
+                          });
+                        },
+                        child: PieChart(
+                          PieChartData(
+                            sectionsSpace: 2,
+                            centerSpaceRadius: 54,
+                            sections: sections,
+                            // fl_chart's own touch handling claims every drag
+                            // that starts on the ring, which stopped the page
+                            // from scrolling; taps are read by the
+                            // GestureDetector around the chart instead.
+                            pieTouchData: PieTouchData(enabled: false),
+                          ),
+                          duration: const Duration(milliseconds: 360),
+                          curve: Curves.easeInOutCubic,
                         ),
-                        duration: const Duration(milliseconds: 360),
-                        curve: Curves.easeInOutCubic,
                       ),
-                    ),
-                    IgnorePointer(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: ScaleTransition(
-                            scale: Tween<double>(begin: 0.92, end: 1).animate(
-                              CurvedAnimation(
-                                parent: animation,
-                                curve: Curves.easeOutCubic,
+                      IgnorePointer(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: Tween<double>(begin: 0.92, end: 1).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOutCubic,
+                                ),
                               ),
+                              child: child,
                             ),
-                            child: child,
                           ),
-                        ),
-                        child: SizedBox(
-                          key: ValueKey<String>(
-                            _selectedTransactionIds.isNotEmpty
-                                ? 'selected-net'
-                                : '${byAccount ? 'account' : 'category'}-${showsExpense ?? 'both'}-${selectedCategory ?? 'all'}',
+                          child: SizedBox(
+                            key: ValueKey<String>(
+                              _selectedTransactionIds.isNotEmpty
+                                  ? 'selected-net'
+                                  : '${byAccount ? 'account' : 'category'}-${showsExpense ?? 'both'}-${selectedCategory ?? 'all'}',
+                            ),
+                            width: 104,
+                            child: centerContent,
                           ),
-                          width: 104,
-                          child: centerContent,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -5046,10 +5122,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     final colors = Theme.of(context).colorScheme;
     final mutedColor = colors.onSurfaceVariant.withValues(alpha: 0.68);
 
+    // The carried-balance entry is worked out by the app from the balance
+    // the user typed, so it is split (as its badge says), never swiped away,
+    // hidden or picked for a bulk delete: it would only be put back.
+    final isFill = tx.isBalanceFill;
     return Dismissible(
       key: ValueKey(tx.id),
-      direction:
-          isSelecting ? DismissDirection.none : DismissDirection.horizontal,
+      direction: isSelecting || isFill
+          ? DismissDirection.none
+          : DismissDirection.horizontal,
       background: Container(
         color: colors.surfaceContainerHighest,
         alignment: Alignment.centerLeft,
@@ -5117,10 +5198,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       onDismissed: (_) => _handleDelete(tx),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onLongPress: () => _toggleTransactionSelection(tx),
+        onLongPress: isFill ? null : () => _toggleTransactionSelection(tx),
         onTap: () {
           if (isSelecting) {
-            _toggleTransactionSelection(tx);
+            if (!isFill) _toggleTransactionSelection(tx);
+          } else if (isFill) {
+            _showSplitSheet(tx);
           } else {
             _showEditDialog(tx);
           }
@@ -5593,8 +5676,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   color: name == null ? colors.primary : _paymentColorOf(name),
                   balanceLabel: money.format(balanceOf(name)),
                   caption: T.get('currentBalance'),
-                  footnote:
-                      T.get('nEntries').replaceAll('{n}', '${countOf(name)}'),
+                  footnote: T.count('nEntries', countOf(name)),
                   selected: selected,
                   onTap: onTap,
                   trailing: trailing,
@@ -5858,6 +5940,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ),
                     ),
                     child: AppBar(
+                      // Clear over the page background at the top; solid as
+                      // soon as the page slides under it, so the title and
+                      // the settings button never sit on the cards or chart.
+                      backgroundColor: WidgetStateColor.resolveWith((states) =>
+                          states.contains(WidgetState.scrolledUnder)
+                              ? Theme.of(context).scaffoldBackgroundColor
+                              : Colors.transparent),
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
                         IconButton(
@@ -5950,6 +6039,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ..clear()
                                 ..addEntries(_cachedAvailableTransactions
                                     .map((tx) => MapEntry(tx.id, tx)));
+                              _scheduleFillReconcile();
                             }
                             final allTransactions =
                                 _cachedAvailableTransactions;

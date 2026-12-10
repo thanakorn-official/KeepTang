@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/payment_account.dart';
+import '../models/transaction_model.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
 import 'guest_service.dart';
@@ -91,21 +92,143 @@ class BalanceFillService {
     );
   }
 
+  /// Pure: the account's balance now = the typed balance plus whatever came
+  /// in or went out after it was typed. Entries split off the fill are part
+  /// of the typed balance already, so they never count twice.
+  @visibleForTesting
+  static int balanceNow({
+    required int referenceSatang,
+    required DateTime referenceAt,
+    required String fillId,
+    required Iterable<FillEntry> entries,
+  }) {
+    var later = 0;
+    for (final e in entries) {
+      if (e.splitFrom == fillId || !e.at.isAfter(referenceAt)) continue;
+      later += e.signedSatang;
+    }
+    return referenceSatang + later;
+  }
+
+  /// Pure: the fill entries that no longer match [transactions] (everything
+  /// stored, trash left out). A change with a null plan means "remove it".
+  /// Nothing is listed for an account whose fill is already right.
+  @visibleForTesting
+  static List<({PaymentAccount account, FillPlan? plan})> staleFills(
+    Iterable<PaymentAccount> accounts,
+    List<TransactionModel> transactions,
+  ) {
+    final byId = {for (final t in transactions) t.id: t};
+    final changes = <({PaymentAccount account, FillPlan? plan})>[];
+    for (final account in accounts) {
+      final fillId = idFor(account.id);
+      final p = plan(
+        referenceSatang: account.referenceBalanceSatang,
+        referenceAt: account.referenceAt,
+        fillId: fillId,
+        entries: [
+          for (final t in transactions)
+            if (t.paymentMethod == account.name &&
+                t.id != fillId &&
+                !t.hiddenFromDashboard)
+              FillEntry(
+                signedSatang: t.isExpense
+                    ? -Money.fromBaht(t.amount)
+                    : Money.fromBaht(t.amount),
+                at: t.date,
+                splitFrom: t.splitFrom.isEmpty ? null : t.splitFrom,
+              ),
+        ],
+      );
+      final existing = byId[fillId];
+      if (p == null) {
+        if (existing != null) changes.add((account: account, plan: null));
+        continue;
+      }
+      final same = existing != null &&
+          Money.fromBaht(existing.amount) == p.amountSatang &&
+          existing.isExpense == p.isExpense &&
+          existing.date == p.at &&
+          existing.paymentMethod == account.name &&
+          !existing.hiddenFromDashboard;
+      if (!same) changes.add((account: account, plan: p));
+    }
+    return changes;
+  }
+
+  /// Puts right every fill entry that [transactions] (the main page's live
+  /// list) shows to be out of date, e.g. after an entry dated before the
+  /// typed balance was added, edited or deleted. Writes only what changed,
+  /// so running it again on the result does nothing.
+  static Future<int> reconcile(
+    Iterable<PaymentAccount> accounts,
+    List<TransactionModel> transactions,
+  ) async {
+    final changes = staleFills(accounts, transactions);
+    for (final c in changes) {
+      final ref = _col.doc(idFor(c.account.id));
+      final p = c.plan;
+      if (p == null) {
+        await ref.delete();
+      } else {
+        await ref.set(_dataFor(c.account, p));
+      }
+    }
+    return changes.length;
+  }
+
+  static Map<String, dynamic> _dataFor(PaymentAccount account, FillPlan p) => {
+        'title':
+            T.get(p.isExpense ? 'balanceFillExpense' : 'balanceFillIncome'),
+        'amount': Money.toBaht(p.amountSatang),
+        'date': p.at.toIso8601String(),
+        'isExpense': p.isExpense ? 1 : 0,
+        'category': PaymentAccountStore.reservedName,
+        'paymentMethod': account.name,
+        'balanceFillFor': account.id,
+        ...{'referenceNumber': '', 'transactionNo': ''},
+      };
+
   static CollectionReference<Map<String, dynamic>> get _col =>
       GuestService.activeDocument.collection('transactions');
 
   /// Recalculates and writes (or removes) the fill entry of [account].
   /// Returns the plan that was applied (null = no fill needed).
-  static Future<FillPlan?> sync(PaymentAccount account) async {
+  static Future<FillPlan?> sync(PaymentAccount account) async =>
+      (await _syncDetailed(account)).plan;
+
+  /// Brings every account's fill entry up to date and returns each one's
+  /// balance now (by account id), the same figure the main page shows. An
+  /// account that cannot be read keeps its typed balance.
+  static Future<Map<String, int>> balancesNow(
+      Iterable<PaymentAccount> accounts) async {
+    final out = <String, int>{};
+    for (final a in accounts) {
+      try {
+        out[a.id] = (await _syncDetailed(a)).now;
+      } catch (error) {
+        debugPrint('Could not balance account ${a.name}: $error');
+        out[a.id] = a.referenceBalanceSatang;
+      }
+    }
+    return out;
+  }
+
+  static Future<({FillPlan? plan, int now})> _syncDetailed(
+      PaymentAccount account) async {
     final fillId = idFor(account.id);
     final snap = await _col
         .where('paymentMethod', isEqualTo: account.name)
         .get()
         .timeout(const Duration(seconds: 20));
     final entries = <FillEntry>[];
+    Map<String, dynamic>? existing;
     for (final doc in snap.docs) {
-      if (doc.id == fillId) continue;
       final d = doc.data();
+      if (doc.id == fillId) {
+        existing = d;
+        continue;
+      }
       if (d['deletedAt'] != null || d['hiddenFromDashboard'] == true) continue;
       final amount = d['amount'];
       final at = DateTime.tryParse('${d['date']}');
@@ -124,22 +247,28 @@ class BalanceFillService {
       fillId: fillId,
       entries: entries,
     );
+    final now = balanceNow(
+      referenceSatang: account.referenceBalanceSatang,
+      referenceAt: account.referenceAt,
+      fillId: fillId,
+      entries: entries,
+    );
     final ref = _col.doc(fillId);
     if (p == null) {
-      await ref.delete();
-      return null;
+      // (A fill left under an old name after a rename is not in this query;
+      // the main page's [reconcile] finds it by id and removes it.)
+      if (existing != null) await ref.delete();
+      return (plan: null, now: now);
     }
-    await ref.set({
-      'title': T.get(p.isExpense ? 'balanceFillExpense' : 'balanceFillIncome'),
-      'amount': Money.toBaht(p.amountSatang),
-      'date': p.at.toIso8601String(),
-      'isExpense': p.isExpense ? 1 : 0,
-      'category': PaymentAccountStore.reservedName,
-      'paymentMethod': account.name,
-      'balanceFillFor': account.id,
-      ...{'referenceNumber': '', 'transactionNo': ''},
-    });
-    return p;
+    final data = _dataFor(account, p);
+    // Unchanged entries are not written again.
+    final same = existing != null &&
+        existing['amount'] == data['amount'] &&
+        existing['date'] == data['date'] &&
+        existing['isExpense'] == data['isExpense'] &&
+        existing['deletedAt'] == null;
+    if (!same) await ref.set(data);
+    return (plan: p, now: now);
   }
 
   /// [sync] for several accounts; one failure does not stop the others.

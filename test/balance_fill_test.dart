@@ -1,9 +1,95 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeptang/models/payment_account.dart';
+import 'package:keeptang/models/transaction_model.dart';
 import 'package:keeptang/services/balance_fill_service.dart';
 
 void main() {
   final now = DateTime(2026, 12, 10, 12);
   const fillId = 'fill-acc1';
+
+  group('staleFills (the main page keeps carried balances right)', () {
+    final account = PaymentAccount(
+      id: 'acc1',
+      ownerScope: 'guest:test',
+      type: PaymentAccountType.eWallet,
+      name: 'PaoTang',
+      referenceBalanceSatang: 0,
+      referenceAt: now,
+    );
+    TransactionModel tx(String id, double baht, DateTime at,
+            {bool expense = true,
+            String payment = 'PaoTang',
+            String fillFor = '',
+            bool hidden = false}) =>
+        TransactionModel(
+          id: id,
+          title: id,
+          amount: baht,
+          date: at,
+          isExpense: expense,
+          category: 'x',
+          paymentMethod: payment,
+          balanceFillFor: fillFor,
+          hiddenFromDashboard: hidden,
+        );
+    final slipAt = DateTime(2026, 12, 5, 9);
+    final fillAt = slipAt.subtract(const Duration(minutes: 1));
+    final rightFill = tx(fillId, 100, fillAt, expense: false, fillFor: 'acc1');
+
+    test('a fill that already adds up is left alone', () {
+      expect(
+        BalanceFillService.staleFills(
+            [account], [tx('lunch', 100, slipAt), rightFill]),
+        isEmpty,
+      );
+    });
+
+    test('an entry added before the typed balance makes the fill grow', () {
+      final changes = BalanceFillService.staleFills([
+        account
+      ], [
+        tx('lunch', 100, slipAt),
+        tx('forgotten', 100, DateTime(2026, 12, 6)),
+        rightFill,
+      ]);
+      expect(changes, hasLength(1));
+      expect(changes.single.plan!.amountSatang, 20000);
+      expect(changes.single.plan!.isExpense, isFalse);
+    });
+
+    test('a fill no longer needed is removed', () {
+      final changes = BalanceFillService.staleFills([account], [rightFill]);
+      expect(changes, hasLength(1));
+      expect(changes.single.plan, isNull);
+    });
+
+    test('a fill left under an old account name is rewritten', () {
+      final changes = BalanceFillService.staleFills([
+        account
+      ], [
+        tx('lunch', 100, slipAt),
+        tx(fillId, 100, fillAt,
+            expense: false, fillFor: 'acc1', payment: 'Old name'),
+      ]);
+      expect(changes, hasLength(1));
+      expect(changes.single.plan!.amountSatang, 10000);
+    });
+
+    test('hidden (future) entries and entries after the balance do not count',
+        () {
+      expect(
+        BalanceFillService.staleFills([
+          account
+        ], [
+          tx('lunch', 100, slipAt),
+          tx('next week', 500, DateTime(2026, 12, 4), hidden: true),
+          tx('tonight', 40, now.add(const Duration(hours: 6))),
+          rightFill,
+        ]),
+        isEmpty,
+      );
+    });
+  });
 
   test('balance 5,000, expense slips 20,000, income slips 1,000 → 24,000 in',
       () {
@@ -22,8 +108,7 @@ void main() {
     expect(p.at, DateTime(2026, 11, 2).subtract(const Duration(minutes: 1)));
   });
 
-  test('a manual account with no slips gets its whole balance as the fill',
-      () {
+  test('a manual account with no slips gets its whole balance as the fill', () {
     final p = BalanceFillService.plan(
       referenceSatang: 500000,
       referenceAt: now,
@@ -69,8 +154,7 @@ void main() {
     expect(p.amountSatang, 500000);
   });
 
-  test('parts split off the fill are counted, so the money is not doubled',
-      () {
+  test('parts split off the fill are counted, so the money is not doubled', () {
     final p = BalanceFillService.plan(
       referenceSatang: 500000,
       referenceAt: now,
@@ -86,5 +170,54 @@ void main() {
       ],
     )!;
     expect(p.amountSatang, 1400000);
+  });
+
+  group('balanceNow (what the accounts page shows)', () {
+    test('the typed balance plus what moved after it', () {
+      expect(
+        BalanceFillService.balanceNow(
+          referenceSatang: 200000,
+          referenceAt: now,
+          fillId: fillId,
+          entries: [
+            // Already inside the typed balance.
+            FillEntry(signedSatang: 50000, at: DateTime(2026, 12, 1)),
+            FillEntry(
+                signedSatang: -7000, at: now.add(const Duration(hours: 2))),
+            FillEntry(signedSatang: 1500, at: now.add(const Duration(days: 1))),
+          ],
+        ),
+        200000 - 7000 + 1500,
+      );
+    });
+
+    test('nothing after the typed balance leaves it as typed', () {
+      expect(
+        BalanceFillService.balanceNow(
+          referenceSatang: 123456,
+          referenceAt: now,
+          fillId: fillId,
+          entries: [FillEntry(signedSatang: -9999, at: now)],
+        ),
+        123456,
+      );
+    });
+
+    test('parts split off the carried balance are not counted twice', () {
+      expect(
+        BalanceFillService.balanceNow(
+          referenceSatang: 500000,
+          referenceAt: now,
+          fillId: fillId,
+          entries: [
+            FillEntry(
+                signedSatang: 1000000,
+                at: now.add(const Duration(days: 3)),
+                splitFrom: fillId),
+          ],
+        ),
+        500000,
+      );
+    });
   });
 }

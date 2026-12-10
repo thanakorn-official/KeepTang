@@ -941,9 +941,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        T
-                            .get('categoriesCount')
-                            .replaceAll('{n}', '${_categories.length}'),
+                        T.count('categoriesCount', _categories.length),
                         style: TextStyle(
                             color: scheme.primary,
                             fontWeight: FontWeight.w700,

@@ -187,7 +187,14 @@ class _CoachOverlayState extends State<_CoachOverlay>
         child: AnimatedBuilder(
           animation: _move,
           builder: (context, _) {
-            final hole = _current ?? Rect.zero;
+            // The ring always stays on screen, even round full-width parts.
+            final raw = _current ?? Rect.zero;
+            final hole = Rect.fromLTRB(
+              raw.left.clamp(6.0, size.width - 6),
+              raw.top.clamp(6.0, size.height - 6),
+              raw.right.clamp(6.0, size.width - 6),
+              raw.bottom.clamp(6.0, size.height - 6),
+            );
             final below = hole.center.dy < size.height * .55;
             return Stack(children: [
               Positioned.fill(

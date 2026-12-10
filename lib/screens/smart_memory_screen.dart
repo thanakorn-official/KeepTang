@@ -95,9 +95,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
       await _persist();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(T
-              .get('smartMemoryRebuilt')
-              .replaceAll('{n}', '${memory.length}'))));
+          content: Text(T.count('smartMemoryRebuilt', memory.length))));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -221,9 +219,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                               child: Text(
                                 [
-                                  T
-                                      .get('frequentHint')
-                                      .replaceAll('{n}', '$kFrequentUses'),
+                                  T.count('frequentHint', kFrequentUses),
                                   if (hidden > 0)
                                     T
                                         .get('frequentHidden')
@@ -259,7 +255,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                   style: TextStyle(color: scheme.onSurfaceVariant)),
               if (hidden > 0) ...[
                 const SizedBox(height: 10),
-                Text(T.get('frequentHidden').replaceAll('{n}', '$hidden'),
+                Text(T.count('frequentHidden', hidden),
                     style: TextStyle(
                         fontSize: 12, color: scheme.onSurfaceVariant)),
               ],

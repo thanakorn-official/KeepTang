@@ -37,6 +37,11 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   Map<String, int> _colors = {};
   List<String> _legacyNames = [];
   Map<String, int> _legacyBalances = {};
+
+  /// Each account's balance now (typed balance plus everything after it),
+  /// the same figure the main page shows; until it is read, the typed one.
+  Map<String, int> _now = {};
+  int _balanceOf(PaymentAccount a) => _now[a.id] ?? a.referenceBalanceSatang;
   bool _loading = true;
   String? _error;
 
@@ -95,6 +100,10 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         _loading = false;
       });
     }
+    // Also brings each account's carried-balance entry up to date, so this
+    // page and the main page always agree.
+    final now = await BalanceFillService.balancesNow(accounts);
+    if (mounted) setState(() => _now = now);
   }
 
   String? _validate({
@@ -372,8 +381,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   }
 
   Widget _summary(ColorScheme scheme) {
-    final total =
-        _accounts.fold<int>(0, (t, a) => t + a.referenceBalanceSatang);
+    final total = _accounts.fold<int>(0, (t, a) => t + _balanceOf(a));
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -444,7 +452,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
 
   Widget _groupHeader(PaymentAccountType t, List<PaymentAccount> items) {
     final tint = accountColor(t, null);
-    final sub = items.fold<int>(0, (s, a) => s + a.referenceBalanceSatang);
+    final sub = items.fold<int>(0, (s, a) => s + _balanceOf(a));
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
       child: Row(children: [
@@ -481,11 +489,12 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           bank: a.bankName,
           colorOverride: custom == null ? null : Color(custom),
           iconOverride: accountIconFromCode(_icons[a.name]),
-          balanceText: Money.format(a.referenceBalanceSatang, withSymbol: true),
-          // An account whose history may be incomplete says so on its own
-          // card instead of in a note elsewhere on the page.
-          footer: '${T.get('obBalanceAsOf')} '
-              '${DateFormat('d MMM y HH:mm').format(a.referenceAt)}'
+          balanceText: Money.format(_balanceOf(a), withSymbol: true),
+          // Where the figure comes from: the balance typed on a date, plus
+          // what happened since. An account whose history may be incomplete
+          // says so on its own card.
+          footer:
+              '${T.get('accTypedBalance').replaceAll('{amount}', Money.format(a.referenceBalanceSatang, withSymbol: true)).replaceAll('{date}', DateFormat('d MMM y').format(a.referenceAt))}'
               '${a.historyComplete ? '' : ' · ${T.get('obEstimated')}'}',
           actionsKey: a.id == _firstShown?.id ? _tourActionsKey : null,
           onTap: () => _edit(a),
