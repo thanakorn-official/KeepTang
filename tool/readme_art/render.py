@@ -7,6 +7,9 @@
 2. python tool/readme_art/fetch_fonts.py
 3. python tool/readme_art/render.py
 
+It makes each image twice: in Thai for README.th.md and in English (the
+same name with -en) for README.md.
+
 Needs Microsoft Edge (set EDGE to its path if it is not in the usual place)
 and Pillow. Edge runs with its own throwaway profile in ./edge-profile.
 raw/, fonts/, out/ and edge-profile/ are not committed.
@@ -34,6 +37,25 @@ CARDS = [
     ('5-history', 'list', 'ย้อนดูได้ทุกวัน', 'กรองและค้นหาได้'),
     ('6-categories', 'categories', 'หมวดหมู่ของคุณ', 'เลือกไอคอนและสีเอง'),
 ]
+
+# English captions, same order as CARDS
+CARDS_EN = [
+    ('Every account', 'on one screen'),
+    ('Pick your slips', 'the app reads them'),
+    ('Log repeats fast', 'it learns your habits'),
+    ('Every wallet', 'banks, e-wallets, cash'),
+    ('Look back any day', 'filter and search'),
+    ('Your categories', 'your icons and colours'),
+]
+
+# Thai text in banner.html and button.html, and its English version
+TEXT_EN = {
+    '<html lang="th">': '<html lang="en">',
+    'จดเงินง่าย ๆ จากสลิปที่คุณมีอยู่แล้ว': 'Turn your bank slips into a budget',
+    'แอปรายรับรายจ่ายสำหรับ Android': 'An income and expense app for Android',
+    'ดาวน์โหลด APK': 'Download APK',
+    'ฟรี สำหรับ Android 7.0 ขึ้นไป': 'Free for Android 7.0 and later',
+}
 
 CARD_HTML = """<!DOCTYPE html>
 <html lang="th">
@@ -108,21 +130,38 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(DEST, exist_ok=True)
 
-    shoot('banner.html', os.path.join(OUT, 'banner.png'), 1280, 640)
-    save_jpeg(os.path.join(OUT, 'banner.png'), 'banner', (1920, 960))
+    for lang, sfx in (('th', ''), ('en', '-en')):
+        for page, w, h in (('banner', 1280, 640), ('button', 400, 104)):
+            src = page + '.html'
+            if lang == 'en':
+                text = open(os.path.join(HERE, src), encoding='utf-8').read()
+                for th, en in TEXT_EN.items():
+                    text = text.replace(th, en)
+                src = f'{page}-en.html'
+                with open(os.path.join(HERE, src), 'w', encoding='utf-8') as fh:
+                    fh.write(text)
+            png = os.path.join(OUT, page + sfx + '.png')
+            shoot(src, png, w, h)
+            if lang == 'en':
+                os.remove(os.path.join(HERE, src))
+            if page == 'banner':
+                save_jpeg(png, 'banner' + sfx, (1920, 960))
+            else:
+                save_rounded_png(png, 'download' + sfx, 48)
 
-    shoot('button.html', os.path.join(OUT, 'download.png'), 400, 104)
-    save_rounded_png(os.path.join(OUT, 'download.png'), 'download', 48)
-
-    for name, shot, l1, l2 in CARDS:
-        page = f'card-{name}.html'
-        with open(os.path.join(HERE, page), 'w', encoding='utf-8') as fh:
-            fh.write(CARD_HTML.format(shot=shot, l1=html.escape(l1), l2=html.escape(l2)))
-        png = os.path.join(OUT, name + '.png')
-        shoot(page, png, 540, 960)
-        os.remove(os.path.join(HERE, page))
-        save_jpeg(png, name, (720, 1280))
-
+        for i, (name, shot, l1, l2) in enumerate(CARDS):
+            if lang == 'en':
+                l1, l2 = CARDS_EN[i]
+            page = f'card-{name}{sfx}.html'
+            body = CARD_HTML.format(shot=shot, l1=html.escape(l1), l2=html.escape(l2))
+            if lang == 'en':
+                body = body.replace('<html lang="th">', '<html lang="en">')
+            with open(os.path.join(HERE, page), 'w', encoding='utf-8') as fh:
+                fh.write(body)
+            png = os.path.join(OUT, name + sfx + '.png')
+            shoot(page, png, 540, 960)
+            os.remove(os.path.join(HERE, page))
+            save_jpeg(png, name + sfx, (720, 1280))
 
 if __name__ == '__main__':
     main()

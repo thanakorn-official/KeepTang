@@ -1,113 +1,95 @@
 <p align="center">
-  <img src="docs/readme/banner.jpg" width="100%" alt="เก็บตัง (KeepTang) จดเงินง่าย ๆ จากสลิปที่คุณมีอยู่แล้ว แอปรายรับรายจ่ายสำหรับ Android">
+  <b>English</b> &nbsp;·&nbsp; <a href="README.th.md">ไทย</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="docs/readme/download.png" width="300" alt="ดาวน์โหลด APK ฟรี สำหรับ Android 7.0 ขึ้นไป"></a>
+  <img src="docs/readme/banner-en.jpg" width="100%" alt="KeepTang (เก็บตัง): turn your bank slips into a budget. An income and expense app for Android">
+</p>
+
+<p align="center">
+  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="docs/readme/download-en.png" width="300" alt="Download the APK, free for Android 7.0 and later"></a>
   <br>
-  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="https://img.shields.io/github/v/release/thanakorn-official/KeepTang?label=latest&color=5b5c5f&labelColor=2f3033" alt="เวอร์ชันล่าสุด"></a>
+  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="https://img.shields.io/github/v/release/thanakorn-official/KeepTang?label=latest&color=5b5c5f&labelColor=2f3033" alt="Latest version"></a>
 </p>
 
-โอนเงินทีไร แอปธนาคารก็บันทึกสลิปลงอัลบั้มให้ทุกครั้ง **เก็บตัง** เอาสลิปเหล่านั้นมาจดบัญชีให้คุณ เลือกรูปสลิป แอปอ่านยอดเงิน วันที่ เวลา และเลขอ้างอิง คุณตรวจแล้วกดบันทึก ยอดคงเหลือของแต่ละบัญชีก็อัปเดตทันที
+Every time you transfer money, your banking app saves a slip to your photos.
+**KeepTang** turns those slips into a record of your money.
+
+Pick a slip, and the app reads the amount, date, time and reference number.
+Check it, tap save, and your account balance updates.
 
 <p align="center">
-  <img src="docs/readme/1-dashboard.jpg" width="32%" alt="หน้าหลัก: ยอดเงินทุกบัญชีและวงกลมแบ่งยอดตามบัญชี">
-  <img src="docs/readme/2-slips.jpg" width="32%" alt="หน้าสแกนสลิป: เลือกสลิปจากอัลบั้ม ถ่ายรูป หรือค้นหาสลิปทั้งหมดในเครื่อง">
-  <img src="docs/readme/3-add.jpg" width="32%" alt="หน้าเพิ่มรายการ: แอปแนะนำชื่อ ยอด และหมวดจากประวัติ">
+  <img src="docs/readme/1-dashboard-en.jpg" width="32%" alt="Home: the balance of every account and a chart split by account">
+  <img src="docs/readme/2-slips-en.jpg" width="32%" alt="Slip scanning: pick slips from the album, take a photo, or find every slip on the phone">
+  <img src="docs/readme/3-add-en.jpg" width="32%" alt="Add a transaction: the app suggests a title, amount and category from your history">
 </p>
 <p align="center">
-  <img src="docs/readme/4-accounts.jpg" width="32%" alt="บัญชีของฉัน: แยกธนาคาร อีวอลเล็ต และเงินสด พร้อมยอดของแต่ละบัญชี">
-  <img src="docs/readme/5-history.jpg" width="32%" alt="รายการย้อนหลังแบบรายวัน พร้อมตัวกรองและช่องค้นหา">
-  <img src="docs/readme/6-categories.jpg" width="32%" alt="จัดการหมวดหมู่ เลือกไอคอนและสีเอง">
+  <img src="docs/readme/4-accounts-en.jpg" width="32%" alt="My accounts: banks, e-wallets and cash, each with its balance">
+  <img src="docs/readme/5-history-en.jpg" width="32%" alt="Day-by-day history with filters and search">
+  <img src="docs/readme/6-categories-en.jpg" width="32%" alt="Categories with your own icons and colours">
 </p>
 
-## ทำอะไรได้บ้าง
+<p align="center"><sub>The screens are shown in Thai. Switch the app to English in Settings › Language.</sub></p>
 
-### อ่านสลิปให้
+## Features
 
-- เลือกรูปสลิปจากอัลบั้ม ถ่ายรูปใหม่ หรือให้แอปค้นหาสลิปทั้งหมดในเครื่องทีเดียว
-- แอปอ่านยอดเงิน วันที่ เวลา และเลขอ้างอิง จัดกลุ่มตามธนาคารหรือแอปที่ออกสลิป และแยกให้เห็นว่าใบไหนพร้อมบันทึก ใบไหนควรตรวจอีกที
-- ถ้าเลขอ้างอิงซ้ำกับรายการที่มีอยู่แล้ว แอปจะเตือนก่อนบันทึก
-- เปิดสแกนอัตโนมัติไว้ แอปจะหาสลิปใหม่ให้ทุกครั้งที่เปิดหน้าสแกนสลิป
-- ทดสอบกับสลิปจริงของ K PLUS, MAKE by KBank, Krungthai NEXT, เป๋าตัง, TrueMoney, Rabbit และ Dime!
+**📄 Reads your slips**
+- Pick slips from your album, take a photo, or let the app find every slip on your phone.
+- See which slips are ready to save and which need a second look.
+- Get a warning before you save a slip whose reference number is already recorded.
+- Tested with real slips from K PLUS, MAKE by KBank, Krungthai NEXT, PaoTang, TrueMoney, Rabbit and Dime!
 
-### รู้ยอดทุกกระเป๋า
+**👛 Shows every wallet**
+- Keep banks, e-wallets and cash apart, each with its own balance.
+- Record expenses, income and transfers between your own accounts.
+- Tap the income or expense total to see only that side of the chart.
 
-- แยกบัญชีธนาคาร อีวอลเล็ต และเงินสด ตั้งยอดตั้งต้นครั้งเดียว จากนั้นแอปคำนวณยอดคงเหลือจากรายการให้
-- หน้าหลักมีวงกลมแบ่งยอดตามบัญชี แตะการ์ดรายรับหรือรายจ่ายเพื่อดูเฉพาะฝั่งนั้น
-- จดได้ทั้งรายจ่าย รายรับ และการโอนระหว่างบัญชีของตัวเอง
+**⚡ Logs repeats in one tap**
+- Tap a shortcut from your history to fill the title, amount and category at once.
+- Start typing and the app suggests past items with their last price.
 
-### จดซ้ำได้ในแตะเดียว
+**🔎 Lets you look back**
+- See your history day by day, filtered by type, category or account.
+- Search by title, amount, date or reference number.
+- Edit or delete many items at once, and restore deleted ones from the trash.
 
-- ทางลัดจากประวัติใต้ช่องชื่อรายการ แตะครั้งเดียวได้ทั้งชื่อ ยอด และหมวด
-- พิมพ์ชื่อแล้วแอปแนะนำรายการที่ใกล้เคียง พร้อมราคาที่จ่ายครั้งล่าสุด
-- ดูและแก้สิ่งที่แอปจำไว้ได้ที่ การตั้งค่า › ใช้บ่อย
+**🎨 Stays easy to use**
+- Start right away without signing up, or sign up with email to keep your data safe.
+- Short, skippable tours on the main screens.
+- Choose Thai or English, light or dark, and one of 8 colours.
+- The app tells you when there's a new version and installs it for you.
 
-### ย้อนดูและค้นหา
+## Install
 
-- ดูรายการเป็นรายวัน เรียงใหม่หรือเก่า กรองตามประเภท หมวด และบัญชี
-- ค้นหาด้วยชื่อ ยอดเงิน วันที่ หรือเลขอ้างอิง
-- เลือกหลายรายการเพื่อแก้หรือลบพร้อมกัน ลบผิดก็กู้คืนได้จากถังขยะ
+1. Open the [latest release](https://github.com/thanakorn-official/KeepTang/releases/latest) and download the `.apk` file.
+2. Open the file on your phone.
+   If Android asks about installing unknown apps, allow it for the app you opened the file with, such as Chrome or Files.
+3. That's it. Future versions arrive inside the app.
+   To check yourself, go to Settings › About KeepTang › Check for updates.
 
-### เริ่มง่าย ใช้สบาย
+Needs Android 7.0 or later.
 
-- เริ่มใช้โหมดผู้ใช้ทั่วไปได้ทันทีโดยไม่ต้องสมัคร หรือสมัครด้วยอีเมลเพื่อผูกข้อมูลไว้กับบัญชี
-- หน้าหลัก หน้าสแกนสลิป และหน้าบัญชีมีสอนใช้งานสั้น ๆ กดข้ามได้เสมอ และเปิดดูซ้ำได้จากการตั้งค่า
-- ภาษาไทยและอังกฤษ ธีมสว่างหรือมืด และสีของแอปให้เลือก 8 สี
-- มีเวอร์ชันใหม่เมื่อไร แอปบอกเอง กดอัปเดตแล้วแอปดาวน์โหลดและเปิดตัวติดตั้งให้
+## Your data
 
-## ติดตั้ง
+- **Slips stay on your phone.** The app reads them on the device, and slip images are never uploaded.
+- **Transactions sync to Firebase**, so you don't lose them when you change phones.
+- **Email accounts are private** to their owner.
+  In guest mode, anyone who knows your username can open your data, so sign up with email if you track real money.
+- **Always check the amount before saving.** A blurry photo can be misread, and the app never guesses digits it can't read.
 
-1. เปิดหน้า [Releases ล่าสุด](https://github.com/thanakorn-official/KeepTang/releases/latest) แล้วดาวน์โหลดไฟล์ `.apk`
-2. เปิดไฟล์บนมือถือ ถ้ามือถือถามเรื่องติดตั้งแอปจากแหล่งที่ไม่รู้จัก ให้อนุญาตกับแอปที่ใช้เปิดไฟล์ (เช่น Chrome หรือแอปจัดการไฟล์)
-3. ครั้งต่อไปไม่ต้องดาวน์โหลดเอง แอปเช็กเวอร์ชันใหม่ให้ หรือกดเช็กเองที่ การตั้งค่า › เกี่ยวกับเก็บตัง › ตรวจหาอัปเดต
+## How accurate is it?
 
-ใช้กับ Android 7.0 ขึ้นไป
+Measured with the app's own reader on sample slips with known answers:
 
-## ข้อมูลของคุณ
-
-- แอปอ่านสลิปบนมือถือของคุณเอง รูปสลิปเก็บไว้ในเครื่อง ไม่ได้อัปโหลดขึ้นคลาวด์
-- รายการที่บันทึก (ชื่อ ยอด วันที่ หมวด และบัญชี) ซิงก์กับ Firebase เพื่อให้ข้อมูลไม่หายเมื่อเปลี่ยนเครื่อง
-- บัญชีแบบอีเมลเปิดข้อมูลได้เฉพาะเจ้าของ ส่วนโหมดผู้ใช้ทั่วไป ใครที่รู้ชื่อผู้ใช้ของคุณก็เปิดข้อมูลได้ ถ้าจะจดเงินจริงจัง แนะนำให้สมัครด้วยอีเมล
-- OCR อาจอ่านผิดเมื่อภาพไม่ชัด แอปไม่เดาตัวเลขที่อ่านไม่ออก ตรวจยอดก่อนกดบันทึกทุกครั้ง
-
-## อ่านสลิปแม่นแค่ไหน
-
-วัดด้วยตัวอ่านของแอปเองกับสลิปตัวอย่าง โดยเทียบกับคำตอบที่รู้อยู่แล้ว
-
-| สิ่งที่วัด | ผล |
+| What was measured | Result |
 | --- | --- |
-| เลขอ้างอิง K PLUS ตรงทุกตัวอักษร | 75 จาก 78 ใบ |
-| วันที่และเวลา TrueMoney | 23 จาก 24 ใบ |
-| วันที่และเวลา Rabbit | 19 จาก 20 ใบ |
-| บอกธนาคารหรือแอปจากโลโก้ (7 แอป) | ถูก 430 จาก 446 ใบ, ไม่ระบุ 15 ใบ, ผิด 1 ใบ |
+| K PLUS reference number, every character right | 75 of 78 slips |
+| TrueMoney date and time | 23 of 24 slips |
+| Rabbit date and time | 19 of 20 slips |
+| Bank or app recognised from its logo (7 apps) | 430 of 446 right, 15 not named, 1 wrong |
 
-ตัวเลขเหล่านี้ปรับจูนกับสลิปชุดเดียวกับที่ใช้วัด สลิปที่แอปไม่เคยเห็นอาจแม่นน้อยกว่านี้ รายละเอียดอยู่ใน [docs/improvement-report.md](docs/improvement-report.md)
+The reader was tuned on these same slips, so slips it has never seen may be read less accurately.
 
-## English
+---
 
-**KeepTang** is a money tracker for Android built around the transfer slips that Thai banking apps save to your photos. Pick slips from your album and the app reads the amount, date, time and reference number. You check them and tap save, and the balance of each account updates.
-
-- Reads slips on your phone. Tested with real slips from K PLUS, MAKE by KBank, Krungthai NEXT, PaoTang, TrueMoney, Rabbit and Dime!, and warns before you save a reference that already exists.
-- Keeps banks, e-wallets and cash apart, with a balance for each.
-- History shortcuts and suggestions for things you log often.
-- Day-by-day history with filters, search, bulk edit and a trash you can restore from.
-- Thai and English, light and dark themes, eight accent colours, and updates from inside the app.
-
-[Download the latest APK](https://github.com/thanakorn-official/KeepTang/releases/latest) (Android 7.0 or later). Switch between Thai and English in Settings › Language.
-
-## สำหรับนักพัฒนา
-
-```bash
-flutter pub get
-flutter test
-flutter build apk --release
-```
-
-ไฟล์ตั้งค่า Firebase (`android/app/google-services.json` และ `lib/firebase_options.dart`) ไม่ได้อยู่ในรีโปนี้ สร้างของโปรเจกต์คุณเองด้วย [FlutterFire CLI](https://firebase.flutter.dev/docs/cli/) (`flutterfire configure`) แล้วใช้กฎใน [firestore.rules](firestore.rules)
-
-ทุกครั้งที่ push ขึ้น `main` ระบบจะเพิ่มเลขเวอร์ชัน build APK และสร้าง Release ให้อัตโนมัติ วิธีตั้งค่าอยู่ใน [docs/RELEASING.md](docs/RELEASING.md)
-
-## ผู้พัฒนา
-
-พัฒนาโดย [thanakorn-official](https://github.com/thanakorn-official)
+Made by [thanakorn-official](https://github.com/thanakorn-official)
