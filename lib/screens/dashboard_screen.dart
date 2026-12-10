@@ -94,6 +94,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<TransactionModel> _cachedVisibleTransactions = [];
   List<dynamic> _cachedVisibleListItems = [];
   List<TransactionModel> _cachedFilteredScopeTransactions = [];
+  // Entries hidden from the dashboard in the same scope as the totals: the
+  // pie draws them as their own faded pieces, pulled out of the ring.
+  List<TransactionModel> _cachedHiddenScopeTransactions = [];
+  List<TransactionModel> _cachedHiddenAccountTransactions = [];
 
   /// What the income / expense totals cover (the period, or "all").
   String _totalsCaption = '';
@@ -1669,6 +1673,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     required String? paymentScope,
     required List<TransactionModel> accountTransactions,
     required List<TransactionModel> chartTransactions,
+    List<TransactionModel> hiddenChartTransactions = const [],
+    List<TransactionModel> hiddenAccountTransactions = const [],
     required double income,
     required double expense,
     required double selectedNet,
@@ -1679,6 +1685,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     final pieTransactions = side == null
         ? chartTransactions
         : chartTransactions.where((tx) => tx.isExpense == side).toList();
+    final hiddenPieTransactions = side == null
+        ? hiddenChartTransactions
+        : hiddenChartTransactions.where((tx) => tx.isExpense == side).toList();
     // The sideways swipe needs twice the usual travel before it claims the
     // finger, so the page's own vertical scroll wins any slanted fling.
     return RawGestureDetector(
@@ -1712,7 +1721,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 byAccount: paymentScope == null && side == null,
                 scopeName: paymentScope,
                 showsExpense: side,
-                accountTransactions: accountTransactions),
+                accountTransactions: accountTransactions,
+                hiddenTransactions: paymentScope == null && side == null
+                    ? hiddenAccountTransactions
+                    : hiddenPieTransactions),
             if (accountTransactions.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(32.0),
@@ -4520,6 +4532,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     String? scopeName,
     bool? showsExpense,
     List<TransactionModel> accountTransactions = const [],
+    List<TransactionModel> hiddenTransactions = const [],
   }) {
     final sideColor = showsExpense == null
         ? null
@@ -4558,10 +4571,42 @@ class _DashboardScreenState extends State<DashboardScreen>
             (categoryTotals[tx.category] ?? 0.0) + tx.amount;
       }
     }
+    // Hidden entries: one faded piece per account (main page) or per
+    // category, after the visible slices, pulled out of the ring.
+    final Map<String, double> hiddenTotals = {};
+    if (byAccount) {
+      final Map<String, double> signed = {};
+      for (final tx in hiddenTransactions) {
+        signed[tx.paymentMethod] = (signed[tx.paymentMethod] ?? 0.0) +
+            (tx.isExpense ? -tx.amount : tx.amount);
+      }
+      for (final entry in signed.entries) {
+        if (entry.value != 0) hiddenTotals[entry.key] = entry.value.abs();
+      }
+    } else {
+      for (final tx in hiddenTransactions) {
+        hiddenTotals[tx.category] =
+            (hiddenTotals[tx.category] ?? 0.0) + tx.amount;
+      }
+      hiddenTotals.removeWhere((_, v) => v <= 0);
+    }
+    // A tiny hidden amount still gets a piece wide enough to see and to
+    // carry its icon.
+    final visibleSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
+    hiddenTotals.updateAll((_, v) => math.max(v, visibleSum * 0.05));
     // Full amounts (8,214.50), never abbreviated (8.2K).
     final fullAmount =
         NumberFormat('#,##0.00', languageNotifier.value == 'th' ? 'th' : 'en');
     final totalSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
+    final hiddenSum = hiddenTotals.values.fold(0.0, (a, b) => a + b);
+    // The ring is shared by both: angles come from the combined total, the
+    // labels and the centre keep using the visible total only.
+    final ringSum = totalSum + hiddenSum;
+    final ringTotals = <String, double>{
+      ...categoryTotals,
+      for (final entry in hiddenTotals.entries)
+        '$_hiddenSlicePrefix${entry.key}': entry.value,
+    };
     final selectedCategory = categoryTotals.containsKey(_selectedChartCategory)
         ? _selectedChartCategory
         : null;
@@ -4578,8 +4623,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       // The label must fit inside its slice: arc length at the badge's
       // radius (centre hole 54 + half the ring) is what is available.
       final sliceRadius = isSelected ? 72.0 : 65.0;
-      final arcWidth =
-          2 * 3.141592653589793 * (54 + sliceRadius / 2) * percentage / 100;
+      final share = ringSum > 0 ? entry.value / ringSum : 0.0;
+      final arcWidth = 2 * 3.141592653589793 * (54 + sliceRadius / 2) * share;
       final showLabel = arcWidth >= (byAccount ? 46 : 26);
       return PieChartSectionData(
         color: colorOf(entry.key).withValues(alpha: isDimmed ? 0.2 : 1),
@@ -4616,6 +4661,45 @@ class _DashboardScreenState extends State<DashboardScreen>
         badgePositionPercentageOffset: 0.5,
       );
     }).toList();
+    // Room in the ring for the hidden pieces, which the overlay draws.
+    if (totalSum > 0) {
+      for (final value in hiddenTotals.values) {
+        sections.add(PieChartSectionData(
+            color: Colors.transparent, value: value, title: '', radius: 65));
+      }
+    }
+    final hiddenSections = <PieChartSectionData>[];
+    Offset hiddenShift = Offset.zero;
+    if (totalSum > 0 && hiddenSum > 0) {
+      for (final value in categoryTotals.values) {
+        hiddenSections.add(PieChartSectionData(
+            color: Colors.transparent, value: value, title: '', radius: 65));
+      }
+      for (final entry in hiddenTotals.entries) {
+        final share = entry.value / ringSum;
+        final arcWidth = 2 * math.pi * (54 + 30) * share;
+        hiddenSections.add(PieChartSectionData(
+          color: colorOf(entry.key)
+              .withValues(alpha: selectedCategory == null ? 0.38 : 0.15),
+          value: entry.value,
+          title: '',
+          radius: 60,
+          borderSide: BorderSide(
+              color: colorOf(entry.key)
+                  .withValues(alpha: selectedCategory == null ? 0.7 : 0.25),
+              width: 1),
+          badgeWidget: selectedCategory == null && arcWidth >= 22
+              ? Icon(Icons.visibility_off_rounded,
+                  size: 16, color: colorOf(entry.key))
+              : const SizedBox.shrink(),
+          badgePositionPercentageOffset: 0.5,
+        ));
+      }
+      // The hidden pieces sit together at the end of the ring and move out
+      // along the middle of their arc, so they read as split off.
+      final mid = (totalSum + hiddenSum / 2) / ringSum * 2 * math.pi;
+      hiddenShift = Offset(math.cos(mid), math.sin(mid)) * 9;
+    }
     if (totalSum <= 0) {
       sections.clear();
       // Nothing in this period: the ring is the account's colour and the
@@ -4821,9 +4905,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                           final category = _pieCategoryAt(
                               details.localPosition,
                               const Size.square(220),
-                              categoryTotals,
+                              totalSum > 0 ? ringTotals : categoryTotals,
                               selectedCategory);
-                          if (category == null) return;
+                          if (category == null ||
+                              category.startsWith(_hiddenSlicePrefix)) {
+                            return;
+                          }
                           final focusedCategoryAtPointerDown =
                               _focusedCategoryAtPointerDown;
                           _focusedCategoryAtPointerDown = null;
@@ -4849,6 +4936,26 @@ class _DashboardScreenState extends State<DashboardScreen>
                           curve: Curves.easeInOutCubic,
                         ),
                       ),
+                      if (hiddenSections.isNotEmpty)
+                        IgnorePointer(
+                          child: TweenAnimationBuilder<Offset>(
+                            tween: Tween(end: hiddenShift),
+                            duration: const Duration(milliseconds: 360),
+                            curve: Curves.easeInOutCubic,
+                            builder: (context, shift, child) =>
+                                Transform.translate(offset: shift, child: child),
+                            child: PieChart(
+                              PieChartData(
+                                sectionsSpace: 2,
+                                centerSpaceRadius: 54,
+                                sections: hiddenSections,
+                                pieTouchData: PieTouchData(enabled: false),
+                              ),
+                              duration: const Duration(milliseconds: 360),
+                              curve: Curves.easeInOutCubic,
+                            ),
+                          ),
+                        ),
                       IgnorePointer(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 220),
@@ -4887,6 +4994,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       ],
     );
   }
+
+  /// Marks the ring keys of hidden pieces, which no category name starts with.
+  static const _hiddenSlicePrefix = '\u0000hidden:';
 
   /// Which slice of the 220 x 220 pie lies under [pos], or null for the
   /// hole and the corners. Slices start at 3 o'clock and run clockwise,
@@ -5368,6 +5478,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               .where((tx) =>
                   tx.paymentMethod == paymentScope && !tx.hiddenFromDashboard)
               .toList();
+      _cachedHiddenAccountTransactions = allTransactions
+          .where((tx) =>
+              tx.hiddenFromDashboard &&
+              (paymentScope == null || tx.paymentMethod == paymentScope))
+          .toList();
     }
     final accountTransactions = _cachedAccountTransactions;
 
@@ -5421,8 +5536,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       final shown = _cachedVisibleTransactions
           .where((tx) => !tx.hiddenFromDashboard)
           .toList();
+      final hidden = _cachedVisibleTransactions
+          .where((tx) => tx.hiddenFromDashboard)
+          .toList();
       if (_groupType == 'none' || shown.isEmpty) {
         _cachedFilteredScopeTransactions = shown;
+        _cachedHiddenScopeTransactions = _groupType == 'none' ? hidden : [];
         _totalsCaption = T.get('totalsAll');
       } else {
         var latest = shown.first;
@@ -5432,6 +5551,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         final key = _query.groupKey(latest);
         _cachedFilteredScopeTransactions =
             shown.where((tx) => _query.groupKey(tx) == key).toList();
+        _cachedHiddenScopeTransactions =
+            hidden.where((tx) => _query.groupKey(tx) == key).toList();
         _totalsCaption = _query.groupHeader(key);
       }
     }
@@ -5513,6 +5634,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ? selectedTransactions
                         : accountTransactions,
                     chartTransactions: filteredForStats,
+                    hiddenChartTransactions: isSelecting
+                        ? const []
+                        : paymentScope == null
+                            ? _cachedHiddenScopeTransactions
+                                .where((tx) => tx.category != 'transfer')
+                                .toList()
+                            : _cachedHiddenScopeTransactions,
+                    hiddenAccountTransactions: isSelecting
+                        ? const []
+                        : _cachedHiddenAccountTransactions,
                     income: totalIncome,
                     expense: totalExpense,
                     selectedNet: isSelecting ? selectedNet : 0,
