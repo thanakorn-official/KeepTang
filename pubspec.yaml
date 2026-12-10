@@ -20,10 +20,7 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
   shared_preferences: ^2.5.5
-  csv: ^6.0.0
   path_provider: ^2.1.5
-  share_plus: ^13.3.1
-  pdf: ^3.11.1
   image_picker: ^1.2.4
   google_mlkit_text_recognition: ^0.17.1
   photo_manager: ^3.12.0

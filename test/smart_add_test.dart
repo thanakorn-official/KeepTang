@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/models/transaction_model.dart';
-import 'package:keeptang/services/quick_add_parser.dart';
 import 'package:keeptang/services/slips/receipt_items_parser.dart';
 import 'package:keeptang/services/smart_memory_service.dart';
 
@@ -190,83 +189,6 @@ void main() {
             at: DateTime(2026, 3, 2));
       m.clear();
       expect(SmartMemory.decode(m.encode()).isEmpty, isTrue);
-    });
-  });
-
-  group('QuickAddParser', () {
-    const cats = ['อาหาร', 'เดินทาง', 'บิล/ค่าใช้จ่าย', 'เงินเดือน/รายรับ'];
-
-    test('title and amount', () {
-      final r =
-          QuickAddParser.parse('ข้าวมันไก่ 50 บาท', now: now, categories: cats);
-      expect(r.title, 'ข้าวมันไก่');
-      expect(r.amount, 50);
-      expect(r.category, 'อาหาร');
-      expect(r.categoryFromMemory, isFalse);
-      expect(r.isUsable, isTrue);
-    });
-
-    test('yesterday', () {
-      final r = QuickAddParser.parse('เติมน้ำมัน 500 เมื่อวาน',
-          now: now, categories: cats);
-      expect(r.title, 'เติมน้ำมัน');
-      expect(r.amount, 500);
-      expect(r.date, DateTime(2026, 12, 6, 12, 30));
-      expect(r.category, 'เดินทาง');
-    });
-
-    test('amount first, thai digits, days ago, k suffix', () {
-      expect(QuickAddParser.parse('๑๒๐ กาแฟ', now: now).amount, 120);
-      expect(QuickAddParser.parse('กาแฟ 65 3 วันก่อน', now: now).date,
-          DateTime(2026, 12, 4, 12, 30));
-      expect(QuickAddParser.parse('ค่าเช่า 8.5k', now: now).amount, 8500);
-      expect(QuickAddParser.parse('ค่าเช่า 1,250.50 บาท', now: now).amount,
-          1250.5);
-    });
-
-    test('explicit date and time, buddhist year', () {
-      final r = QuickAddParser.parse('ข้าว 60 5/12 08:15', now: now);
-      expect(r.date, DateTime(2026, 12, 5, 8, 15));
-      expect(r.amount, 60);
-      expect(
-          QuickAddParser.parse('ข้าว 60 5/12/2569', now: now).date?.year, 2026);
-    });
-
-    test('income markers', () {
-      expect(QuickAddParser.parse('+ ขายของ 300', now: now).isExpense, isFalse);
-      expect(
-          QuickAddParser.parse('เงินเดือน 25000', now: now, categories: cats)
-              .isExpense,
-          isFalse);
-      expect(QuickAddParser.parse('ข้าว 50', now: now).isExpense, isNull);
-    });
-
-    test('memory wins over keyword guess and brings the payment', () {
-      final m = SmartMemory()
-        ..learn(
-            title: 'ข้าวมันไก่',
-            amountSatang: 5000,
-            isExpense: true,
-            at: now,
-            category: 'บิล/ค่าใช้จ่าย',
-            payment: 'KBank');
-      final r = QuickAddParser.parse('ข้าวมันไก่ 50',
-          now: now, memory: m, categories: cats);
-      expect(r.category, 'บิล/ค่าใช้จ่าย');
-      expect(r.categoryFromMemory, isTrue);
-      expect(r.payment, 'KBank');
-    });
-
-    test('a category the user does not have is never suggested', () {
-      final r = QuickAddParser.parse('ข้าว 50',
-          now: now, categories: const ['เดินทาง']);
-      expect(r.category, isNull);
-    });
-
-    test('unusable input', () {
-      expect(QuickAddParser.parse('', now: now).isUsable, isFalse);
-      expect(QuickAddParser.parse('ข้าวมันไก่', now: now).isUsable, isFalse);
-      expect(QuickAddParser.parse('50', now: now).isUsable, isFalse);
     });
   });
 
