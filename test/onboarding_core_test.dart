@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/models/payment_account.dart';
 import 'package:keeptang/services/balance_calculator.dart';
-import 'package:keeptang/services/duplicate_detector.dart';
-import 'package:keeptang/services/slip_import_planner.dart';
-import 'package:keeptang/services/slip_ocr_parser.dart';
-import 'package:keeptang/services/slip_party_extractor.dart';
+import 'package:keeptang/services/slips/duplicate_detector.dart';
+import 'package:keeptang/services/slips/slip_import_planner.dart';
+import 'package:keeptang/services/slips/slip_ocr_parser.dart';
+import 'package:keeptang/services/slips/slip_party_extractor.dart';
 import 'package:keeptang/utils/money.dart';
 
 PaymentAccount acct(String id, String name, String? bank, {String? suffix}) =>

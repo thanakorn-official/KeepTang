@@ -1,6 +1,6 @@
-import 'package:keeptang/services/slip_import_planner.dart';
-import 'package:keeptang/services/slip_ocr_parser.dart';
-import 'package:keeptang/services/slip_party_extractor.dart';
+import 'package:keeptang/services/slips/slip_import_planner.dart';
+import 'package:keeptang/services/slips/slip_ocr_parser.dart';
+import 'package:keeptang/services/slips/slip_party_extractor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Text transcribed from the sample slips in assets/slip (one layout per

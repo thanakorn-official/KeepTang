@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../utils/l10n.dart';
-import '../widgets/scramble_text.dart';
+import 'scramble_text.dart';
 
 /// Opens the original slip image full screen (pinch to zoom).
 Future<void> showSlipViewer(BuildContext context, String path, {String? bank}) {

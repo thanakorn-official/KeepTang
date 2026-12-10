@@ -11,7 +11,7 @@ import '../services/guest_service.dart';
 import '../main.dart' show languageNotifier;
 import '../services/onboarding_service.dart';
 import '../services/payment_chart_data.dart';
-import '../services/slip_inbox_service.dart';
+import '../services/slips/slip_inbox_service.dart';
 import '../utils/l10n.dart';
 import 'account_screen.dart';
 import 'dashboard_screen.dart';

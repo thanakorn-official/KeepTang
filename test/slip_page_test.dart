@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/main.dart';
-import 'package:keeptang/onboarding/slip_import_screen.dart';
+import 'package:keeptang/screens/slip_import_screen.dart';
 
 void main() {
   testWidgets('the slip page opens on three big, labelled steps',

@@ -73,6 +73,10 @@ credentials/
 *.provisionprofile
 *.crt
 
+# Python helper scripts
+__pycache__/
+*.pyc
+
 # Node tooling (for web tooling, if added later)
 node_modules/
 npm-debug.log*

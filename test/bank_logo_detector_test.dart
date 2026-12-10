@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeptang/services/bank_logo_detector.dart';
+import 'package:keeptang/services/slips/bank_logo_detector.dart';
 
 /// Runs the real decode + matching on the sample slips in assets/slip.
 void main() {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/models/transaction_model.dart';
-import 'package:keeptang/services/slip_inbox_service.dart';
-import 'package:keeptang/services/slip_ocr_parser.dart';
+import 'package:keeptang/services/slips/slip_inbox_service.dart';
+import 'package:keeptang/services/slips/slip_ocr_parser.dart';
 
 void main() {
   group('SlipOcrParser', () {

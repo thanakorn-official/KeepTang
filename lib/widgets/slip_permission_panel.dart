@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import '../services/slip_reader_service.dart';
+import '../services/slips/slip_reader_service.dart';
 import '../utils/l10n.dart';
-import '../widgets/scramble_text.dart';
+import 'scramble_text.dart';
 
 const slipPermissionOption = PermissionRequestOption(
   androidPermission: AndroidPermission(

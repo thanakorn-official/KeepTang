@@ -4,7 +4,7 @@
 //   dart run tool/slip_bench.dart <dir with "K PLUS__<ref>.<ext>.txt" files>
 import 'dart:io';
 
-import '../lib/services/slip_ocr_parser.dart';
+import '../lib/services/slips/slip_ocr_parser.dart';
 
 void main(List<String> args) {
   if (args.isNotEmpty && args.first == '--dates') return datesMain(args[1]);

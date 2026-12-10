@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/main.dart';
 import 'package:keeptang/screens/account_screen.dart';
-import 'package:keeptang/services/slip_inbox_service.dart';
+import 'package:keeptang/services/slips/slip_inbox_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

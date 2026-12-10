@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeptang/services/slip_ocr_parser.dart';
+import 'package:keeptang/services/slips/slip_ocr_parser.dart';
 
 void main() {
   test('prefers a transaction memo to the quoted merchant and payee', () {

@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../utils/money.dart';
 import 'account_service.dart';
-import 'duplicate_detector.dart';
+import 'slips/duplicate_detector.dart';
 import 'guest_service.dart';
 
 typedef TxMap = Map<String, Map<String, dynamic>>;

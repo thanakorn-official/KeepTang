@@ -4,7 +4,7 @@ import '../../widgets/pattern_background.dart';
 import '../../utils/l10n.dart';
 import '../onboarding_state.dart';
 import '../onboarding_widgets.dart';
-import '../slip_permission_panel.dart';
+import '../../widgets/slip_permission_panel.dart';
 import '../../widgets/scramble_text.dart';
 
 class SlipsStep extends StatelessWidget {

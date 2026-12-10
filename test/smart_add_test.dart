@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/models/transaction_model.dart';
 import 'package:keeptang/services/quick_add_parser.dart';
-import 'package:keeptang/services/receipt_items_parser.dart';
+import 'package:keeptang/services/slips/receipt_items_parser.dart';
 import 'package:keeptang/services/smart_memory_service.dart';
 
 void main() {

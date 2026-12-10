@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../main.dart' show languageNotifier;
-import '../onboarding/slip_preview.dart';
-import '../services/receipt_items_parser.dart';
+import '../widgets/slip_preview.dart';
+import '../services/slips/receipt_items_parser.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';

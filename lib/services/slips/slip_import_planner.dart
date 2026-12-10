@@ -1,5 +1,5 @@
-import '../models/payment_account.dart';
-import '../utils/money.dart';
+import '../../models/payment_account.dart';
+import '../../utils/money.dart';
 import 'duplicate_detector.dart';
 import 'slip_ocr_parser.dart';
 import 'slip_party_extractor.dart';

@@ -13,10 +13,10 @@ The Guest/Account is created only after setup is reviewed. Slip transactions con
 | Rules / state | `onboarding/onboarding_state.dart`, `onboarding/onboarding_config.dart` (headline/subtitle keys, brand colour, default categories) |
 | Host + side effects | `onboarding/onboarding_flow.dart` |
 | Steps | `onboarding/steps/*`, `onboarding/onboarding_widgets.dart` |
-| Slips | `onboarding/slip_import_screen.dart`, `slip_permission_panel.dart`, `services/slip_reader_service.dart`, `slip_import_planner.dart`, `slip_party_extractor.dart`, `duplicate_detector.dart` |
+| Slips | `screens/slip_import_screen.dart`, `widgets/slip_permission_panel.dart`, `services/slips/` (`slip_reader_service.dart`, `slip_import_planner.dart`, `slip_party_extractor.dart`, `duplicate_detector.dart`) |
 | Money / balances | `utils/money.dart` (integer satang), `models/payment_account.dart`, `services/payment_account_store.dart`, `balance_calculator.dart` |
 | Migration | `services/guest_migration_service.dart`, `screens/guest_upgrade_screen.dart` |
-| Settings | `onboarding/payment_accounts_screen.dart`, `slip_settings_screen.dart` (new tiles in `settings_screen.dart`) |
+| Settings | `screens/payment_accounts_screen.dart`, `screens/slip_settings_screen.dart` (new tiles in `settings_screen.dart`) |
 
 ## Data compatibility
 The dashboard stores categories and payments as name lists and references them by name. Onboarding writes those same keys (`app_categories_list`, `app_payments_list`, icon/colour maps) and adds: `app_payment_accounts_v2`, `app_balance_ledger_v2`, `app_category_kinds` (income/expense). Money in the new layer is integer satang; stored transactions keep their existing `double` baht format and are converted at the boundary.

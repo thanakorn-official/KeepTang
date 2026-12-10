@@ -8,7 +8,7 @@ import '../onboarding_config.dart';
 import '../onboarding_state.dart';
 import '../account_donut.dart';
 import '../onboarding_widgets.dart';
-import '../slip_preview.dart';
+import '../../widgets/slip_preview.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/scramble_text.dart';
 
