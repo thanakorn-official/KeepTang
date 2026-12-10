@@ -3852,112 +3852,152 @@ class _DashboardScreenState extends State<DashboardScreen>
     });
   }
 
-  Widget _buildSelectionBar(String selectedNetLabel) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface,
-      elevation: 3,
+  /// The action bar shown at the bottom while entries are picked. It sits
+  /// below the page instead of inside it, so picking an entry never moves
+  /// the list under the finger; every action is labelled, and the net of
+  /// the picked entries is shown in full.
+  Widget _buildSelectionBar() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final count = _selectedTransactionIds.length;
+    final net = _selectedTransactionIds
+        .map((id) => _cachedTransactionsById[id])
+        .whereType<TransactionModel>()
+        .fold<double>(
+            0, (t, tx) => t + (tx.isExpense ? -tx.amount : tx.amount));
+    final netColor = net < 0
+        ? const Color(0xFFE5484D)
+        : net > 0
+            ? const Color(0xFF1FA463)
+            : colors.onSurfaceVariant;
+    final netLabel = NumberFormat.currency(
+      locale: languageNotifier.value == 'th' ? 'th' : 'en',
+      symbol: '฿',
+      decimalDigits: 2,
+    ).format(net);
+    final allSelected = _allVisibleSelected;
+    return SafeArea(
+      top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(6, 6, 12, 12),
         decoration: BoxDecoration(
-          color: colors.primaryContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colors.primary.withValues(alpha: .12),
-          ),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: colors.primary.withValues(alpha: .12),
-              child: Icon(
-                Icons.checklist_rounded,
-                color: colors.primary,
-                size: 21,
-              ),
+          color: colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(26),
+          border:
+              Border.all(color: colors.outlineVariant.withValues(alpha: .5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .28),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_selectedTransactionIds.length} ${T.get('selectedTransactions')}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.w800,
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: T.get('cancel'),
+                  onPressed: _clearTransactionSelection,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                const SizedBox(width: 2),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 160),
+                        child: Text(
+                          '$count ${T.get('selectedTransactions')}',
+                          key: ValueKey<int>(count),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                              text: '${T.get('selectedNet')}  ',
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                            TextSpan(
+                              text: netLabel,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: netColor,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ]),
+                          maxLines: 1,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    '${T.get('selectedNet')}: $selectedNetLabel',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onPrimaryContainer.withValues(
-                            alpha: .78,
-                          ),
-                        ),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _toggleSelectAllVisible,
+                  icon: Icon(
+                    allSelected
+                        ? Icons.remove_done_rounded
+                        : Icons.done_all_rounded,
+                    size: 18,
+                  ),
+                  label: Text(T.get(allSelected ? 'clearAll' : 'selectAll')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: _showBulkEditSheet,
+                      icon: const Icon(Icons.edit_rounded, size: 20),
+                      label: Text(T.get('editSelected'),
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: const Color(0xFFE5484D),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: _deleteSelectedTransactions,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      label: Text('${T.get('delete')} $count',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                 ],
               ),
-            ),
-            IconButton(
-              style: IconButton.styleFrom(
-                foregroundColor: colors.primary,
-                backgroundColor: colors.surface.withValues(alpha: .75),
-                minimumSize: const Size.square(40),
-                maximumSize: const Size.square(40),
-                padding: EdgeInsets.zero,
-              ),
-              tooltip: T.get(_allVisibleSelected ? 'clearAll' : 'selectAll'),
-              onPressed: _toggleSelectAllVisible,
-              icon: Icon(_allVisibleSelected
-                  ? Icons.deselect_rounded
-                  : Icons.select_all_rounded),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              style: IconButton.styleFrom(
-                foregroundColor: colors.primary,
-                backgroundColor: colors.surface.withValues(alpha: .75),
-                minimumSize: const Size.square(40),
-                maximumSize: const Size.square(40),
-                padding: EdgeInsets.zero,
-              ),
-              tooltip: T.get('editSelected'),
-              onPressed: _showBulkEditSheet,
-              icon: const Icon(Icons.edit_note_rounded),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              style: IconButton.styleFrom(
-                foregroundColor: colors.error,
-                backgroundColor: colors.error.withValues(alpha: .12),
-                minimumSize: const Size.square(40),
-                maximumSize: const Size.square(40),
-                padding: EdgeInsets.zero,
-              ),
-              tooltip: T.get('delete'),
-              onPressed: _deleteSelectedTransactions,
-              icon: const Icon(Icons.delete_sweep_rounded),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              style: IconButton.styleFrom(
-                foregroundColor: colors.onSurfaceVariant,
-                backgroundColor: colors.surface.withValues(alpha: .75),
-                minimumSize: const Size.square(40),
-                maximumSize: const Size.square(40),
-                padding: EdgeInsets.zero,
-              ),
-              tooltip: T.get('cancel'),
-              onPressed: _clearTransactionSelection,
-              icon: const Icon(Icons.close_rounded),
             ),
           ],
         ),
@@ -4955,7 +4995,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                             duration: const Duration(milliseconds: 360),
                             curve: Curves.easeInOutCubic,
                             builder: (context, shift, child) =>
-                                Transform.translate(offset: shift, child: child),
+                                Transform.translate(
+                                    offset: shift, child: child),
                             child: PieChart(
                               PieChartData(
                                 sectionsSpace: 2,
@@ -5286,9 +5327,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       BuildContext context, TransactionModel tx,
       {required bool hidden}) async {
     try {
-      await _transactionsCollection
-          .doc(tx.id)
-          .update({
+      await _transactionsCollection.doc(tx.id).update({
         'hiddenFromDashboard': hidden,
         // When it was hidden decides whether the account's typed balance
         // already left it out (see BalanceFillService).
@@ -5695,12 +5734,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     // Keep the full filtered list visible during selection so more rows can be
     // tapped and added; only the dashboard totals are based on selected rows.
     final listItems = _cachedVisibleListItems;
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    final selectedNetLabel = NumberFormat.currency(
-      locale: locale,
-      symbol: '฿',
-      decimalDigits: 2,
-    ).format(selectedNet);
 
     return CustomScrollView(
       controller: _dashboardScrollController,
@@ -5717,17 +5750,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               trailing: paymentSelector,
               paymentScope: paymentScope),
         )),
-        if (isSelecting)
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _PinnedSelectionHeader(
-              height: 76 + topInset,
-              child: Padding(
-                padding: EdgeInsets.only(top: topInset),
-                child: _buildSelectionBar(selectedNetLabel),
-              ),
-            ),
-          ),
         SliverToBoxAdapter(
           child: Column(
             children: [
@@ -6333,71 +6355,77 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ],
                   ),
                 ),
-                floatingActionButton: ValueListenableBuilder<bool>(
-                  valueListenable: _chromeHidden,
-                  builder: (context, hidden, _) => IgnorePointer(
-                    ignoring: hidden,
-                    child: AnimatedSlide(
-                      offset: hidden ? const Offset(0, 1.3) : Offset.zero,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOutCubic,
-                      child: AnimatedOpacity(
-                        opacity: hidden ? 0 : 1,
-                        duration: const Duration(milliseconds: 180),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            FloatingActionButton(
-                              key: _tourSlipKey,
-                              heroTag: 'addFromSlipFab',
-                              tooltip: T.get('scanSlip'),
-                              onPressed: _openSlipPage,
-                              child: const Icon(Icons.document_scanner_rounded),
-                            ),
-                            const SizedBox(height: 12),
-                            FloatingActionButton(
-                              key: _tourAddKey,
-                              heroTag: 'addTransactionFab',
-                              onPressed: () =>
-                                  _showAddTransactionSheet(context),
-                              child: const Icon(Icons.add_rounded),
-                            ),
-                            if (_undoTransaction != null) ...[
-                              const SizedBox(height: 10),
-                              _buildUndoNotice(_undoTransaction!),
-                            ],
-                          ],
-                        ),
-                      ),
+                bottomNavigationBar: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => SizeTransition(
+                    sizeFactor: animation,
+                    alignment: Alignment.topCenter,
+                    child: SlideTransition(
+                      position:
+                          Tween(begin: const Offset(0, .4), end: Offset.zero)
+                              .animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
                     ),
                   ),
+                  child: _selectedTransactionIds.isEmpty
+                      ? const SizedBox.shrink(key: ValueKey('no-selection'))
+                      : KeyedSubtree(
+                          key: const ValueKey('selection'),
+                          child: _buildSelectionBar(),
+                        ),
+                ),
+                floatingActionButton: ValueListenableBuilder<bool>(
+                  valueListenable: _chromeHidden,
+                  // While entries are picked the action bar takes their
+                  // place, so the add buttons step aside.
+                  builder: (context, chromeHidden, _) {
+                    final hidden =
+                        chromeHidden || _selectedTransactionIds.isNotEmpty;
+                    return IgnorePointer(
+                      ignoring: hidden,
+                      child: AnimatedSlide(
+                        offset: hidden ? const Offset(0, 1.3) : Offset.zero,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeInOutCubic,
+                        child: AnimatedOpacity(
+                          opacity: hidden ? 0 : 1,
+                          duration: const Duration(milliseconds: 180),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              FloatingActionButton(
+                                key: _tourSlipKey,
+                                heroTag: 'addFromSlipFab',
+                                tooltip: T.get('scanSlip'),
+                                onPressed: _openSlipPage,
+                                child:
+                                    const Icon(Icons.document_scanner_rounded),
+                              ),
+                              const SizedBox(height: 12),
+                              FloatingActionButton(
+                                key: _tourAddKey,
+                                heroTag: 'addTransactionFab',
+                                onPressed: () =>
+                                    _showAddTransactionSheet(context),
+                                child: const Icon(Icons.add_rounded),
+                              ),
+                              if (_undoTransaction != null) ...[
+                                const SizedBox(height: 10),
+                                _buildUndoNotice(_undoTransaction!),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               )),
         );
       },
     );
   }
-}
-
-class _PinnedSelectionHeader extends SliverPersistentHeaderDelegate {
-  const _PinnedSelectionHeader({required this.height, required this.child});
-
-  final double height;
-  final Widget child;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(
-          BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      child;
-
-  @override
-  bool shouldRebuild(covariant _PinnedSelectionHeader oldDelegate) =>
-      oldDelegate.child != child || oldDelegate.height != height;
 }
