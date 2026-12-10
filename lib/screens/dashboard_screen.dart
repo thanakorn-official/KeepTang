@@ -5198,7 +5198,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     try {
       await _transactionsCollection
           .doc(tx.id)
-          .update({'hiddenFromDashboard': hidden});
+          .update({
+        'hiddenFromDashboard': hidden,
+        // When it was hidden decides whether the account's typed balance
+        // already left it out (see BalanceFillService).
+        'hiddenAt':
+            hidden ? DateTime.now().toIso8601String() : FieldValue.delete(),
+      });
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

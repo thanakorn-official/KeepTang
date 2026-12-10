@@ -16,6 +16,12 @@ class TransactionModel {
   final String customerName;
   final bool hiddenFromDashboard;
 
+  /// When the user hid the entry by hand (null for entries hidden before
+  /// this was recorded, and for future-dated entries hidden automatically).
+  /// An entry hidden after an account's balance was typed takes its money
+  /// out of that balance; one hidden before it was already left out of it.
+  final DateTime? hiddenAt;
+
   /// File name of the original slip kept on this device (see
   /// `SlipImageStore`); empty when the transaction did not come from a slip.
   final String slipImage;
@@ -46,6 +52,7 @@ class TransactionModel {
     String? referenceNumber,
     String? customerName,
     this.hiddenFromDashboard = false,
+    this.hiddenAt,
     this.slipImage = '',
     this.balanceFillFor = '',
     this.splitFrom = '',
@@ -73,6 +80,7 @@ class TransactionModel {
           (map['referenceNumber'] ?? map['transactionNo'])?.toString(),
       customerName: map['customerName'],
       hiddenFromDashboard: map['hiddenFromDashboard'] == true,
+      hiddenAt: DateTime.tryParse('${map['hiddenAt'] ?? ''}'),
       slipImage: map['slipImage']?.toString() ?? '',
       balanceFillFor: map['balanceFillFor']?.toString() ?? '',
       splitFrom: map['splitFrom']?.toString() ?? '',
@@ -94,6 +102,7 @@ class TransactionModel {
       ...referenceFields(referenceNumber),
       'customerName': customerName,
       'hiddenFromDashboard': hiddenFromDashboard,
+      if (hiddenAt != null) 'hiddenAt': hiddenAt!.toIso8601String(),
       if (slipImage.isNotEmpty) 'slipImage': slipImage,
       if (balanceFillFor.isNotEmpty) 'balanceFillFor': balanceFillFor,
       if (splitFrom.isNotEmpty) 'splitFrom': splitFrom,

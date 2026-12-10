@@ -20,7 +20,8 @@ void main() {
             {bool expense = true,
             String payment = 'PaoTang',
             String fillFor = '',
-            bool hidden = false}) =>
+            bool hidden = false,
+            DateTime? hiddenAt}) =>
         TransactionModel(
           id: id,
           title: id,
@@ -31,6 +32,7 @@ void main() {
           paymentMethod: payment,
           balanceFillFor: fillFor,
           hiddenFromDashboard: hidden,
+          hiddenAt: hiddenAt,
         );
     final slipAt = DateTime(2026, 12, 5, 9);
     final fillAt = slipAt.subtract(const Duration(minutes: 1));
@@ -90,10 +92,30 @@ void main() {
       );
     });
 
-    test('hiding an old entry leaves the fill alone, so the balance drops',
+    test('an entry already hidden when the balance was typed is left out',
         () {
+      // PaoTang: typed 44 with an old +100 entry hidden at the time. The
+      // fill must not turn into -100 for it.
+      expect(
+        BalanceFillService.staleFills([
+          account
+        ], [
+          tx('lunch', 100, slipAt),
+          tx('old refund', 100, DateTime(2026, 12, 4),
+              expense: false, hidden: true),
+          tx('hidden before', 30, DateTime(2026, 12, 3),
+              hidden: true, hiddenAt: now.subtract(const Duration(days: 1))),
+          rightFill,
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('hiding an old entry after the balance leaves the fill alone, so the '
+        'balance drops', () {
       final hidden = [
-        tx('lunch', 100, slipAt, hidden: true),
+        tx('lunch', 100, slipAt,
+            hidden: true, hiddenAt: now.add(const Duration(hours: 1))),
         rightFill,
       ];
       expect(BalanceFillService.staleFills([account], hidden), isEmpty);
@@ -104,7 +126,7 @@ void main() {
       expect(balance, 100);
     });
 
-    test('a hidden entry after the balance is not part of the balance now',
+    test('entries hidden since the balance was typed leave the balance now',
         () {
       expect(
         BalanceFillService.balanceNow(
@@ -118,9 +140,14 @@ void main() {
                 hidden: true),
             FillEntry(
                 signedSatang: -1000, at: now.add(const Duration(hours: 2))),
+            // An older lunch hidden after the balance: its 100 comes back.
+            FillEntry(
+                signedSatang: -10000,
+                at: now.subtract(const Duration(days: 1)),
+                hidden: true),
           ],
         ),
-        -1000,
+        9000,
       );
     });
   });

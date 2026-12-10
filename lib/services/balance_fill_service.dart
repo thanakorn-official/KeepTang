@@ -24,9 +24,10 @@ class FillEntry {
   /// Id of the entry this one was split off from, if any.
   final String? splitFrom;
 
-  /// Hidden from the dashboard. The fill still counts it, so hiding an
-  /// entry takes its money out of the balance instead of the fill making
-  /// up for it.
+  /// Hidden from the dashboard after the balance was typed. The fill still
+  /// counts it, so hiding takes its money out of the balance instead of the
+  /// fill making up for it. (An entry already hidden when the balance was
+  /// typed is not an entry here at all: the typed balance left it out.)
   final bool hidden;
 }
 
@@ -66,6 +67,15 @@ class BalanceFillService {
   BalanceFillService._();
 
   static String idFor(String accountId) => 'fill-$accountId';
+
+  /// Whether an entry takes part in the fill of an account whose balance
+  /// was typed at [referenceAt]: visible entries do, and so do entries
+  /// hidden after that moment; entries hidden before it do not.
+  static bool countsForFill(
+          {required bool hidden,
+          DateTime? hiddenAt,
+          required DateTime referenceAt}) =>
+      !hidden || (hiddenAt != null && hiddenAt.isAfter(referenceAt));
 
   /// Pure calculation; null when the entries already add up.
   @visibleForTesting
@@ -110,8 +120,14 @@ class BalanceFillService {
   }) {
     var later = 0;
     for (final e in entries) {
-      if (e.hidden) continue;
-      if (e.splitFrom == fillId || !e.at.isAfter(referenceAt)) continue;
+      if (e.splitFrom == fillId) continue;
+      if (e.hidden) {
+        // Hidden since the balance was typed: an older entry leaves the
+        // balance now; a later one never joined it.
+        if (!e.at.isAfter(referenceAt)) later -= e.signedSatang;
+        continue;
+      }
+      if (!e.at.isAfter(referenceAt)) continue;
       later += e.signedSatang;
     }
     return referenceSatang + later;
@@ -135,7 +151,12 @@ class BalanceFillService {
         fillId: fillId,
         entries: [
           for (final t in transactions)
-            if (t.paymentMethod == account.name && t.id != fillId)
+            if (t.paymentMethod == account.name &&
+                t.id != fillId &&
+                countsForFill(
+                    hidden: t.hiddenFromDashboard,
+                    hiddenAt: t.hiddenAt,
+                    referenceAt: account.referenceAt))
               FillEntry(
                 signedSatang: t.isExpense
                     ? -Money.fromBaht(t.amount)
@@ -236,6 +257,13 @@ class BalanceFillService {
         continue;
       }
       if (d['deletedAt'] != null) continue;
+      final hidden = d['hiddenFromDashboard'] == true;
+      if (!countsForFill(
+          hidden: hidden,
+          hiddenAt: DateTime.tryParse('${d['hiddenAt'] ?? ''}'),
+          referenceAt: account.referenceAt)) {
+        continue;
+      }
       final amount = d['amount'];
       final at = DateTime.tryParse('${d['date']}');
       if (amount is! num || at == null) continue;
@@ -245,7 +273,7 @@ class BalanceFillService {
         signedSatang: expense ? -satang : satang,
         at: at,
         splitFrom: d['splitFrom']?.toString(),
-        hidden: d['hiddenFromDashboard'] == true,
+        hidden: hidden,
       ));
     }
     final p = plan(
