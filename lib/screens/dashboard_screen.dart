@@ -2191,8 +2191,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// One total under the pie. Tapping it narrows the pie to that side
-  /// (income or expense); the chosen total fills in, the other one fades.
+  /// One total under the pie. Tapping it narrows the pie and the list to
+  /// that side (income or expense); the chosen total fills in, the other
+  /// one fades. Tapping it again shows both.
   Widget _buildSummaryItem(
       String title, double amount, Color color, IconData icon,
       {required bool expense}) {
@@ -5491,6 +5492,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final paymentKey = _selectedPayments.toList()..sort();
     final visibleKey = jsonEncode([
       paymentScope,
+      _pieShowsExpense,
       _sortOrder,
       _groupType,
       typeKey,
@@ -5529,7 +5531,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       _cachedVisibleKey = visibleKey;
       _cachedVisibleTransactions =
           _filterAndSort(allTransactions, paymentScope: paymentScope);
-      _cachedVisibleListItems = _buildListItems(_cachedVisibleTransactions);
+      // A tapped income or expense total also narrows the list to the
+      // entries that total counts (transfers leave the all-accounts total).
+      final side = _pieShowsExpense;
+      _cachedVisibleListItems = _buildListItems(side == null
+          ? _cachedVisibleTransactions
+          : _cachedVisibleTransactions
+              .where((tx) =>
+                  tx.isExpense == side &&
+                  (paymentScope != null || tx.category != 'transfer'))
+              .toList());
       // The totals follow the list's filters and its grouping: not grouped =
       // everything in the list; grouped = the latest group (day, week, month
       // or year) of it. Entries hidden from the dashboard are not counted.
