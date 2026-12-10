@@ -5,7 +5,7 @@ import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -134,6 +134,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   String? _selectedChartCategory;
+  DateTime? _lastBackPress;
+  // transferId -> the accounts of its legs, for naming a transfer's slice
+  // after the other account.
+  Map<String, List<String>> _transferLegs = {};
+  List<TransactionModel>? _transferLegsSource;
   String? _focusedCategoryAtPointerDown;
 
   /// Which side the pie shows, picked by tapping the green (income) or red
@@ -4540,10 +4545,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         : (showsExpense ? _expenseColor : _incomeColor);
     // The main page charts every account; a single account charts its
     // categories.
-    Color colorOf(String key) =>
-        byAccount ? _paymentColorOf(key) : _colorOf(key);
-    IconData iconOf(String key) =>
-        byAccount ? _paymentIconOf(key) : _iconOf(key);
+    Color colorOf(String key) => byAccount
+        ? _paymentColorOf(key)
+        : key.startsWith(_accountSlicePrefix)
+            ? _paymentColorOf(_sliceLabel(key))
+            : _colorOf(key);
+    IconData iconOf(String key) => byAccount
+        ? _paymentIconOf(key)
+        : key.startsWith(_accountSlicePrefix)
+            ? _paymentIconOf(_sliceLabel(key))
+            : _iconOf(key);
     // Main page: every account at its current balance (a negative balance
     // is drawn at its size, and shown with its sign).
     final Map<String, double> signedBalances = {};
@@ -4568,8 +4579,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
     } else {
       for (final tx in transactions) {
-        categoryTotals[tx.category] =
-            (categoryTotals[tx.category] ?? 0.0) + tx.amount;
+        final key = _sliceKeyOf(tx);
+        categoryTotals[key] = (categoryTotals[key] ?? 0.0) + tx.amount;
       }
     }
     // Hidden entries: one faded piece per account (main page) or per
@@ -4586,8 +4597,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
     } else {
       for (final tx in hiddenTransactions) {
-        hiddenTotals[tx.category] =
-            (hiddenTotals[tx.category] ?? 0.0) + tx.amount;
+        final key = _sliceKeyOf(tx);
+        hiddenTotals[key] = (hiddenTotals[key] ?? 0.0) + tx.amount;
       }
       hiddenTotals.removeWhere((_, v) => v <= 0);
     }
@@ -4857,7 +4868,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       size: 16, color: colorOf(selectedCategory)),
                   const SizedBox(height: 2),
                   Text(
-                    selectedCategory,
+                    _sliceLabel(selectedCategory),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -4998,6 +5009,85 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// Marks the ring keys of hidden pieces, which no category name starts with.
   static const _hiddenSlicePrefix = '\u0000hidden:';
+
+  /// Marks a slice of one account's pie that holds its transfers with
+  /// another of the user's accounts (named and coloured after that account).
+  static const _accountSlicePrefix = '\u0001account:';
+
+  /// The other account of a transfer leg, or null when it is not known.
+  String? _transferCounterpart(TransactionModel tx) {
+    if (tx.transferId.isEmpty) {
+      // Older transfers have no link to their other leg; their title names
+      // the other account ("รับโอนจาก Make"). The longest name wins, so
+      // "KBank Plus" is not read as "KBank".
+      final names = _paymentIcons.keys
+          .where((name) => name.isNotEmpty && name != tx.paymentMethod)
+          .toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      for (final name in names) {
+        if (tx.title.contains(name)) return name;
+      }
+      return null;
+    }
+    final source = _cachedAvailableTransactions;
+    if (!identical(_transferLegsSource, source)) {
+      _transferLegsSource = source;
+      _transferLegs = {};
+      for (final t in source) {
+        if (t.transferId.isEmpty) continue;
+        _transferLegs.putIfAbsent(t.transferId, () => []).add(t.paymentMethod);
+      }
+    }
+    final legs = _transferLegs[tx.transferId] ?? const [];
+    for (final name in legs) {
+      if (name != tx.paymentMethod) return name;
+    }
+    return null;
+  }
+
+  /// The slice an entry belongs to on one account's pie: its category, or
+  /// for a transfer the other account.
+  String _sliceKeyOf(TransactionModel tx) {
+    if (tx.category == 'transfer') {
+      final other = _transferCounterpart(tx);
+      if (other != null) return '$_accountSlicePrefix$other';
+    }
+    return tx.category;
+  }
+
+  String _sliceLabel(String key) => key.startsWith(_accountSlicePrefix)
+      ? key.substring(_accountSlicePrefix.length)
+      : key;
+
+  Future<void> _handleBack() async {
+    // Picking entries: back ends the picking first.
+    if (_selectedTransactionIds.isNotEmpty) {
+      setState(_selectedTransactionIds.clear);
+      return;
+    }
+    final scroll = _dashboardScrollController;
+    if (scroll.hasClients && scroll.offset > 0) {
+      _lastBackPress = null;
+      await scroll.animateTo(0,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBackPress;
+    if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      await SystemNavigator.pop();
+      return;
+    }
+    _lastBackPress = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(T.get('pressBackAgainToExit')),
+        duration: const Duration(seconds: 2),
+      ));
+  }
 
   /// Which slice of the 220 x 220 pie lies under [pos], or null for the
   /// hole and the corners. Slices start at 3 o'clock and run clockwise,
@@ -6058,6 +6148,18 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Back: first to the top of the page, then once more (within two
+    // seconds of the hint) to leave the app.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: languageNotifier,
       builder: (context, currentLang, child) {

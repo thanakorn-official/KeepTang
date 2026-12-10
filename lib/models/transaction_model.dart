@@ -33,6 +33,9 @@ class TransactionModel {
   /// Id of the entry this one was split off from.
   final String splitFrom;
 
+  /// Shared by the two legs of a transfer between the user's accounts.
+  final String transferId;
+
   bool get isBalanceFill => balanceFillFor.isNotEmpty;
 
   TransactionModel({
@@ -56,6 +59,7 @@ class TransactionModel {
     this.slipImage = '',
     this.balanceFillFor = '',
     this.splitFrom = '',
+    this.transferId = '',
   })  : vatAmount = vatAmount ?? amount - (amount / 1.07),
         invoiceNo = invoiceNo ?? id,
         referenceNumber = (referenceNumber ?? transactionNo).trim(),
@@ -84,6 +88,7 @@ class TransactionModel {
       slipImage: map['slipImage']?.toString() ?? '',
       balanceFillFor: map['balanceFillFor']?.toString() ?? '',
       splitFrom: map['splitFrom']?.toString() ?? '',
+      transferId: map['transferId']?.toString() ?? '',
     );
   }
 
@@ -106,6 +111,7 @@ class TransactionModel {
       if (slipImage.isNotEmpty) 'slipImage': slipImage,
       if (balanceFillFor.isNotEmpty) 'balanceFillFor': balanceFillFor,
       if (splitFrom.isNotEmpty) 'splitFrom': splitFrom,
+      if (transferId.isNotEmpty) 'transferId': transferId,
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
     };
   }
