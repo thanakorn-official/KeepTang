@@ -4,8 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/services/slips/bank_logo_detector.dart';
 
 /// Runs the real decode + matching on the sample slips in assets/slip.
+///
+/// The samples are real people's slips, so they never go into git: where
+/// they are missing (a fresh clone, the GitHub release build) these tests
+/// are skipped instead of failing.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final noSamples = !Directory('assets/slip').existsSync();
 
   const truth = {
     'K PLUS': 'KBank',
@@ -56,7 +61,7 @@ void main() {
       expect(correct / total, greaterThan(app == 'Krungthai NEXT' ? 0.6 : 0.9),
           reason: app);
     }
-  }, timeout: const Timeout(Duration(minutes: 10)));
+  }, skip: noSamples, timeout: const Timeout(Duration(minutes: 10)));
 
   testWidgets('never names a bank for logos it does not know', (tester) async {
     final r = await run(tester, unnamed);
@@ -66,5 +71,5 @@ void main() {
     }
     final make = await run(tester, ['MAKE by KBank'], limit: 150);
     expect(make['MAKE by KBank']!.$3, lessThanOrEqualTo(3));
-  }, timeout: const Timeout(Duration(minutes: 10)));
+  }, skip: noSamples, timeout: const Timeout(Duration(minutes: 10)));
 }
