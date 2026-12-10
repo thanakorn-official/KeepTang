@@ -8,7 +8,7 @@ Only things that were run or measured are listed as verified.
 | Quick-add line | One typed line ("coffee 65 yesterday", "เติมน้ำมัน 500 เมื่อวาน") fills title, amount, date/time, income/expense, category and payment | `lib/services/quick_add_parser.dart` |
 | Smart memory | Learns title → category, payment, usual price, weekday/time habits and recurring rhythm from saved transactions. Stored per user, apart from transactions, synced with settings | `lib/services/smart_memory_service.dart` |
 | Suggestions | Title suggestions, shortcut chips from history (long-press to star), a hint when a price is far from the usual one (needs at least 3 past prices) | `lib/screens/add_transaction_sheet.dart` |
-| Receipt items | Product lines read from a slip's text; shown as information only | `lib/services/receipt_items_parser.dart` |
+| Receipt items | Product lines read from a slip's text; shown as information only | `lib/services/slips/receipt_items_parser.dart` |
 | Duplicate warning | Asks before saving a slip whose reference already exists | add sheet |
 | Memory screen | Edit, delete (swipe), star, relearn from history, clear all | `lib/screens/smart_memory_screen.dart`, Settings |
 | Learning hooks | On add, on edit (old values are taken back out), on confirmed slip import | dashboard, slip import |

@@ -1,0 +1,7 @@
+# Inputs and build output of render.py. Screenshots stay local: check them
+# for personal data before rendering, the finished art in docs/readme is public.
+raw/
+fonts/
+out/
+edge-profile/
+card-*.html

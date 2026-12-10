@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>KeepTang banner</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { width: 1280px; height: 640px; }
+
+  .copy {
+    position: absolute;
+    left: 92px;
+    top: 0;
+    bottom: 0;
+    width: 560px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .icon {
+    width: 88px;
+    height: 88px;
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,.14),
+      0 18px 30px rgba(20,21,23,.45),
+      0 4px 8px rgba(20,21,23,.30);
+  }
+
+  .word {
+    margin-top: 30px;
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 142px;
+    line-height: 1.24;
+    letter-spacing: -.005em;
+    --drop: 8px;
+  }
+
+  .latin {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 34px;
+    line-height: 1;
+    letter-spacing: .04em;
+    color: var(--moai-2);
+    margin-top: 4px;
+  }
+
+  .tagline {
+    margin-top: 36px;
+    font-weight: 500;
+    font-size: 30px;
+    line-height: 1.4;
+    color: var(--moai);
+  }
+
+  .meta {
+    margin-top: 8px;
+    font-weight: 400;
+    font-size: 21px;
+    line-height: 1.4;
+    color: var(--moai-3);
+  }
+
+  .phone { --r: 38px; --b: 9px; --cam: 11px; --cam-top: 11px; width: 268px; }
+  .p1 { left: 706px; top: 178px; }
+  .p2 { left: 994px; top: 92px; }
+</style>
+</head>
+<body>
+  <div class="layer copy">
+    <img class="icon" src="../../assets/LogoStone.png" alt="">
+    <div><span class="cut word" data-text="เก็บตัง">เก็บตัง</span></div>
+    <div class="latin">KeepTang</div>
+    <p class="tagline">จดเงินง่าย ๆ จากสลิปที่คุณมีอยู่แล้ว</p>
+    <p class="meta">แอปรายรับรายจ่ายสำหรับ Android</p>
+  </div>
+
+  <div class="phone p1 layer"><img src="raw/dashboard.png" alt=""><i class="cam"></i></div>
+  <div class="phone p2 layer"><img src="raw/accounts.png" alt=""><i class="cam"></i></div>
+</body>
+</html>

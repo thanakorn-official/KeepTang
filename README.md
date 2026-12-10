@@ -1,125 +1,113 @@
-<div align="center">
-  <table align="center"><tr><td bgcolor="#0A665E" align="center"><img src="./assets/Logo.png" width="180" alt="KeepTang — เก็บตัง" /></td></tr></table>
-  <p><strong>บันทึกรายรับ รายจ่าย และการโอนเงินในที่เดียว</strong></p>
-  <p>ดูยอดคงเหลือ แยกบัญชีตามที่ใช้จริง และเพิ่มรายการจากสลิปได้</p>
-  <p>
-    <a href="https://github.com/thanakorn-official/KeepTang/releases/download/1.4.6/KeepTang-1.4.6.apk"><img src="https://img.shields.io/badge/Android-Download%20APK-0A665E?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="ดาวน์โหลด APK สำหรับ Android" /></a>
-    <a href="https://github.com/thanakorn-official/KeepTang/releases"><img src="https://img.shields.io/badge/GitHub-Releases-24292F?style=for-the-badge&amp;logo=github" alt="GitHub Releases" /></a>
-  </p>
-  <p>
-    <a href="#ฟังก์ชัน">ฟังก์ชัน</a> ·
-    <a href="#ภาพตัวอย่าง">ภาพตัวอย่าง</a> ·
-    <a href="#สิ่งที่ใช้">สิ่งที่ใช้</a> ·
-    <a href="#โครงสร้างโปรเจกต์">โครงสร้าง</a> ·
-    <a href="#ข้อควรระวัง">ข้อควรระวัง</a>
-  </p>
-</div>
+<p align="center">
+  <img src="docs/readme/banner.jpg" width="100%" alt="เก็บตัง (KeepTang) จดเงินง่าย ๆ จากสลิปที่คุณมีอยู่แล้ว แอปรายรับรายจ่ายสำหรับ Android">
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="docs/readme/download.png" width="300" alt="ดาวน์โหลด APK ฟรี สำหรับ Android 7.0 ขึ้นไป"></a>
+  <br>
+  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="https://img.shields.io/github/v/release/thanakorn-official/KeepTang?label=latest&color=5b5c5f&labelColor=2f3033" alt="เวอร์ชันล่าสุด"></a>
+</p>
 
-## ดาวน์โหลด APK
+โอนเงินทีไร แอปธนาคารก็บันทึกสลิปลงอัลบั้มให้ทุกครั้ง **เก็บตัง** เอาสลิปเหล่านั้นมาจดบัญชีให้คุณ เลือกรูปสลิป แอปอ่านยอดเงิน วันที่ เวลา และเลขอ้างอิง คุณตรวจแล้วกดบันทึก ยอดคงเหลือของแต่ละบัญชีก็อัปเดตทันที
 
-**เวอร์ชันที่เผยแพร่ล่าสุด: KeepTang 1.4.6 สำหรับ Android** · [ดาวน์โหลด KeepTang-1.4.6.apk](https://github.com/thanakorn-official/KeepTang/releases/download/1.4.6/KeepTang-1.4.6.apk) · [ดูทุกเวอร์ชัน](https://github.com/thanakorn-official/KeepTang/releases)
+<p align="center">
+  <img src="docs/readme/1-dashboard.jpg" width="32%" alt="หน้าหลัก: ยอดเงินทุกบัญชีและวงกลมแบ่งยอดตามบัญชี">
+  <img src="docs/readme/2-slips.jpg" width="32%" alt="หน้าสแกนสลิป: เลือกสลิปจากอัลบั้ม ถ่ายรูป หรือค้นหาสลิปทั้งหมดในเครื่อง">
+  <img src="docs/readme/3-add.jpg" width="32%" alt="หน้าเพิ่มรายการ: แอปแนะนำชื่อ ยอด และหมวดจากประวัติ">
+</p>
+<p align="center">
+  <img src="docs/readme/4-accounts.jpg" width="32%" alt="บัญชีของฉัน: แยกธนาคาร อีวอลเล็ต และเงินสด พร้อมยอดของแต่ละบัญชี">
+  <img src="docs/readme/5-history.jpg" width="32%" alt="รายการย้อนหลังแบบรายวัน พร้อมตัวกรองและช่องค้นหา">
+  <img src="docs/readme/6-categories.jpg" width="32%" alt="จัดการหมวดหมู่ เลือกไอคอนและสีเอง">
+</p>
 
-โค้ดในรีโปนี้เป็นเวอร์ชัน **1.5.0** ซึ่งมีฟังก์ชันเพิ่มรายการแบบเร็วและความจำอัจฉริยะที่ยังไม่อยู่ในไฟล์ 1.4.6 ด้านบน ดูวิธี build ได้ที่ [สร้างไฟล์ APK เอง](#สร้างไฟล์-apk-เอง)
+## ทำอะไรได้บ้าง
 
-## ฟังก์ชัน
+### อ่านสลิปให้
 
-| ฟังก์ชัน | ทำอะไรได้บ้าง |
+- เลือกรูปสลิปจากอัลบั้ม ถ่ายรูปใหม่ หรือให้แอปค้นหาสลิปทั้งหมดในเครื่องทีเดียว
+- แอปอ่านยอดเงิน วันที่ เวลา และเลขอ้างอิง จัดกลุ่มตามธนาคารหรือแอปที่ออกสลิป และแยกให้เห็นว่าใบไหนพร้อมบันทึก ใบไหนควรตรวจอีกที
+- ถ้าเลขอ้างอิงซ้ำกับรายการที่มีอยู่แล้ว แอปจะเตือนก่อนบันทึก
+- เปิดสแกนอัตโนมัติไว้ แอปจะหาสลิปใหม่ให้ทุกครั้งที่เปิดหน้าสแกนสลิป
+- ทดสอบกับสลิปจริงของ K PLUS, MAKE by KBank, Krungthai NEXT, เป๋าตัง, TrueMoney, Rabbit และ Dime!
+
+### รู้ยอดทุกกระเป๋า
+
+- แยกบัญชีธนาคาร อีวอลเล็ต และเงินสด ตั้งยอดตั้งต้นครั้งเดียว จากนั้นแอปคำนวณยอดคงเหลือจากรายการให้
+- หน้าหลักมีวงกลมแบ่งยอดตามบัญชี แตะการ์ดรายรับหรือรายจ่ายเพื่อดูเฉพาะฝั่งนั้น
+- จดได้ทั้งรายจ่าย รายรับ และการโอนระหว่างบัญชีของตัวเอง
+
+### จดซ้ำได้ในแตะเดียว
+
+- ทางลัดจากประวัติใต้ช่องชื่อรายการ แตะครั้งเดียวได้ทั้งชื่อ ยอด และหมวด
+- พิมพ์ชื่อแล้วแอปแนะนำรายการที่ใกล้เคียง พร้อมราคาที่จ่ายครั้งล่าสุด
+- ดูและแก้สิ่งที่แอปจำไว้ได้ที่ การตั้งค่า › ใช้บ่อย
+
+### ย้อนดูและค้นหา
+
+- ดูรายการเป็นรายวัน เรียงใหม่หรือเก่า กรองตามประเภท หมวด และบัญชี
+- ค้นหาด้วยชื่อ ยอดเงิน วันที่ หรือเลขอ้างอิง
+- เลือกหลายรายการเพื่อแก้หรือลบพร้อมกัน ลบผิดก็กู้คืนได้จากถังขยะ
+
+### เริ่มง่าย ใช้สบาย
+
+- เริ่มใช้โหมดผู้ใช้ทั่วไปได้ทันทีโดยไม่ต้องสมัคร หรือสมัครด้วยอีเมลเพื่อผูกข้อมูลไว้กับบัญชี
+- หน้าหลัก หน้าสแกนสลิป และหน้าบัญชีมีสอนใช้งานสั้น ๆ กดข้ามได้เสมอ และเปิดดูซ้ำได้จากการตั้งค่า
+- ภาษาไทยและอังกฤษ ธีมสว่างหรือมืด และสีของแอปให้เลือก 8 สี
+- มีเวอร์ชันใหม่เมื่อไร แอปบอกเอง กดอัปเดตแล้วแอปดาวน์โหลดและเปิดตัวติดตั้งให้
+
+## ติดตั้ง
+
+1. เปิดหน้า [Releases ล่าสุด](https://github.com/thanakorn-official/KeepTang/releases/latest) แล้วดาวน์โหลดไฟล์ `.apk`
+2. เปิดไฟล์บนมือถือ ถ้ามือถือถามเรื่องติดตั้งแอปจากแหล่งที่ไม่รู้จัก ให้อนุญาตกับแอปที่ใช้เปิดไฟล์ (เช่น Chrome หรือแอปจัดการไฟล์)
+3. ครั้งต่อไปไม่ต้องดาวน์โหลดเอง แอปเช็กเวอร์ชันใหม่ให้ หรือกดเช็กเองที่ การตั้งค่า › เกี่ยวกับเก็บตัง › ตรวจหาอัปเดต
+
+ใช้กับ Android 7.0 ขึ้นไป
+
+## ข้อมูลของคุณ
+
+- แอปอ่านสลิปบนมือถือของคุณเอง รูปสลิปเก็บไว้ในเครื่อง ไม่ได้อัปโหลดขึ้นคลาวด์
+- รายการที่บันทึก (ชื่อ ยอด วันที่ หมวด และบัญชี) ซิงก์กับ Firebase เพื่อให้ข้อมูลไม่หายเมื่อเปลี่ยนเครื่อง
+- บัญชีแบบอีเมลเปิดข้อมูลได้เฉพาะเจ้าของ ส่วนโหมดผู้ใช้ทั่วไป ใครที่รู้ชื่อผู้ใช้ของคุณก็เปิดข้อมูลได้ ถ้าจะจดเงินจริงจัง แนะนำให้สมัครด้วยอีเมล
+- OCR อาจอ่านผิดเมื่อภาพไม่ชัด แอปไม่เดาตัวเลขที่อ่านไม่ออก ตรวจยอดก่อนกดบันทึกทุกครั้ง
+
+## อ่านสลิปแม่นแค่ไหน
+
+วัดด้วยตัวอ่านของแอปเองกับสลิปตัวอย่าง โดยเทียบกับคำตอบที่รู้อยู่แล้ว
+
+| สิ่งที่วัด | ผล |
 | --- | --- |
-| **บันทึกรายการ** | เพิ่มหรือแก้ไขรายรับ รายจ่าย และการโอนระหว่างบัญชี |
-| **แดชบอร์ด** | ดูยอดคงเหลือและกราฟรายรับรายจ่ายตามช่วงเวลาและหมวดหมู่ |
-| **เพิ่มรายการแบบเร็ว** | พิมพ์บรรทัดเดียว เช่น `กาแฟ 65 เมื่อวาน` หรือ `+เงินเดือน 30000` แล้วแอปแยกชื่อ ยอด วันที่ ประเภท หมวด และบัญชีให้ตรวจก่อนบันทึก พร้อมชิปทางลัดจากรายการที่ใช้บ่อยและคำเตือนเมื่อราคาต่างจากที่เคยจ่ายมาก |
-| **ความจำอัจฉริยะ** | แอปจำชื่อรายการ ราคา หมวด และบัญชีที่คุณใช้จริง แยกเก็บต่อผู้ใช้ แก้ ลบ หรือรีเซ็ตได้ที่ ตั้งค่า > ความจำอัจฉริยะ ไม่เรียก AI ทุกครั้งที่เพิ่มรายการ |
-| **เพิ่มจากสลิป** | ดึงยอดเงิน วันที่ เวลา และเลขอ้างอิงจากภาพ แล้วตรวจแก้ก่อนบันทึก รองรับสลิป K PLUS, TrueMoney, Rabbit, เป๋าตัง, กรุงไทย NEXT และอื่น ๆ พร้อมเตือนเมื่อเลขอ้างอิงซ้ำกับรายการเดิม |
-| **ค้นหาและจัดการรายการ** | ค้นหาด้วยชื่อ เลขอ้างอิง หรือ Firebase ID กรอง เรียงลำดับ และจัดการหลายรายการได้ |
-| **บัญชีของฉันและหมวดหมู่** | แยกเงินสดออกจากบัญชีธนาคาร และใช้ไอคอนช่วยแยกหมวดหมู่ |
-| **ถังขยะและส่งออก** | กู้คืนรายการที่ลบ และส่งออกข้อมูลเป็น CSV หรือรายงาน PDF |
-| **บัญชีสมาชิก** | สมัครและเข้าสู่ระบบด้วยอีเมล ขอลิงก์ตั้งรหัสผ่านใหม่ หรือกลับเข้าโหมด Guest ด้วย ID เดิม |
-| **หน้าตาแอป** | รองรับภาษาไทยและอังกฤษ พร้อมธีมสว่างและมืด |
+| เลขอ้างอิง K PLUS ตรงทุกตัวอักษร | 75 จาก 78 ใบ |
+| วันที่และเวลา TrueMoney | 23 จาก 24 ใบ |
+| วันที่และเวลา Rabbit | 19 จาก 20 ใบ |
+| บอกธนาคารหรือแอปจากโลโก้ (7 แอป) | ถูก 430 จาก 446 ใบ, ไม่ระบุ 15 ใบ, ผิด 1 ใบ |
 
-## ภาพตัวอย่าง
+ตัวเลขเหล่านี้ปรับจูนกับสลิปชุดเดียวกับที่ใช้วัด สลิปที่แอปไม่เคยเห็นอาจแม่นน้อยกว่านี้ รายละเอียดอยู่ใน [docs/improvement-report.md](docs/improvement-report.md)
 
-กดภาพเพื่อดูขนาดเต็ม
+## English
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center"><a href="./screenshot/Dashboard.png"><img src="./screenshot/Dashboard.png" width="210" alt="แดชบอร์ดและยอดคงเหลือ" /></a><br /><strong>แดชบอร์ด</strong></td>
-      <td align="center"><a href="./screenshot/AddTransaction.png"><img src="./screenshot/AddTransaction.png" width="210" alt="ฟอร์มเพิ่มรายการ" /></a><br /><strong>เพิ่มรายการ</strong></td>
-      <td align="center"><a href="./screenshot/SlipAdd.png"><img src="./screenshot/SlipAdd.png" width="210" alt="เพิ่มรายการจากสลิป" /></a><br /><strong>อ่านสลิป</strong></td>
-    </tr>
-    <tr>
-      <td align="center"><a href="./screenshot/Search.png"><img src="./screenshot/Search.png" width="210" alt="ค้นหารายการ" /></a><br /><strong>ค้นหา</strong></td>
-      <td align="center"><a href="./screenshot/Categories.png"><img src="./screenshot/Categories.png" width="210" alt="จัดการหมวดหมู่" /></a><br /><strong>หมวดหมู่</strong></td>
-      <td align="center"><a href="./screenshot/Setting.png"><img src="./screenshot/Setting.png" width="210" alt="หน้าตั้งค่า" /></a><br /><strong>ตั้งค่า</strong></td>
-    </tr>
-  </table>
-</div>
+**KeepTang** is a money tracker for Android built around the transfer slips that Thai banking apps save to your photos. Pick slips from your album and the app reads the amount, date, time and reference number. You check them and tap save, and the balance of each account updates.
 
-## สิ่งที่ใช้
+- Reads slips on your phone. Tested with real slips from K PLUS, MAKE by KBank, Krungthai NEXT, PaoTang, TrueMoney, Rabbit and Dime!, and warns before you save a reference that already exists.
+- Keeps banks, e-wallets and cash apart, with a balance for each.
+- History shortcuts and suggestions for things you log often.
+- Day-by-day history with filters, search, bulk edit and a trash you can restore from.
+- Thai and English, light and dark themes, eight accent colours, and updates from inside the app.
 
-| ส่วนของแอป | เทคโนโลยี |
-| --- | --- |
-| หน้าจอและฟอร์ม | Flutter · Dart |
-| ระบบบัญชีและฐานข้อมูล | Firebase Authentication · Cloud Firestore |
-| อ่านข้อความจากสลิป | Google ML Kit · Tesseract OCR สำหรับภาษาไทยบน Android |
-| กราฟและการตั้งค่าในเครื่อง | FL Chart · SharedPreferences |
+[Download the latest APK](https://github.com/thanakorn-official/KeepTang/releases/latest) (Android 7.0 or later). Switch between Thai and English in Settings › Language.
 
-## โครงสร้างโปรเจกต์
-
-```text
-KeepTang/
-├── lib/
-│   ├── main.dart       จุดเริ่มของแอป
-│   ├── screens/        หน้าจอสมาชิก แดชบอร์ด และตั้งค่า
-│   ├── services/       บัญชี อ่านสลิป ความจำอัจฉริยะ ตัวแยกข้อความ และส่งออกข้อมูล
-│   ├── models/         โครงสร้างข้อมูลรายการ
-│   ├── widgets/        ส่วนประกอบหน้าจอที่ใช้ซ้ำ
-│   └── utils/          ภาษา ธีม และสไตล์หมวดหมู่
-├── android/            ส่วน Android และโมเดล OCR
-├── assets/Logo.png    โลโก้แอป
-├── screenshot/         ภาพหน้าจอตัวอย่าง
-├── docs/               เอกสารและภาพประกอบฟังก์ชันเพิ่มรายการอัจฉริยะ
-├── test/               ชุดทดสอบ
-├── tool/               เครื่องมือวัดความแม่นยำการอ่านสลิป
-├── IMPROVEMENT_REPORT.md  รายงานการปรับปรุงและผลการวัดจริง
-├── firestore.rules     กฎการเข้าถึงข้อมูล
-└── pubspec.yaml        เวอร์ชันและแพ็กเกจที่ใช้
-```
-
-## สร้างไฟล์ APK เอง
-
-ต้องมี [Flutter](https://docs.flutter.dev/get-started/install) และ Android SDK
+## สำหรับนักพัฒนา
 
 ```bash
 flutter pub get
-flutter analyze
 flutter test
 flutter build apk --release
 ```
 
-ไฟล์อยู่ที่ `build/app/outputs/flutter-apk/app-release.apk` ถ้าไม่มีไฟล์ `android/key.properties` ระบบจะลงนามด้วย debug key ซึ่งติดตั้งทดสอบได้ แต่ใช้ส่งขึ้น Play Store ไม่ได้ ต้องสร้าง keystore ของตัวเองก่อน
+ไฟล์ตั้งค่า Firebase (`android/app/google-services.json` และ `lib/firebase_options.dart`) ไม่ได้อยู่ในรีโปนี้ สร้างของโปรเจกต์คุณเองด้วย [FlutterFire CLI](https://firebase.flutter.dev/docs/cli/) (`flutterfire configure`) แล้วใช้กฎใน [firestore.rules](firestore.rules)
 
-## ความแม่นยำการอ่านสลิป
-
-วัดด้วยตัวอ่านจริงของแอปบน emulator กับสลิปตัวอย่าง 296 ใบ โดยใช้ชื่อไฟล์เป็นเฉลย
-
-| รายการ | ผลที่วัดได้ |
-| --- | --- |
-| เลขอ้างอิง K PLUS ตรงทุกตัวอักษร | 75 จาก 78 (96.2%) |
-| วันที่และเวลา TrueMoney | 23 จาก 24 |
-| วันที่และเวลา Rabbit | 19 จาก 20 |
-
-ตัวเลขนี้จูนกับสลิปชุดเดียวกัน สลิปใบใหม่ที่ไม่เคยเห็นอาจแม่นยำน้อยกว่า และยังไม่ได้วัดเลขอ้างอิงของแอปอื่น รายละเอียดและข้อจำกัดอยู่ใน [IMPROVEMENT_REPORT.md](./IMPROVEMENT_REPORT.md) วัดซ้ำได้ด้วย `dart run tool/slip_bench.dart`
-
-## ข้อควรระวัง
-
-- **อ่านสลิป:** ตรวจยอดเงิน วันที่ เวลา และเลขอ้างอิงก่อนบันทึก OCR อาจอ่านคลาดเคลื่อนเมื่อภาพไม่ชัด หรือสลิปแสดงรหัสมาเพียงบางส่วน แอปไม่เดาตัวเลขที่อ่านไม่ได้ให้
-- **ความจำอัจฉริยะ:** ข้อมูลที่เรียนรู้ถูกเก็บแยกจากรายการธุรกรรมและผูกกับบัญชีของคุณ (ซิงก์ผ่าน Firestore สำหรับบัญชีสมาชิก) ล้างทั้งหมดได้ในหน้าตั้งค่า
-- **โหมด Guest:** กฎเดิมอนุญาตให้อ่านและเขียนข้อมูล Guest โดยไม่ต้องยืนยันตัวตน โหมดนี้เหมาะกับการสาธิตและข้อมูลทดสอบ
-- **บัญชีสมาชิก:** ข้อมูล Guest และสมาชิกอยู่คนละพื้นที่ บัญชีอีเมลต้องเปิด Email/Password และใช้ [กฎ Firestore ของโปรเจกต์](./firestore.rules) บน Firebase ที่แอปเชื่อมต่อ
+ทุกครั้งที่ push ขึ้น `main` ระบบจะเพิ่มเลขเวอร์ชัน build APK และสร้าง Release ให้อัตโนมัติ วิธีตั้งค่าอยู่ใน [docs/RELEASING.md](docs/RELEASING.md)
 
 ## ผู้พัฒนา
 
-พัฒนาโดย **[thanakorn-official](https://github.com/thanakorn-official)** · [GitHub Repository](https://github.com/thanakorn-official/KeepTang)
+พัฒนาโดย [thanakorn-official](https://github.com/thanakorn-official)

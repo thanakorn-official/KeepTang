@@ -113,14 +113,9 @@ ui-debug.log
 *.rej
 *~
 
-# Local screenshots are ignored by default. Only curated public showcase
-# captures with these names may be committed for the README.
-/screenshot/*
-!/screenshot/
-!/screenshot/Dashboard.png
-!/screenshot/AddTransaction.png
-!/screenshot/SlipAdd.png
-!/screenshot/Search.png
+# Local screenshots stay out of git. The public README art lives in
+# docs/readme and is built by tool/readme_art (its raw captures are ignored).
+/screenshot/
 
 # Real bank slips used to tune the slip reader: private, never commit.
 assets/slip/
