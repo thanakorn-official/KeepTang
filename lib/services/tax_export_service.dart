@@ -29,7 +29,7 @@ class TaxExportService {
     ]);
     final file = await _tempFile('rd_prep', 'csv');
     await file.writeAsString('\uFEFF$csv', encoding: utf8);
-    await Share.shareXFiles([XFile(file.path)]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   }
 
   static Future<void> exportPrintablePdf(
@@ -83,7 +83,7 @@ class TaxExportService {
     );
     final file = await _tempFile('rd_tax_report', 'pdf');
     await file.writeAsBytes(await document.save(), flush: true);
-    await Share.shareXFiles([XFile(file.path)]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   }
 
   static List<String> _row(int sequence, TransactionModel tx) {

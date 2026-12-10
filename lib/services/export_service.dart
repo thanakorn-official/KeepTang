@@ -41,7 +41,7 @@ class ExportService {
       '${directory.path}${Platform.pathSeparator}tax_report_${selectedMonth.year}${selectedMonth.month.toString().padLeft(2, '0')}.csv',
     );
     await file.writeAsString('\uFEFF$csv', encoding: utf8);
-    await Share.shareXFiles([XFile(file.path)]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   }
 
   static Future<void> exportToCsv(List<TransactionModel> transactions) async {
@@ -67,7 +67,7 @@ class ExportService {
     );
     await file.writeAsString('\uFEFF$csv', encoding: utf8);
 
-    await Share.shareXFiles([XFile(file.path)]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   }
 
   static List<dynamic> _row(int index, TransactionModel transaction) {
