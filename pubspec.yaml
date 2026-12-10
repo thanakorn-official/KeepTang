@@ -37,8 +37,9 @@ flutter:
     - assets/LogoStone.png
     - assets/bank_logos/
 
+# The Android icon (transparent, no plate) is built by tool/launcher_icon.py.
 flutter_launcher_icons:
-  android: "keeptang_receipt"
+  android: false
   ios: true
   image_path: "assets/LogoStone.png"
   remove_alpha_ios: true
