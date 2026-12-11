@@ -147,7 +147,6 @@ class FinishStep extends StatelessWidget {
     return StepScaffold(
       pattern: BgPattern.grid,
       title: T.get('obDoneTitle'),
-      subtitle: T.get('obDoneDesc'),
       primaryLabel: T.get('obEnterApp'),
       onPrimary: onEnter,
       child: Column(

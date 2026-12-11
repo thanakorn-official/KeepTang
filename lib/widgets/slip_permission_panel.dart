@@ -3,6 +3,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../services/slips/slip_reader_service.dart';
 import '../utils/l10n.dart';
+import 'info_button.dart';
 
 const slipPermissionOption = PermissionRequestOption(
   androidPermission: AndroidPermission(
@@ -126,18 +127,6 @@ class AutoScanCard extends StatelessWidget {
     final statusColor = granted && !limited
         ? _autoScanGreen
         : (refused || !supported ? scheme.error : Colors.orange.shade800);
-    final accent = on ? _autoScanGreen : scheme.outline;
-
-    Widget line(IconData icon, String key) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 20, color: accent),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Text(T.get(key),
-                    style: const TextStyle(fontSize: 15, height: 1.3))),
-          ]),
-        );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -176,6 +165,13 @@ class AutoScanCard extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 17, fontWeight: FontWeight.w800)),
             ),
+            InfoButton(
+                [
+                  T.get('autoScanWhat1'),
+                  T.get('autoScanWhat2'),
+                  T.get('autoScanWhat3'),
+                ].join('\n\n'),
+                title: T.get('obAutoScan')),
             Switch(
               key: const ValueKey('auto-scan-switch'),
               value: on && supported,
@@ -183,10 +179,6 @@ class AutoScanCard extends StatelessWidget {
               onChanged: supported ? onChanged : null,
             ),
           ]),
-          const SizedBox(height: 4),
-          line(Icons.photo_library_rounded, 'autoScanWhat1'),
-          line(Icons.text_snippet_rounded, 'autoScanWhat2'),
-          line(Icons.lock_rounded, 'autoScanWhat3'),
           const Divider(height: 24),
           // Photo access: its state and the button that asks for it.
           Row(children: [

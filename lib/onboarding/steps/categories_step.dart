@@ -147,7 +147,6 @@ class CategoriesStep extends StatelessWidget {
       pattern: BgPattern.grid,
       icon: Icons.category_rounded,
       title: T.get('obCategoriesTitle'),
-      subtitle: T.get('obCategoriesDesc'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
       onBack: onBack,

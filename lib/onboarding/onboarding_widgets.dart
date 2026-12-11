@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/info_button.dart';
+
 import '../models/payment_account.dart';
 import '../utils/l10n.dart';
 import '../widgets/glow_badge.dart';
-import '../widgets/page_hint.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
 
@@ -18,6 +19,53 @@ String labelForAccountType(PaymentAccountType type) => T.get(switch (type) {
       PaymentAccountType.eWallet => 'obTypeWallet',
       PaymentAccountType.cash => 'obTypeCash',
     });
+
+/// Where the user is in setup: one segment per step, filled up to this
+/// one, and "3/7" after it.
+class StepProgress extends StatelessWidget {
+  const StepProgress(
+      {super.key, required this.stepNumber, required this.stepCount});
+
+  final int stepNumber;
+  final int stepCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(children: [
+      Expanded(
+        child: Semantics(
+          label: '${T.get('obStep')} $stepNumber ${T.get('obOf')} $stepCount',
+          child: Row(
+            children: [
+              for (var i = 1; i <= stepCount; i++)
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    height: 6,
+                    margin: EdgeInsets.only(right: i == stepCount ? 0 : 5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
+                      color: i <= stepNumber
+                          ? scheme.primary
+                          : scheme.outlineVariant.withValues(alpha: .55),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      ExcludeSemantics(
+        child: Text('$stepNumber/$stepCount',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
+      ),
+    ]);
+  }
+}
 
 /// Shared frame for every onboarding step: a round back button, a segmented
 /// progress bar, a big title, a scrollable body and a bottom action panel.
@@ -78,40 +126,10 @@ class StepScaffold extends StatelessWidget {
           const SizedBox(width: 14),
           if (stepNumber != null)
             Expanded(
-              child: Semantics(
-                label:
-                    '${T.get('obStep')} $stepNumber ${T.get('obOf')} $stepCount',
-                child: Row(
-                  children: [
-                    for (var i = 1; i <= stepCount!; i++)
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOutCubic,
-                          height: 6,
-                          margin:
-                              EdgeInsets.only(right: i == stepCount ? 0 : 5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(3),
-                            color: i <= stepNumber!
-                                ? scheme.primary
-                                : scheme.outlineVariant.withValues(alpha: .55),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            )
+                child: StepProgress(
+                    stepNumber: stepNumber!, stepCount: stepCount!))
           else
             const Spacer(),
-          if (stepNumber != null) ...[
-            const SizedBox(width: 12),
-            Text('$stepNumber/$stepCount',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700)),
-          ],
         ],
       ),
     );
@@ -167,16 +185,20 @@ class StepScaffold extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 18),
                               ],
-                              Text(title,
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          height: 1.15)),
-                              // The step's one hint: a single short line
-                              // right under its title.
-                              if (subtitle != null)
-                                PageHint(subtitle!,
-                                    padding: const EdgeInsets.only(top: 10)),
+                              // No paragraph under the title: what the step
+                              // is for sits behind an "i" when it needs
+                              // saying at all.
+                              Row(children: [
+                                Flexible(
+                                  child: Text(title,
+                                      style: theme.textTheme.headlineMedium
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.15)),
+                                ),
+                                if (subtitle != null)
+                                  InfoButton(subtitle!, title: title),
+                              ]),
                             ],
                           ),
                         ),
@@ -316,14 +338,10 @@ class ChoiceCard extends StatelessWidget {
                         Text(title,
                             style: const TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        Text(description,
-                            style: TextStyle(
-                                color: scheme.onSurfaceVariant, height: 1.3)),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  InfoButton(description, title: title),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     child: Icon(

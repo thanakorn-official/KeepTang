@@ -587,6 +587,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   key: ValueKey('import$_importId'),
                   autoScanEnabled: s.autoScanEnabled,
                   onAutoScanChanged: s.setAutoScan,
+                  stepNumber: s.stepNumber,
+                  stepCount: s.stepCount,
                   staged: _importSetup,
                   progress: _scan,
                   onNext: _importNext,

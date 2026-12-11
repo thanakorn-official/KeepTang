@@ -151,7 +151,13 @@ class SlipImportScreen extends StatefulWidget {
     this.onOpenInbox,
     this.showAutoScan = false,
     this.onAutoScanChanged,
+    this.stepNumber,
+    this.stepCount,
   });
+
+  /// Shown as a setup step: the same progress bar as the other steps.
+  final int? stepNumber;
+  final int? stepCount;
 
   /// Hosted in onboarding: the auto-scan switch only reports its value here
   /// (saved when setup finishes) and never starts a scan itself.
@@ -2594,6 +2600,17 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                     icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: widget.onClose,
                   ),
+            bottom: widget.stepNumber == null || widget.stepCount == null
+                ? null
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(22),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: StepProgress(
+                          stepNumber: widget.stepNumber!,
+                          stepCount: widget.stepCount!),
+                    ),
+                  ),
             actions: [
               if (_hasAutoScan && SlipReaderService.supported)
                 Padding(
@@ -2624,9 +2641,13 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                               children: [
                                 // The page's one hint, right under its title.
-                                PageHint(T.get(hasItems
-                                    ? 'slipTapToEdit'
-                                    : 'slipHintStart')),
+                                // The numbered steps already say it on
+                                // the start screen; during setup the page
+                                // keeps to pictures and labels.
+                                if (hasItems || widget.staged == null)
+                                  PageHint(T.get(hasItems
+                                      ? 'slipTapToEdit'
+                                      : 'slipHintStart')),
                                 AnimatedSize(
                                   duration: const Duration(milliseconds: 260),
                                   curve: Curves.easeOutCubic,

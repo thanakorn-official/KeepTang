@@ -96,16 +96,6 @@ class WelcomeStep extends StatelessWidget {
                             fontWeight: FontWeight.w800, height: 1.15),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    RiseIn(
-                      delay: const Duration(milliseconds: 180),
-                      child: ScrambleText(
-                        T.get(config.subtitleKey),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
                     const SizedBox(height: 22),
                     RiseIn(
                       delay: const Duration(milliseconds: 260),
@@ -319,7 +309,6 @@ class ThemeStep extends StatelessWidget {
       pattern: BgPattern.grid,
       icon: Icons.palette_rounded,
       title: T.get('obThemeTitle'),
-      subtitle: T.get('obThemeDesc'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
       onBack: onBack,
