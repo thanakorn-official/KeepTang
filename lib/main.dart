@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -23,6 +26,20 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  // Development only: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2` runs
+  // the app against the local Firebase emulators instead of the real
+  // project, so security tests never touch real users' data. Release
+  // builds never set it.
+  const emulatorHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+  if (emulatorHost.isNotEmpty && !kReleaseMode) {
+    // The offline cache file is named after the project, not the host, so
+    // emulator data cached here would later be shown (and synced) by a
+    // normal build on the same device. Keep emulator runs out of the cache.
+    FirebaseFirestore.instance.settings =
+        const Settings(persistenceEnabled: false);
+    FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
+    await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+  }
 
   final prefs = await SharedPreferences.getInstance();
 

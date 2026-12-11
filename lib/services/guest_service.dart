@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_service.dart';
@@ -8,6 +10,10 @@ import 'account_service.dart';
 /// Guest ID ระบุพื้นที่ข้อมูลใน Firestore ส่วนชื่อผู้ใช้เป็นชื่อแสดงผล
 class GuestService {
   static const _idKey = 'guest_id';
+  // The guest's recovery key: proves to the Firestore rules that a device
+  // may join the workspace. Never shown on its own, never logged.
+  static const _accessKey = 'guest_access_key';
+  static const _keyRegisteredPrefix = 'guest_access_key_registered:';
   static const _usernameKey = 'guest_username';
   static const _legacyUpgradedKey = 'guest_legacy_upgraded';
   static const _legacyMigratedKey = 'guest_legacy_migrated';
@@ -36,8 +42,38 @@ class GuestService {
 
   static String? _guestId;
   static String? _username;
+  static String? _key;
 
   static String get guestId => _guestId ?? '';
+
+  /// What the user keeps to restore the workspace on another device: the
+  /// Guest ID with its recovery key (`G-xxxx:key`). The Guest ID alone no
+  /// longer opens the data.
+  static String get recoveryCode {
+    final key = _key;
+    return key == null || key.isEmpty ? guestId : '$guestId:$key';
+  }
+
+  /// Splits a typed recovery code into the Guest ID and its key (null when
+  /// only a Guest ID was typed).
+  @visibleForTesting
+  static ({String id, String? key}) parseRecoveryCode(String input) {
+    final text = input.trim();
+    final at = text.lastIndexOf(':');
+    if (at > 0) {
+      final key = text.substring(at + 1);
+      if (RegExp(r'^[0-9a-f]{32,64}$').hasMatch(key)) {
+        return (id: text.substring(0, at).trim(), key: key);
+      }
+    }
+    return (id: text, key: null);
+  }
+
+  static String _newKey() {
+    final random = Random.secure();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16))
+        .join();
+  }
 
   static String? get username => _username;
 
@@ -92,6 +128,94 @@ class GuestService {
     final id = prefs.getString(_idKey)?.trim() ?? '';
     _guestId = _isValidGuestId(id) ? id : null;
     _username = _guestId == null ? null : prefs.getString(_usernameKey)?.trim();
+    _key = _guestId == null ? null : prefs.getString(_accessKey);
+  }
+
+  /// Makes sure the signed-in Firebase user may open the active guest
+  /// workspace, as the Firestore rules require: signs in anonymously when
+  /// nobody is signed in, then claims a workspace made before owners
+  /// existed, or joins it with this device's recovery key. Best effort: an
+  /// offline start keeps the cached data and tries again next time.
+  static Future<void> ensureGuestAccess() async {
+    if (!hasActiveGuest) return;
+    try {
+      // A guest made before recovery keys existed gets one now, so the code
+      // shown in the app can open it elsewhere once this device owns it.
+      if (_key == null || _key!.isEmpty) {
+        final key = _newKey();
+        await (await SharedPreferences.getInstance()).setString(_accessKey, key);
+        _key = key;
+      }
+      await _ensureAccess(guestId, _key, claim: true);
+    } catch (error) {
+      // Only the error type and code: never ids, keys or data.
+      final code = error is FirebaseException ? ' (${error.code})' : '';
+      debugPrint('Guest access not confirmed: ${error.runtimeType}$code');
+    }
+  }
+
+  static Future<User> _signedInUser() async {
+    final auth = FirebaseAuth.instance;
+    return auth.currentUser ??
+        (await auth.signInAnonymously().timeout(const Duration(seconds: 10)))
+            .user!;
+  }
+
+  /// True when the current user owns [id] afterwards. With [claim], a
+  /// workspace that has no owners yet is taken; otherwise [key] must join.
+  static Future<bool> _ensureAccess(String id, String? key,
+      {required bool claim}) async {
+    final user = await _signedInUser();
+    final doc = _guests.doc(id);
+    const options = GetOptions(source: Source.server);
+    const timeout = Duration(seconds: 10);
+    try {
+      final snap = await doc.get(options).timeout(timeout);
+      final owners = snap.data()?['owners'];
+      if (owners is List && owners.contains(user.uid)) {
+        await _registerKey(id, key);
+        return true;
+      }
+      if (owners == null && claim) {
+        await doc.set({
+          'owners': [user.uid]
+        }, SetOptions(merge: true)).timeout(timeout);
+        await _registerKey(id, key);
+        return true;
+      }
+    } on FirebaseException catch (error) {
+      // Owned by other devices: the rules hide it, so try to join.
+      if (error.code != 'permission-denied') rethrow;
+    }
+    if (key == null) return false;
+    try {
+      await doc.update({
+        'owners': FieldValue.arrayUnion([user.uid]),
+        'joinKey': key,
+      }).timeout(timeout);
+      return true;
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied' || error.code == 'not-found') {
+        return false;
+      }
+      rethrow;
+    }
+  }
+
+  /// Stores this device's recovery key with the workspace (once), so the
+  /// code shown in the app can open it on another device.
+  static Future<void> _registerKey(String id, String? key) async {
+    if (key == null || key.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final flag = '$_keyRegisteredPrefix$id';
+    if (prefs.getString(flag) == key) return;
+    await _guests
+        .doc(id)
+        .collection('keys')
+        .doc(key)
+        .set({'createdAt': FieldValue.serverTimestamp()}).timeout(
+            const Duration(seconds: 10));
+    await prefs.setString(flag, key);
   }
 
   static String _newGuestId() {
@@ -113,6 +237,7 @@ class GuestService {
     }
     final prefs = await SharedPreferences.getInstance();
     final firestore = FirebaseFirestore.instance;
+    final user = await _signedInUser();
     for (var attempt = 0; attempt < 3; attempt++) {
       final doc = _guests.doc(_newGuestId());
       final created = await firestore.runTransaction<bool>((transaction) async {
@@ -120,12 +245,19 @@ class GuestService {
         transaction.set(doc, {
           'username': displayName,
           'createdAt': FieldValue.serverTimestamp(),
+          'owners': [user.uid],
         });
         return true;
       }, timeout: const Duration(seconds: 12));
       if (!created) continue;
 
-      await _saveLocalGuest(prefs, id: doc.id, name: displayName);
+      final key = _newKey();
+      await _saveLocalGuest(prefs, id: doc.id, name: displayName, key: key);
+      try {
+        await _registerKey(doc.id, key);
+      } catch (_) {
+        // Registered on the next start (ensureGuestAccess).
+      }
       return;
     }
     throw StateError('Could not create an unused Guest ID.');
@@ -135,6 +267,7 @@ class GuestService {
     SharedPreferences prefs, {
     required String id,
     required String name,
+    String? key,
   }) async {
     // A newly created or explicitly restored account is never a legacy
     // migration target from a previous local session.
@@ -147,8 +280,14 @@ class GuestService {
     }
     await prefs.setString(_usernameKey, name);
     await prefs.setString(_idKey, id);
+    if (key != null) {
+      await prefs.setString(_accessKey, key);
+    } else {
+      await prefs.remove(_accessKey);
+    }
     _username = name;
     _guestId = id;
+    _key = key;
   }
 
   static Future<void> finishPendingLegacyMigration() async {
@@ -170,6 +309,12 @@ class GuestService {
     try {
       final fs = FirebaseFirestore.instance;
       final guestDoc = activeGuestDocument;
+      // The old name-keyed workspace is closed by the rules until a signed-in
+      // device claims it; one already claimed by another device is skipped.
+      if (!await _ensureAccess(legacyId, null, claim: true)) {
+        await prefs.setBool(_legacyMigratedKey, true);
+        return;
+      }
       final existing = await guestDoc
           .collection('transactions')
           .limit(1)
@@ -213,8 +358,13 @@ class GuestService {
   /// Verifies an existing account with Firestore before changing the local
   /// session. A missing ID does not create a new cloud document.
   static Future<bool> restoreGuest(String input) async {
-    final id = input.trim();
+    final code = parseRecoveryCode(input);
+    final id = code.id;
     if (!_isValidGuestId(id)) return false;
+    // A Guest ID alone opens only a workspace no device has claimed yet;
+    // otherwise the recovery code from the first device is needed.
+    final key = code.key ?? _newKey();
+    if (!await _ensureAccess(id, code.key, claim: true)) return false;
     const options = GetOptions(source: Source.server);
     const timeout = Duration(seconds: 8);
     final guest = _guests.doc(id);
@@ -235,7 +385,10 @@ class GuestService {
     final savedName = (profile.data()?['username'] as String?)?.trim() ?? '';
     final prefs = await SharedPreferences.getInstance();
     await _saveLocalGuest(prefs,
-        id: id, name: savedName.isEmpty ? id : savedName);
+        id: id, name: savedName.isEmpty ? id : savedName, key: key);
+    try {
+      await _registerKey(id, key);
+    } catch (_) {}
     return true;
   }
 
@@ -318,12 +471,17 @@ class GuestService {
       await batch.commit();
     }
 
+    final keys = await guest.collection('keys').get();
+    for (final key in keys.docs) {
+      await key.reference.delete();
+    }
     await _preferencesFor(guest).delete();
     await guest.delete();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_idKey);
     await prefs.remove(_usernameKey);
+    await prefs.remove(_accessKey);
     await prefs.remove(_legacyUpgradedKey);
     await prefs.remove(_legacyMigratedKey);
     for (final key in _customSettingKeys) {
@@ -333,6 +491,7 @@ class GuestService {
     if (_guestId == id) {
       _guestId = null;
       _username = null;
+      _key = null;
     }
   }
 
@@ -342,6 +501,7 @@ class GuestService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_idKey);
     await prefs.remove(_usernameKey);
+    await prefs.remove(_accessKey);
     await prefs.remove(_legacyUpgradedKey);
     await prefs.remove(_legacyMigratedKey);
     for (final key in _customSettingKeys) {
@@ -349,5 +509,6 @@ class GuestService {
     }
     _guestId = null;
     _username = null;
+    _key = null;
   }
 }

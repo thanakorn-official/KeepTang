@@ -224,6 +224,9 @@ class GuestMigrationService {
       return const MigrationReport(
           outcome: MigrationOutcome.failed, error: 'no-session');
     }
+    // Signed in with email now: join the guest workspace with this device's
+    // recovery key so the rules let the account read what it moves.
+    await GuestService.ensureGuestAccess();
     await GuestService.saveCustomSettings();
     return GuestMigrationService(
       FirestoreMigrationStore(guestId: GuestService.guestId, uid: uid),

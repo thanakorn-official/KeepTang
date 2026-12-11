@@ -19,10 +19,13 @@ class AccountService {
   }
 
   static Future<void> restoreSession() async {
-    _user = await FirebaseAuth.instance
+    final user = await FirebaseAuth.instance
         .authStateChanges()
         .first
         .timeout(const Duration(seconds: 8));
+    // The anonymous user behind a guest workspace (see GuestService) is not
+    // an email account: the app stays in guest mode for it.
+    _user = user != null && !user.isAnonymous ? user : null;
   }
 
   static Future<bool> prefersAccount() async =>

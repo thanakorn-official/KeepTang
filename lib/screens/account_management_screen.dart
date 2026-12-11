@@ -407,7 +407,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   }
 
   void _copyGuestId() {
-    Clipboard.setData(ClipboardData(text: GuestService.guestId));
+    Clipboard.setData(ClipboardData(text: GuestService.recoveryCode));
     _message(T.get('guestIdCopied'));
   }
 
@@ -501,8 +501,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   T.get('guestIdLabel'),
                   style: const TextStyle(color: Colors.white70),
                 ),
-                subtitle: Text(
-                  GuestService.guestId,
+                subtitle: SelectableText(
+                  GuestService.recoveryCode,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

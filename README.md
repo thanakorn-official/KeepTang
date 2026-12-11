@@ -18,6 +18,15 @@ Every time you transfer money, your banking app saves a slip to your photos.
 Pick a slip, and the app reads the amount, date, time and reference number.
 Check it, tap save, and your account balance updates.
 
+<table align="center">
+  <tr>
+    <td align="center">📸<br><b>Slip to entry</b><br><sub>in a few seconds</sub></td>
+    <td align="center">🏦<br><b>7 Thai apps</b><br><sub>banks and e-wallets</sub></td>
+    <td align="center">🔒<br><b>Slips never leave</b><br><sub>your phone</sub></td>
+    <td align="center">🆓<br><b>Free</b><br><sub>no ads, no sign-up needed</sub></td>
+  </tr>
+</table>
+
 <p align="center">
   <img src="docs/readme/1-dashboard-en.jpg" width="32%" alt="Home: the balance of every account and a chart split by account">
   <img src="docs/readme/2-slips-en.jpg" width="32%" alt="Slip scanning: pick slips from the album, take a photo, or find every slip on the phone">
@@ -73,8 +82,9 @@ Needs Android 7.0 or later.
 
 - **Slips stay on your phone.** The app reads them on the device, and slip images are never uploaded.
 - **Transactions sync to Firebase**, so you don't lose them when you change phones.
-- **Email accounts are private** to their owner.
-  In guest mode, anyone who knows your username can open your data, so sign up with email if you track real money.
+- **Only you can open your data.** Email accounts belong to their owner.
+  Guest mode is tied to your phone and comes with a private recovery code, so you can move to a new phone without signing up. Keep the code to yourself, like a password.
+- **No backups to strangers.** App data is left out of Android's cloud backup.
 - **Always check the amount before saving.** A blurry photo can be misread, and the app never guesses digits it can't read.
 
 ## How accurate is it?
@@ -89,6 +99,24 @@ Measured with the app's own reader on sample slips with known answers:
 | Bank or app recognised from its logo (7 apps) | 430 of 446 right, 15 not named, 1 wrong |
 
 The reader was tuned on these same slips, so slips it has never seen may be read less accurately.
+
+## Questions
+
+**Do I need an account?**
+No. Open the app and start. Sign up with email later if you want, and your entries come with you.
+
+**Which banks does it read?**
+K PLUS, MAKE by KBank, Krungthai NEXT, PaoTang, TrueMoney, Rabbit and Dime!. You can also type any entry yourself.
+
+**I got a new phone. How do I get my data back?**
+Email account: sign in. Guest mode: open Settings › Account management on the old phone, copy the recovery code, and enter it on the new one.
+
+**Does it cost anything?**
+No. KeepTang is free, with no ads and no in-app purchases.
+
+<p align="center">
+  <a href="https://github.com/thanakorn-official/KeepTang/releases/latest"><img src="docs/readme/download-en.png" width="300" alt="Download KeepTang"></a>
+</p>
 
 ---
 

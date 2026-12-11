@@ -1,0 +1,16 @@
+# Weekly update checks for the app's Dart packages, the rules-test tooling
+# and the GitHub Actions used by the workflows.
+version: 2
+updates:
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /tool/firestore_rules_test
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -7,6 +7,8 @@
     <application
         android:label="KeepTang"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:icon="@mipmap/keeptang_receipt"
         android:roundIcon="@mipmap/keeptang_receipt">
         <activity

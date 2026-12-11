@@ -1,0 +1,14 @@
+{
+  "name": "keeptang-firestore-rules-test",
+  "private": true,
+  "description": "Security regression tests for firestore.rules, run against the Firestore Emulator.",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-keeptang \"node --test rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^15.0.0"
+  }
+}

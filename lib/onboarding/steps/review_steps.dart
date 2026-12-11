@@ -189,7 +189,7 @@ class FinishStep extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
-                        child: SelectableText(GuestService.guestId,
+                        child: SelectableText(GuestService.recoveryCode,
                             style: const TextStyle(
                                 fontFamily: 'monospace',
                                 fontWeight: FontWeight.w700)),
@@ -199,7 +199,7 @@ class FinishStep extends StatelessWidget {
                         icon: const Icon(Icons.copy_rounded),
                         onPressed: () async {
                           await Clipboard.setData(
-                              ClipboardData(text: GuestService.guestId));
+                              ClipboardData(text: GuestService.recoveryCode));
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                 content: ScrambleText(T.get('guestIdCopied'))));

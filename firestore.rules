@@ -1,25 +1,114 @@
 rules_version = '2';
+
+// KeepTang security rules. The app has no server of its own, so these rules
+// are the only thing between the internet and the data: every path a client
+// may touch is listed here, and anything not listed is refused.
+//
+// Tested by tool/firestore_rules_test (Firestore Emulator), see
+// docs/security/SECURITY_TEST_REPORT.md.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // ---------------------------------------------------------------- members
+    // An email account's own space. Only its owner may read or write it.
     match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
-    // โหมดผู้ใช้ทั่วไป (Guest): พื้นที่ข้อมูลแยกตามชื่อผู้ใช้
-    // หมายเหตุ: ใครก็เข้าถึง guestId ที่รู้ได้ — เหมาะกับการใช้งานทั่วไป
-    // ถ้าต้องการความปลอดภัยจริง ให้กลับมาใช้ระบบบัญชีจริงภายหลัง
-    match /guests/{guestId}/{document=**} {
-      allow read, write: if true;
+    // ----------------------------------------------------------------- guests
+    // A guest workspace belongs to the Firebase (anonymous) users listed in
+    // its `owners`. The Guest ID alone is no longer a password:
+    //  - the device that creates a guest is its first owner;
+    //  - a guest made before owners existed is claimed by the first signed-in
+    //    device that opens it (the app does this on start);
+    //  - another device joins only with the guest's recovery key, a 128-bit
+    //    secret kept in guests/{id}/keys/{key} that no client can list or read.
+    function guestPath(guestId) {
+      return /databases/$(database)/documents/guests/$(guestId);
     }
 
-    match /meta/{docId} {
-      allow read, write: if true;
+    function ownsGuest(guestId) {
+      let guest = get(guestPath(guestId));
+      return signedIn()
+        && guest != null
+        && guest.data.get('owners', null) is list
+        && request.auth.uid in guest.data.owners;
     }
 
-    // คอลเลกชันเดิม: อ่านได้ตอนย้ายข้อมูลครั้งเดียว ห้ามเขียนใหม่
-    match /transactions/{id} {
-      allow read: if true;
-      allow write: if false;
+    function validGuestFields(data) {
+      return data.keys().hasOnly(['username', 'createdAt', 'updatedAt', 'owners', 'joinKey'])
+        && (!('username' in data) || (data.username is string && data.username.size() <= 100))
+        && data.owners is list
+        && data.owners.size() >= 1
+        && data.owners.size() <= 20;
     }
+
+    match /guests/{guestId} {
+      // No `list`: nobody can enumerate other people's workspaces.
+      allow get: if signedIn()
+        && (resource == null
+            || resource.data.get('owners', null) == null
+            || request.auth.uid in resource.data.owners);
+
+      allow create: if signedIn()
+        && request.resource.data.owners == [request.auth.uid]
+        && validGuestFields(request.resource.data);
+
+      allow update: if signedIn() && validGuestFields(request.resource.data) && (
+        // An owner keeps the workspace up to date (name, owners).
+        request.auth.uid in resource.data.get('owners', [])
+        // First signed-in device claims a guest made before owners existed.
+        || (resource.data.get('owners', null) == null
+            && request.resource.data.owners == [request.auth.uid]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owners']))
+        // Another device adds only itself, proving the recovery key.
+        || (resource.data.get('owners', null) is list
+            && request.resource.data.owners.hasAll(resource.data.owners)
+            && request.resource.data.owners.removeAll(resource.data.owners).hasOnly([request.auth.uid])
+            && request.resource.data.owners.size() == resource.data.owners.size() + 1
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owners', 'joinKey'])
+            && request.resource.data.joinKey is string
+            && request.resource.data.joinKey.size() >= 32
+            && exists(/databases/$(database)/documents/guests/$(guestId)/keys/$(request.resource.data.joinKey)))
+      );
+
+      allow delete: if signedIn() && request.auth.uid in resource.data.get('owners', []);
+
+      // Recovery keys: owners may add and remove them; nobody reads them
+      // back (the rules check them with exists() above).
+      match /keys/{key} {
+        allow create: if ownsGuest(guestId)
+          && key.size() >= 32
+          && request.resource.data.keys().hasOnly(['createdAt']);
+        allow delete: if ownsGuest(guestId);
+        allow list: if ownsGuest(guestId);
+      }
+
+      match /transactions/{txId} {
+        allow read, delete: if ownsGuest(guestId);
+        allow create, update: if ownsGuest(guestId) && validTransaction(request.resource.data);
+      }
+
+      match /settings/{settingId} {
+        allow read, delete: if ownsGuest(guestId);
+        allow create, update: if ownsGuest(guestId) && request.resource.data.size() <= 10;
+      }
+    }
+
+    function validTransaction(data) {
+      return data.size() <= 40
+        && (!('amount' in data) || data.amount is number)
+        && (!('title' in data) || (data.title is string && data.title.size() <= 500))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 100))
+        && (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 100));
+    }
+
+    // Everything else is closed. `meta` (unused by the app) and the old
+    // top-level `transactions` collection were readable or writable by anyone
+    // before; they are now refused like any other unknown path.
   }
 }

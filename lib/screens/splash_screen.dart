@@ -125,7 +125,11 @@ class _SplashScreenState extends State<SplashScreen>
       return null;
     }
 
-    if (!member) await GuestService.finishPendingLegacyMigration();
+    if (!member) {
+      // The Firestore rules open a guest workspace only to its owners.
+      await GuestService.ensureGuestAccess();
+      await GuestService.finishPendingLegacyMigration();
+    }
     await GuestService.restoreCustomSettings();
     if (!await OnboardingService.isCompleted()) {
       // Identity exists but setup was never finished: resume onboarding.
