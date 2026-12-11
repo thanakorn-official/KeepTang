@@ -47,6 +47,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "KeepTang"
     }
 
     signingConfigs {
@@ -61,6 +62,17 @@ android {
     }
 
     buildTypes {
+        // KEEPTANG_SIDE_BY_SIDE=1 builds a debug app that installs next to the
+        // released one (".debug", "KeepTang Debug") instead of replacing it,
+        // since a debug build cannot update a release-signed install without
+        // wiping its data. Needs android/app/src/debug/google-services.json
+        // with a client for the ".debug" package (not in git).
+        if (System.getenv("KEEPTANG_SIDE_BY_SIDE") == "1") {
+            getByName("debug") {
+                applicationIdSuffix = ".debug"
+                manifestPlaceholders["appLabel"] = "KeepTang Debug"
+            }
+        }
         release {
             signingConfig = signingConfigs.getByName(
                 if (releaseStoreFile != null) "release" else "debug",

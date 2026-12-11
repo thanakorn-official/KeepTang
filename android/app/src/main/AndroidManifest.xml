@@ -5,7 +5,7 @@
     <!-- In-app updates: a release APK from GitHub is handed to the installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
-        android:label="KeepTang"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:fullBackupContent="false"
