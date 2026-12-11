@@ -292,6 +292,38 @@ void main() {
       expect(find.text('Please enter a name'), findsOneWidget);
       expect(find.text('What should we call you?'), findsOneWidget);
     });
+
+    testWidgets(
+        'leaving the slip step with nothing read leaves no badge behind, '
+        'and coming back opens the slip page again', (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+          const MaterialApp(home: OnboardingFlow(resume: true)));
+      await tester.pumpAndSettle();
+      // Past categories to the slip step.
+      while (find.byKey(const ValueKey('slip-step-next')).evaluate().isEmpty) {
+        final skip = find.text('Skip for now');
+        await tester.tap(skip.evaluate().isNotEmpty
+            ? skip.first
+            : find.text('Continue').last);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('slip-step-next')));
+      await tester.pumpAndSettle();
+      // Accounts next: no slip badge on it, then on to the review.
+      expect(find.byKey(const ValueKey('scan-badge')), findsNothing);
+      await tester.tap(find.text('Skip for now').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-slips')), findsOneWidget);
+      expect(find.byKey(const ValueKey('scan-badge')), findsNothing);
+
+      // The review card takes the user back to the slip page itself.
+      await tester.tap(find.byKey(const ValueKey('review-slips')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('slip-step-next')), findsOneWidget);
+    });
   });
 }
 

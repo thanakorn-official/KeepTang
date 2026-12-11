@@ -2715,13 +2715,32 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           if (hasItems)
                             _saveBar(scheme, selectable)
                           else if (widget.onNext != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: TextButton.icon(
-                                onPressed: widget.onNext,
-                                icon: const Icon(Icons.arrow_forward_rounded,
-                                    size: 18),
-                                label: Text(T.get('obNext')),
+                            // The same bottom panel and big button as the
+                            // other setup steps.
+                            Container(
+                              width: double.infinity,
+                              padding:
+                                  const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                              decoration: BoxDecoration(
+                                color: scheme.surface.withValues(alpha: .92),
+                                border: Border(
+                                    top: BorderSide(
+                                        color: scheme.outlineVariant
+                                            .withValues(alpha: .6))),
+                              ),
+                              child: SizedBox(
+                                height: 56,
+                                child: FilledButton(
+                                  key: const ValueKey('slip-step-next'),
+                                  onPressed: widget.onNext,
+                                  style: FilledButton.styleFrom(
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(18)),
+                                  ),
+                                  child: Text(T.get('obContinue'),
+                                      style: const TextStyle(fontSize: 16)),
+                                ),
                               ),
                             ),
                         ],

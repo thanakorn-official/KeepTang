@@ -342,7 +342,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   /// "Next" while reading: go on with setup, reading continues.
   void _importNext() {
-    setState(() => _importVisible = false);
+    // Nothing reading and nothing to confirm: the page is closed, so no
+    // badge for it stays on the next steps.
+    final p = _scan.value;
+    if (!p.reading && !p.hasResults) {
+      _endImport();
+    } else {
+      setState(() => _importVisible = false);
+    }
     if (_state.step == OnboardingStep.slips) _state.next();
   }
 
