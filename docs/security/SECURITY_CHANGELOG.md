@@ -1,6 +1,15 @@
 # Security changelog
 
-## Unreleased (branch feat/privacy)
+## Unreleased (branch feat/app-check)
+
+### Added
+- Firebase App Check (Play Integrity in release builds, the debug provider
+  in debug builds), measuring only: nothing is enforced yet (KT-005).
+
+### Found
+- Release APKs are signed with the Android debug key (KT-011).
+
+## v1.5.8 (branch feat/privacy)
 
 ### Added
 - Privacy page in Settings, every line checked against the code; a test
