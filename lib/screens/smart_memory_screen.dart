@@ -1,5 +1,6 @@
 import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
+import '../widgets/content_width.dart';
 
 import '../models/transaction_model.dart';
 import '../services/guest_service.dart';
@@ -205,34 +206,36 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                   icon: const Icon(Icons.delete_sweep_rounded)),
             ],
           ),
-          body: _failed
-              ? Center(child: Text(T.get('smartMemoryError')))
-              : memory == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : entries.isEmpty
-                      ? _empty(scheme, hidden)
-                      : ListView(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16,
-                              24 + MediaQuery.paddingOf(context).bottom),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                              child: Text(
-                                [
-                                  T.count('frequentHint', kFrequentUses),
-                                  if (hidden > 0)
-                                    T
-                                        .get('frequentHidden')
-                                        .replaceAll('{n}', '$hidden'),
-                                ].join(' · '),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                            for (final e in entries) _card(e, scheme),
-                          ],
-                        ),
+          body: ContentWidth(
+              child: _failed
+                  ? Center(child: Text(T.get('smartMemoryError')))
+                  : memory == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : entries.isEmpty
+                          ? _empty(scheme, hidden)
+                          : ListView(
+                              padding: EdgeInsets.fromLTRB(16, 8, 16,
+                                  24 + MediaQuery.paddingOf(context).bottom),
+                              children: [
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                                  child: Text(
+                                    [
+                                      T.count('frequentHint', kFrequentUses),
+                                      if (hidden > 0)
+                                        T
+                                            .get('frequentHidden')
+                                            .replaceAll('{n}', '$hidden'),
+                                    ].join(' · '),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: scheme.onSurfaceVariant),
+                                  ),
+                                ),
+                                for (final e in entries) _card(e, scheme),
+                              ],
+                            )),
         ));
   }
 

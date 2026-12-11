@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/content_width.dart';
 
 import '../services/update_service.dart';
 import '../utils/l10n.dart';
@@ -73,7 +74,8 @@ class _AboutScreenState extends State<AboutScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: Text(T.get('aboutTitle'))),
-        body: ListView(
+        body: ContentWidth(
+            child: ListView(
           padding: EdgeInsets.fromLTRB(
               20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
           children: [
@@ -214,7 +216,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       ?.copyWith(color: scheme.onSurfaceVariant)),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

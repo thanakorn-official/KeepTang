@@ -1,8 +1,10 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/guest_service.dart';
 import '../utils/l10n.dart';
 
 /// One stop of a [CoachTour]: the widget to point at, a short title and one
@@ -23,18 +25,41 @@ class CoachStep {
 
 /// A short "how to use this page" tour. The page dims, the part being
 /// explained stays lit inside a glowing ring, and a card says what it does.
-/// Every stop can be skipped; each page's tour runs once, and Settings can
-/// bring all of them back.
+/// Every stop can be skipped or gone back to; each page's tour runs once
+/// per user (guest or account) on this phone, and Settings can bring all
+/// of them back.
 class CoachTour {
   CoachTour._();
 
   static const _prefix = 'coach_tour_done_';
-  static bool _showing = false;
+
+  /// The tour on screen, if any. Asked of the route itself rather than
+  /// kept as a flag: a page replaced while its tour was open never
+  /// finishes that tour, and a flag would then block every later one.
+  static _CoachRoute? _open;
+  static bool get _showing => _open?.isActive ?? false;
+
+  /// Whose tours these are: each user on the phone sees them once.
+  static String _scope() {
+    try {
+      return GuestService.hasActiveWorkspace ? GuestService.workspaceScope : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static String _key(String id) {
+    final scope = _scope();
+    return scope.isEmpty ? '$_prefix$id' : '$_prefix$scope:$id';
+  }
 
   static Future<bool> isDone(String id) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool('$_prefix$id') ?? false;
+      // A tour seen before tours were kept per user counts as seen, so
+      // nobody who already saw it is shown it again.
+      return (prefs.getBool(_key(id)) ?? false) ||
+          (prefs.getBool('$_prefix$id') ?? false);
     } catch (_) {
       // No preferences (tests, broken storage): never block the page.
       return true;
@@ -65,16 +90,20 @@ class CoachTour {
       return r != null && r.top >= 0 && r.bottom <= height;
     }).toList();
     if (visible.isEmpty) return;
-    _showing = true;
+    final route = _CoachRoute(visible);
+    _open = route;
+    final key = _key(id);
     try {
-      await Navigator.of(context).push(_CoachRoute(visible));
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('$_prefix$id', true);
+      await Navigator.of(context).push(route);
     } catch (_) {
       // A tour must never break the page under it.
     } finally {
-      _showing = false;
+      if (identical(_open, route)) _open = null;
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, true);
+    } catch (_) {}
   }
 
   static Rect? _rectOf(GlobalKey key) {
@@ -111,7 +140,11 @@ class _CoachRoute extends PageRoute<void> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation,
           Animation<double> secondaryAnimation) =>
-      FadeTransition(opacity: animation, child: _CoachOverlay(steps: steps));
+      // "Reduce motion": the tour just appears.
+      MediaQuery.disableAnimationsOf(context)
+          ? _CoachOverlay(steps: steps)
+          : FadeTransition(
+              opacity: animation, child: _CoachOverlay(steps: steps));
 }
 
 class _CoachOverlay extends StatefulWidget {
@@ -149,15 +182,25 @@ class _CoachOverlayState extends State<_CoachOverlay>
     return rect?.inflate(8);
   }
 
-  void _go(int next) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // "Reduce motion": the ring jumps instead of gliding.
+    _move.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 380);
+  }
+
+  void _go(int next, {int by = 1}) {
+    if (next < 0) return;
     if (next >= widget.steps.length) {
       Navigator.of(context).pop();
       return;
     }
     final rect = _targetRect(next);
     if (rect == null) {
-      // That part scrolled away or closed: move on to the next one.
-      _go(next + 1);
+      // That part scrolled away or closed: move on past it.
+      _go(next + by, by: by);
       return;
     }
     setState(() {
@@ -179,51 +222,68 @@ class _CoachOverlayState extends State<_CoachOverlay>
     final step = widget.steps[_index];
     final last = _index == widget.steps.length - 1;
     final size = MediaQuery.sizeOf(context);
+    void next() => _go(_index + 1);
+    void back() => _go(_index - 1, by: -1);
     return PopScope(
-      // Back always leaves the tour.
+      // The system back always leaves the tour.
       canPop: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: AnimatedBuilder(
-          animation: _move,
-          builder: (context, _) {
-            // The ring always stays on screen, even round full-width parts.
-            final raw = _current ?? Rect.zero;
-            final hole = Rect.fromLTRB(
-              raw.left.clamp(6.0, size.width - 6),
-              raw.top.clamp(6.0, size.height - 6),
-              raw.right.clamp(6.0, size.width - 6),
-              raw.bottom.clamp(6.0, size.height - 6),
-            );
-            final below = hole.center.dy < size.height * .55;
-            return Stack(children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _go(_index + 1),
-                  child: CustomPaint(painter: _HolePainter(hole)),
-                ),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                top: below
-                    ? (hole.bottom + 16).clamp(0, size.height - 240).toDouble()
-                    : null,
-                bottom: below
-                    ? null
-                    : (size.height - hole.top + 16)
-                        .clamp(0, size.height - 240)
-                        .toDouble(),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: _card(context, step, last),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowRight): next,
+          const SingleActivator(LogicalKeyboardKey.enter): next,
+          const SingleActivator(LogicalKeyboardKey.space): next,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): back,
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).pop(),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: AnimatedBuilder(
+              animation: _move,
+              builder: (context, _) {
+                // The ring always stays on screen, even round full-width parts.
+                final raw = _current ?? Rect.zero;
+                final hole = Rect.fromLTRB(
+                  raw.left.clamp(6.0, size.width - 6),
+                  raw.top.clamp(6.0, size.height - 6),
+                  raw.right.clamp(6.0, size.width - 6),
+                  raw.bottom.clamp(6.0, size.height - 6),
+                );
+                final below = hole.center.dy < size.height * .55;
+                return Stack(children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _go(_index + 1),
+                      child: CustomPaint(painter: _HolePainter(hole)),
+                    ),
                   ),
-                ),
-              ),
-            ]);
-          },
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    top: below
+                        ? (hole.bottom + 16)
+                            .clamp(0, size.height - 240)
+                            .toDouble()
+                        : null,
+                    bottom: below
+                        ? null
+                        : (size.height - hole.top + 16)
+                            .clamp(0, size.height - 240)
+                            .toDouble(),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: _card(context, step, last),
+                      ),
+                    ),
+                  ),
+                ]);
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -269,7 +329,14 @@ class _CoachOverlayState extends State<_CoachOverlay>
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: scheme.onSurfaceVariant)),
-            const SizedBox(width: 6),
+            // Leaving the tour is always one tap away.
+            IconButton(
+              key: const ValueKey('tour-close'),
+              tooltip: T.get('tourSkip'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close_rounded, size: 20),
+            ),
           ]),
           const SizedBox(height: 8),
           Padding(
@@ -291,10 +358,18 @@ class _CoachOverlayState extends State<_CoachOverlay>
                 ),
               ),
             const Spacer(),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(T.get('tourSkip')),
-            ),
+            if (_index == 0)
+              TextButton(
+                key: const ValueKey('tour-skip'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(T.get('tourSkip')),
+              )
+            else
+              TextButton(
+                key: const ValueKey('tour-back'),
+                onPressed: () => _go(_index - 1, by: -1),
+                child: Text(T.get('tourBack')),
+              ),
             const SizedBox(width: 4),
             FilledButton(
               onPressed: () => _go(_index + 1),

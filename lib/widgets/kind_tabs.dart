@@ -218,8 +218,9 @@ class _KindSwipeState extends State<KindSwipe> {
           return false;
         },
         child: AnimatedContainer(
-          duration:
-              _dragging ? Duration.zero : const Duration(milliseconds: 240),
+          duration: _dragging || MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
           transform: Matrix4.translationValues(_dx, 0, 0),
           child: widget.child,
