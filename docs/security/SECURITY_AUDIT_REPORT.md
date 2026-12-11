@@ -27,7 +27,7 @@ workspace and read or change its transactions. That is the main finding.
 | KT-007 | No email verification or MFA for email accounts | Low | OPEN |
 | KT-008 | Emulator test runs share the device's offline cache with production | High (process) | FIXED; caused INC-2026-12-11 |
 | KT-009 | Known vulnerabilities in rules-test tooling (dev only) | Low | ACCEPTED |
-| KT-010 | Several Dart packages behind latest | Low | OPEN |
+| KT-010 | Several Dart packages behind latest | Low | FIXED (not released) |
 
 Details and evidence: [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md).
 

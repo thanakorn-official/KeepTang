@@ -1,5 +1,20 @@
 # Security changelog
 
+## Unreleased (branch feat/privacy)
+
+### Added
+- Privacy page in Settings, every line checked against the code; a test
+  fails when a claim stops matching (no trackers, slips not uploaded,
+  30-day trash).
+- "Download my data": CSV (cells a spreadsheet would run as a formula are
+  defused) or full JSON, saved through Android's own "save as" screen, no
+  storage permission; the Guest ID and recovery key are never written.
+
+### Fixed
+- Deleting a guest also deletes this phone's anonymous Firebase sign-in
+  (PDPA erasure gap). Email accounts are never touched by this step.
+- Dart packages updated (KT-010).
+
 ## v1.5.5 (2026-12-11)
 
 ### Fixed, rules deployed 2026-12-11

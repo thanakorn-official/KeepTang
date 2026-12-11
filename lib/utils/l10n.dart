@@ -754,6 +754,11 @@ class T {
       'newAccNext': 'บัญชีถัดไป',
       'newAccFix': 'ยังกรอกไม่ครบ',
       'settingsPrivacy': 'ความเป็นส่วนตัวและข้อมูล',
+      'obSkipSlipsTitle': 'ข้ามสลิปที่ยังไม่บันทึก?',
+      'obSkipSlipsBody':
+          'สลิปที่อ่านแล้วแต่ยังไม่บันทึกจะไม่ถูกเพิ่ม อ่านใหม่ได้ทีหลังจากปุ่มอ่านสลิป',
+      'obSkipSlipsKeep': 'กลับไปบันทึก',
+      'obSkipSlipsConfirm': 'ข้ามแล้วเริ่มใช้งาน',
       'privacyTitle': 'นโยบายความเป็นส่วนตัว',
       'privacySubtitle': 'เก็บอะไร เก็บที่ไหน ลบอย่างไร',
       'privWhatTitle': 'เก็บอะไรบ้าง',
@@ -779,7 +784,7 @@ class T {
           'ดูและแก้ได้ในแอป ดาวน์โหลดข้อมูลทั้งหมดได้ และลบบัญชีพร้อมข้อมูลทั้งหมดได้ที่ จัดการบัญชี สงสัยอะไรติดต่อได้ที่หน้า GitHub ของ KeepTang',
       'privUpdated': 'ปรับปรุงล่าสุด 11 ธ.ค. 2026',
       'exportTitle': 'ดาวน์โหลดข้อมูลของฉัน',
-      'exportSubtitle': 'รายการทั้งหมดเป็นไฟล์ เก็บไว้ที่ไหนก็ได้',
+      'exportSubtitle': 'บันทึกรายการทั้งหมดเป็นไฟล์',
       'exportChoose': 'เลือกแบบไฟล์',
       'exportPickCsv': 'ตาราง (CSV)',
       'exportPickCsvDesc': 'เปิดใน Excel หรือ Google Sheets',
@@ -1575,6 +1580,11 @@ class T {
       'newAccNext': 'Next account',
       'newAccFix': 'Not filled in yet',
       'settingsPrivacy': 'Privacy and data',
+      'obSkipSlipsTitle': 'Skip the slips not saved yet?',
+      'obSkipSlipsBody':
+          'Slips read but not saved will not be added. You can read them again later with the slip button',
+      'obSkipSlipsKeep': 'Back to save them',
+      'obSkipSlipsConfirm': 'Skip and start',
       'privacyTitle': 'Privacy policy',
       'privacySubtitle': 'What is kept, where, and how to delete it',
       'privWhatTitle': 'What is kept',
@@ -1600,12 +1610,13 @@ class T {
           'See and edit it in the app, download all of it, and delete your account with all its data under Manage account. Questions: the KeepTang page on GitHub',
       'privUpdated': 'Last updated 11 Dec 2026',
       'exportTitle': 'Download my data',
-      'exportSubtitle': 'All your entries as a file you keep',
+      'exportSubtitle': 'Save all your entries as a file',
       'exportChoose': 'Choose a file type',
       'exportPickCsv': 'Spreadsheet (CSV)',
       'exportPickCsvDesc': 'Opens in Excel or Google Sheets',
       'exportPickJson': 'Full copy (JSON)',
-      'exportPickJsonDesc': 'Everything including settings, to keep as a backup',
+      'exportPickJsonDesc':
+          'Everything including settings, to keep as a backup',
       'exportWorking': 'Preparing the file…',
       'exportSaved': 'File saved',
       'exportFailed': 'Could not save the file. Try again',
@@ -1629,7 +1640,7 @@ class T {
     return _dict[lang]?[key] ?? _dict['th']?[key] ?? key;
   }
 
-  /// [key] with `{n}` filled in, using its "<key>One" text for exactly one
+  /// [key] with `{n}` filled in, using its `<key>One` text for exactly one
   /// ("Save 1 entry", never "Save 1 entries"). Thai has no plural forms, so
   /// its One texts read the same as the others.
   static String count(String key, int n) {
