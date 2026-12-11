@@ -1,3 +1,4 @@
+import '../widgets/new_accounts_sheet.dart';
 import '../widgets/safe_sheet.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -1006,83 +1007,14 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     return account;
   }
 
-  Future<PaymentAccount?> _askNewAccount(
-      NewAccountProposal p, List<PaymentAccount> taken) async {
-    var name = p.bankName;
-    if (taken.any((a) => a.name.toLowerCase() == name.toLowerCase()) &&
-        (p.accountSuffix ?? '').isNotEmpty) {
-      name = '${p.bankName} ${p.accountSuffix}';
-    }
-    final nameC = TextEditingController(text: name);
-    final balC = TextEditingController();
-    String? err;
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: ScrambleText(T.get('obNewAccountTitle')),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ScrambleText(T.get('obNewAccountDesc')),
-                const SizedBox(height: 12),
-                TextField(
-                    controller: nameC,
-                    maxLength: 30,
-                    decoration: obDecoration(T.get('obAccountName'))),
-                TextField(
-                  controller: balC,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: obDecoration(T.get('obBalanceLabel'),
-                      error: err,
-                      hint: T.get('obBalanceHint'),
-                      helper: T.get('obBalanceHelp')),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: ScrambleText(T.get('obCancel'))),
-            FilledButton(
-              onPressed: () {
-                final n = nameC.text.trim();
-                if (n.isEmpty ||
-                    n == PaymentAccountStore.reservedName ||
-                    taken.any((a) => a.name.toLowerCase() == n.toLowerCase())) {
-                  setLocal(() => err = T.get('obPaymentNameDuplicate'));
-                } else if (Money.parse(balC.text) == null) {
-                  setLocal(() => err = T.get('obBalanceInvalid'));
-                } else {
-                  Navigator.pop(ctx, true);
-                }
-              },
-              child: ScrambleText(T.get('obConfirm')),
-            ),
-          ],
-        ),
-      ),
-    );
-    final account = ok == true
-        ? PaymentAccount(
-            id: PaymentAccountStore.newId('acc'),
-            ownerScope: GuestService.workspaceScope,
-            type: p.type,
-            name: nameC.text.trim(),
-            bankName: p.bankName,
-            accountSuffix: p.accountSuffix,
-            referenceBalanceSatang: Money.parse(balC.text)!,
-            referenceAt: DateTime.now(),
-            createdFromSlip: true,
-          )
-        : null;
-    nameC.dispose();
-    balC.dispose();
-    return account;
+  /// The bank's name, or with its account suffix when an account of that
+  /// name already exists.
+  String _suggestName(NewAccountProposal p, List<PaymentAccount> taken) {
+    final clash =
+        taken.any((a) => a.name.toLowerCase() == p.bankName.toLowerCase());
+    return clash && (p.accountSuffix ?? '').isNotEmpty
+        ? '${p.bankName} ${p.accountSuffix}'
+        : p.bankName;
   }
 
   /// Confirmed slips teach the smart memory what these payees usually are.
@@ -1119,19 +1051,52 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     if (chosen.isEmpty || _saving) return;
     setState(() => _saving = true);
     try {
-      // 1. Create proposed accounts (user reviews name + balance first).
+      // 1. Create proposed accounts: all of them on one sheet, where the
+      // user reviews each name and enters its balance now.
       final created = <String, PaymentAccount>{};
       var all = [..._accounts];
+      final drafts =
+          <String, ({NewAccountProposal p, int n, int out, int inn})>{};
       for (final item in chosen) {
-        for (final p
-            in [item.newFrom, item.newTo].whereType<NewAccountProposal>()) {
+        for (final (p, outgoing) in [
+          (item.newFrom, true),
+          (item.newTo, false)
+        ]) {
+          if (p == null) continue;
           final key = '${p.bankName}|${p.accountSuffix ?? ''}';
-          if (created.containsKey(key)) continue;
-          final account = await _askNewAccount(p, all);
-          if (account == null) return; // user cancelled: save nothing
-          created[key] = account;
-          all = [...all, account];
+          final d = drafts[key] ?? (p: p, n: 0, out: 0, inn: 0);
+          final amount = item.amountSatang ?? 0;
+          drafts[key] = (
+            p: p,
+            n: d.n + 1,
+            out: d.out + (outgoing ? amount : 0),
+            inn: d.inn + (outgoing ? 0 : amount),
+          );
         }
+      }
+      if (drafts.isNotEmpty) {
+        final keys = drafts.keys.toList();
+        final made = await showNewAccountsSheet(
+          context,
+          existing: all,
+          drafts: [
+            for (final k in keys)
+              NewAccountDraft(
+                bankName: drafts[k]!.p.bankName,
+                type: drafts[k]!.p.type,
+                accountSuffix: drafts[k]!.p.accountSuffix,
+                suggestedName: _suggestName(drafts[k]!.p, all),
+                slipCount: drafts[k]!.n,
+                outSatang: drafts[k]!.out,
+                inSatang: drafts[k]!.inn,
+              ),
+          ],
+        );
+        if (made == null) return; // user backed out: save nothing
+        for (var i = 0; i < keys.length; i++) {
+          created[keys[i]] = made[i];
+        }
+        all = [...all, ...made];
       }
       if (created.isNotEmpty || _manualAccounts.isNotEmpty) {
         if (widget.staged == null) {

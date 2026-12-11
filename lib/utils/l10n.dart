@@ -714,6 +714,19 @@ class T {
       'tapCardToView':
           'แตะการ์ดเพื่อดูบัญชีนั้น · กดค้างที่ไอคอนลากเพื่อเรียงใหม่',
       'nEntries': '{n} รายการ',
+      'newAccTitle': 'เพิ่มบัญชีใหม่ {n} บัญชี',
+      'newAccTitleOne': 'เพิ่มบัญชีใหม่ 1 บัญชี',
+      'newAccDesc':
+          'สลิปที่เลือกมาจากบัญชีที่ยังไม่มีในแอป ตรวจชื่อและใส่ยอดเงินตอนนี้ของแต่ละบัญชี แล้วกดเพิ่มทีเดียว',
+      'newAccSwipe': 'ปัดซ้าย-ขวา หรือแตะด้านบนเพื่อสลับบัญชี',
+      'newAccUsedBy': 'จากสลิป {n} ใบ',
+      'newAccOut': 'จ่ายออก',
+      'newAccIn': 'รับเข้า',
+      'newAccStep': 'บัญชี {i} จาก {n}',
+      'newAccAddN': 'เพิ่ม {n} บัญชีแล้วบันทึก',
+      'newAccAddNOne': 'เพิ่มบัญชีแล้วบันทึก',
+      'newAccNext': 'บัญชีถัดไป',
+      'newAccFix': 'ยังกรอกไม่ครบ',
     },
     'en': {
       'appTitle': 'KeepTang',
@@ -1446,6 +1459,20 @@ class T {
       'myAccounts': 'My accounts',
       'tapCardToView': 'Tap a card to view it · drag the handle to reorder',
       'nEntries': '{n} entries',
+      'newAccTitle': 'Add {n} new accounts',
+      'newAccTitleOne': 'Add 1 new account',
+      'newAccDesc':
+          'These slips come from accounts the app does not have yet. Check each name, enter its balance now, then add them all at once.',
+      'newAccSwipe': 'Swipe, or tap one above, to switch accounts',
+      'newAccUsedBy': 'From {n} slips',
+      'newAccUsedByOne': 'From 1 slip',
+      'newAccOut': 'Paid out',
+      'newAccIn': 'Received',
+      'newAccStep': 'Account {i} of {n}',
+      'newAccAddN': 'Add {n} accounts and save',
+      'newAccAddNOne': 'Add the account and save',
+      'newAccNext': 'Next account',
+      'newAccFix': 'Not filled in yet',
     }
   };
 
