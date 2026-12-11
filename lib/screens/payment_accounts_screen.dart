@@ -1,6 +1,7 @@
 import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
+import '../widgets/content_width.dart';
 import 'package:intl/intl.dart';
 
 import '../models/payment_account.dart';
@@ -532,81 +533,82 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
             icon: const Icon(Icons.add_rounded),
             label: ScrambleText(T.get('obAddAccount')),
           ),
-          body: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(
-                      16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
-                  children: [
-                    if (_error != null)
-                      ScrambleText(T.get(_error!),
-                          style: TextStyle(color: scheme.error)),
-                    if (_accounts.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48),
-                        child:
-                            Center(child: ScrambleText(T.get('obNoAccounts'))),
-                      )
-                    else ...[
-                      // The page's one hint, right under its title.
-                      PageHint(T.get('obReorderHint')),
-                      _summary(scheme),
-                      const SizedBox(height: 4),
-                    ],
-                    for (final t in PaymentAccountType.values)
-                      if (_accounts.any((a) => a.type == t)) ...[
-                        _groupHeader(t, [
-                          for (final a in _accounts)
-                            if (a.type == t) a
-                        ]),
-                        ReorderableListView(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          buildDefaultDragHandles: false,
-                          onReorderItem: (o, n) => _reorder(t, o, n),
-                          children: [
-                            for (final (i, a) in [
+          body: ContentWidth(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16,
+                          96 + MediaQuery.paddingOf(context).bottom),
+                      children: [
+                        if (_error != null)
+                          ScrambleText(T.get(_error!),
+                              style: TextStyle(color: scheme.error)),
+                        if (_accounts.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 48),
+                            child: Center(
+                                child: ScrambleText(T.get('obNoAccounts'))),
+                          )
+                        else ...[
+                          // The page's one hint, right under its title.
+                          PageHint(T.get('obReorderHint')),
+                          _summary(scheme),
+                          const SizedBox(height: 4),
+                        ],
+                        for (final t in PaymentAccountType.values)
+                          if (_accounts.any((a) => a.type == t)) ...[
+                            _groupHeader(t, [
                               for (final a in _accounts)
                                 if (a.type == t) a
-                            ].indexed)
-                              ReorderableDelayedDragStartListener(
-                                key: ValueKey(a.id),
-                                index: i,
-                                child: _accountTile(a),
-                              ),
+                            ]),
+                            ReorderableListView(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              buildDefaultDragHandles: false,
+                              onReorderItem: (o, n) => _reorder(t, o, n),
+                              children: [
+                                for (final (i, a) in [
+                                  for (final a in _accounts)
+                                    if (a.type == t) a
+                                ].indexed)
+                                  ReorderableDelayedDragStartListener(
+                                    key: ValueKey(a.id),
+                                    index: i,
+                                    child: _accountTile(a),
+                                  ),
+                              ],
+                            ),
                           ],
-                        ),
-                      ],
-                    if (_legacyNames.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
-                        child: ScrambleText(T.get('obLegacyNames'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 15)),
-                      ),
-                      for (final name in _legacyNames)
-                        Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            leading: const CircleAvatar(
-                                child: Icon(Icons.payments_rounded)),
-                            title: Text(name,
+                        if (_legacyNames.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+                            child: ScrambleText(T.get('obLegacyNames'),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            subtitle: _legacyBalances.containsKey(name)
-                                ? Text(
-                                    '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis)
-                                : null,
-                            trailing:
-                                const Icon(Icons.add_circle_outline_rounded),
-                            onTap: () => _adopt(name),
+                                    fontWeight: FontWeight.w800, fontSize: 15)),
                           ),
-                        ),
-                    ],
-                  ],
-                ),
+                          for (final name in _legacyNames)
+                            Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              child: ListTile(
+                                leading: const CircleAvatar(
+                                    child: Icon(Icons.payments_rounded)),
+                                title: Text(name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                                subtitle: _legacyBalances.containsKey(name)
+                                    ? Text(
+                                        '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis)
+                                    : null,
+                                trailing: const Icon(
+                                    Icons.add_circle_outline_rounded),
+                                onTap: () => _adopt(name),
+                              ),
+                            ),
+                        ],
+                      ],
+                    )),
         ));
   }
 }

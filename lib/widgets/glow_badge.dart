@@ -47,7 +47,8 @@ class GlowBadge extends StatelessWidget {
   }
 }
 
-/// Fades and lifts its child in once, when first shown.
+/// Fades and lifts its child in once, when first shown. With "reduce
+/// motion" on, the child is simply there.
 class RiseIn extends StatelessWidget {
   const RiseIn({
     super.key,
@@ -62,6 +63,7 @@ class RiseIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) return child;
     final total = const Duration(milliseconds: 460) + delay;
     final start = delay.inMilliseconds / total.inMilliseconds;
     return TweenAnimationBuilder<double>(

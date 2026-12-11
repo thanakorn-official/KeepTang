@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../widgets/state_message.dart';
+import '../widgets/content_width.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -2023,9 +2025,11 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     }
     if (groups.isEmpty) {
       return [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Center(child: Text(T.get('slipNoneInFilter'))),
+        StateMessage(
+          kind: StateKind.empty,
+          compact: true,
+          icon: Icons.filter_alt_off_rounded,
+          title: T.get('slipNoneInFilter'),
         )
       ];
     }
@@ -2629,7 +2633,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 ),
             ],
           ),
-          body: SafeArea(
+          body: ContentWidth(
+              child: SafeArea(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _reading || _finding
@@ -2745,7 +2750,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                             ),
                         ],
                       ),
-          ),
+          )),
         ));
   }
 }

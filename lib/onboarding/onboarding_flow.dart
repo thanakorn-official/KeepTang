@@ -567,7 +567,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           Positioned.fill(
             key: const ValueKey('flow-body'),
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 320),
+              // "Reduce motion": steps change without sliding.
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 320),
               switchInCurve: Curves.easeOutCubic,
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,

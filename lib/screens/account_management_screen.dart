@@ -1,6 +1,7 @@
 import '../widgets/pattern_background.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../widgets/content_width.dart';
 import 'package:flutter/services.dart';
 
 import '../main.dart';
@@ -639,7 +640,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             child: Scaffold(
               backgroundColor: Colors.transparent,
               appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
-              body: ListView(
+              body: ContentWidth(
+                  child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   20,
                   16,
@@ -654,7 +656,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                   _heading('accountSession'),
                   _dangerAction(),
                 ],
-              ),
+              )),
             )),
       );
 }

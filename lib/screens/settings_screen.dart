@@ -2,6 +2,8 @@ import '../utils/legacy_icons.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
+import '../widgets/state_message.dart';
+import '../widgets/content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -172,11 +174,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              body: StreamBuilder<QuerySnapshot>(
+              body: ContentWidth(
+                  child: StreamBuilder<QuerySnapshot>(
                 stream: _transactionsCollection.snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(child: ScrambleText(T.get('loadError')));
+                    return Center(
+                        child: StateMessage(
+                            kind: StateKind.error,
+                            title: T.get('loadError'),
+                            message: T.get('loadErrorHint')));
                   }
                   if (!snapshot.hasData) {
                     return const SkeletonPulse(child: SkeletonList());
@@ -190,7 +197,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       return bDeleted.compareTo(aDeleted);
                     });
                   if (docs.isEmpty) {
-                    return Center(child: ScrambleText(T.get('trashEmpty')));
+                    return Center(
+                        child: StateMessage(
+                            kind: StateKind.empty,
+                            icon: Icons.delete_outline_rounded,
+                            title: T.get('trashEmpty'),
+                            message: T.get('trashEmptyHint')));
                   }
 
                   return ListView.builder(
@@ -356,7 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   );
                 },
-              ),
+              )),
             )),
       ),
     );
@@ -961,7 +973,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   appBar: AppBar(
                     title: ScrambleText(T.get('manageCategories')),
                   ),
-                  body: Column(children: [
+                  body: ContentWidth(
+                      child: Column(children: [
                     header,
                     Expanded(
                       child: visible.isEmpty
@@ -1003,7 +1016,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                     ),
-                  ]),
+                  ])),
                   floatingActionButtonLocation:
                       FloatingActionButtonLocation.centerFloat,
                   floatingActionButton: selected.isNotEmpty
@@ -1209,8 +1222,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  // ---- tour ------------------------------------------------------------
+
+  final _tourAccountKey = GlobalKey();
+  final _tourDataKey = GlobalKey();
+  final _tourDisplayKey = GlobalKey();
+  final _tourHelpKey = GlobalKey();
+  bool _tourQueued = false;
+
+  /// Settings shows its short tour once, after the page has loaded.
+  void _queueTour() {
+    if (_tourQueued) return;
+    _tourQueued = true;
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      CoachTour.maybeShow(context, id: 'settings', scroll: true, steps: [
+        CoachStep(
+            target: _tourAccountKey,
+            icon: Icons.verified_user_rounded,
+            title: T.get('tourSetAccountTitle'),
+            text: T.get('tourSetAccount')),
+        CoachStep(
+            target: _tourDataKey,
+            icon: Icons.category_rounded,
+            title: T.get('tourSetDataTitle'),
+            text: T.get('tourSetData')),
+        CoachStep(
+            target: _tourDisplayKey,
+            icon: Icons.palette_rounded,
+            title: T.get('tourSetDisplayTitle'),
+            text: T.get('tourSetDisplay')),
+        CoachStep(
+            target: _tourHelpKey,
+            icon: Icons.school_rounded,
+            title: T.get('tourSetHelpTitle'),
+            text: T.get('tourSetHelp')),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_loadingSettings) _queueTour();
     return ValueListenableBuilder<String>(
       valueListenable: languageNotifier,
       builder: (context, currentLang, child) {
@@ -1222,183 +1275,200 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: ScrambleText(T.get('settings')),
                 centerTitle: false,
               ),
-              body: _loadingSettings
-                  ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
-                  : ListView(
-                      padding: EdgeInsets.only(
-                        left: 20,
-                        right: 20,
-                        top: 16,
-                        bottom: MediaQuery.of(context).padding.bottom + 24,
-                      ),
-                      children: [
-                        // The page's one hint, right under its title.
-                        PageHint(T.get('settingsHint')),
-                        _buildSectionHeading('account'),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 8,
-                            ),
-                            leading: CircleAvatar(
-                              backgroundColor: const Color(0xFF0A665E),
-                              foregroundColor: Colors.white,
-                              child: Icon(
-                                AccountService.user == null
-                                    ? Icons.person_outline_rounded
-                                    : Icons.verified_user_rounded,
-                              ),
-                            ),
-                            title: ScrambleText(T.get('accountManagement')),
-                            subtitle: _oneLine(
-                                '${GuestService.workspaceName ?? GuestService.guestId} · '
-                                '${AccountService.user?.email ?? T.get('guestMode')}'),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AccountManagementScreen(),
-                              ),
-                            ),
+              body: ContentWidth(
+                  child: _loadingSettings
+                      ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
+                      : ListView(
+                          padding: EdgeInsets.only(
+                            left: 20,
+                            right: 20,
+                            top: 16,
+                            bottom: MediaQuery.of(context).padding.bottom + 24,
                           ),
-                        ),
-                        _buildSectionHeading('settingsDataTools'),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              ListTile(
-                                leading: _lead(Icons.category_rounded),
-                                title: ScrambleText(T.get('manageCategories')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: _openManageCategoriesScreen,
-                              ),
-                              const Divider(height: 1, indent: 72),
-                              ListTile(
-                                leading: _lead(Icons.account_balance_rounded),
-                                title: ScrambleText(T.get('managePayments')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const PaymentAccountsScreen()),
+                          children: [
+                            // The page's one hint, right under its title.
+                            PageHint(T.get('settingsHint')),
+                            _buildSectionHeading('account'),
+                            Card(
+                              key: _tourAccountKey,
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 8,
                                 ),
-                              ),
-                              const Divider(height: 1, indent: 72),
-                              ListTile(
-                                leading: _lead(Icons.document_scanner_rounded),
-                                title: ScrambleText(T.get('obSettingsSlips')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const SlipSettingsScreen()),
-                                ),
-                              ),
-                              const Divider(height: 1, indent: 72),
-                              ListTile(
-                                leading: _lead(Icons.psychology_rounded),
-                                title: ScrambleText(T.get('smartMemory')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const SmartMemoryScreen()),
-                                ),
-                              ),
-                              const Divider(height: 1, indent: 72),
-                              ListTile(
-                                leading: _lead(Icons.delete_outline_rounded),
-                                title: ScrambleText(T.get('trash')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: _openTrash,
-                              ),
-                            ],
-                          ),
-                        ),
-                        _buildSectionHeading('settingsDisplay'),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              ListTile(
-                                leading: _lead(Icons.palette_rounded),
-                                title: ScrambleText(T.get('theme')),
-                                subtitle: ValueListenableBuilder<String>(
-                                  valueListenable: themeNotifier,
-                                  builder: (context, mode, _) =>
-                                      ValueListenableBuilder<int>(
-                                    valueListenable: accentNotifier,
-                                    builder: (context, accent, _) => _oneLine(
-                                        '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
+                                leading: CircleAvatar(
+                                  backgroundColor: const Color(0xFF0A665E),
+                                  foregroundColor: Colors.white,
+                                  child: Icon(
+                                    AccountService.user == null
+                                        ? Icons.person_outline_rounded
+                                        : Icons.verified_user_rounded,
                                   ),
                                 ),
-                                trailing: ValueListenableBuilder<int>(
-                                  valueListenable: accentNotifier,
-                                  builder: (context, accent, _) => CircleAvatar(
-                                    radius: 11,
-                                    backgroundColor: AppThemes.accents[accent],
-                                  ),
-                                ),
-                                onTap: _chooseTheme,
-                              ),
-                              const Divider(height: 1, indent: 72),
-                              ListTile(
-                                leading: _lead(Icons.language_rounded),
-                                title: ScrambleText(T.get('language')),
-                                subtitle: _oneLine(T.get(currentLang == 'th'
-                                    ? 'thaiLanguage'
-                                    : 'englishLanguage')),
+                                title: ScrambleText(T.get('accountManagement')),
+                                subtitle: _oneLine(
+                                    '${GuestService.workspaceName ?? GuestService.guestId} · '
+                                    '${AccountService.user?.email ?? T.get('guestMode')}'),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
-                                onTap: _chooseLanguage,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const AccountManagementScreen(),
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                        _buildSectionHeading('settingsHelp'),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            leading: _lead(Icons.school_rounded),
-                            title: ScrambleText(T.get('settingsTourAgain')),
-                            trailing: const Icon(Icons.replay_rounded),
-                            onTap: () async {
-                              await CoachTour.resetAll();
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          T.get('settingsTourAgainDone'))));
-                            },
-                          ),
-                        ),
-                        _buildSectionHeading('about'),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 6),
-                            leading: const AppLogo(size: 40),
-                            title: ScrambleText(T.get('aboutTitle')),
-                            subtitle: _oneLine(T
-                                .get('app_version')
-                                .replaceAll('{version}', appBuildName ?? '—')),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const AboutScreen()),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
+                            _buildSectionHeading('settingsDataTools'),
+                            Card(
+                              key: _tourDataKey,
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  ListTile(
+                                    leading: _lead(Icons.category_rounded),
+                                    title:
+                                        ScrambleText(T.get('manageCategories')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: _openManageCategoriesScreen,
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    leading:
+                                        _lead(Icons.account_balance_rounded),
+                                    title:
+                                        ScrambleText(T.get('managePayments')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const PaymentAccountsScreen()),
+                                    ),
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    leading:
+                                        _lead(Icons.document_scanner_rounded),
+                                    title:
+                                        ScrambleText(T.get('obSettingsSlips')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const SlipSettingsScreen()),
+                                    ),
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    leading: _lead(Icons.psychology_rounded),
+                                    title: ScrambleText(T.get('smartMemory')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const SmartMemoryScreen()),
+                                    ),
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    leading:
+                                        _lead(Icons.delete_outline_rounded),
+                                    title: ScrambleText(T.get('trash')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: _openTrash,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _buildSectionHeading('settingsDisplay'),
+                            Card(
+                              key: _tourDisplayKey,
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  ListTile(
+                                    leading: _lead(Icons.palette_rounded),
+                                    title: ScrambleText(T.get('theme')),
+                                    subtitle: ValueListenableBuilder<String>(
+                                      valueListenable: themeNotifier,
+                                      builder: (context, mode, _) =>
+                                          ValueListenableBuilder<int>(
+                                        valueListenable: accentNotifier,
+                                        builder: (context, accent, _) => _oneLine(
+                                            '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
+                                      ),
+                                    ),
+                                    trailing: ValueListenableBuilder<int>(
+                                      valueListenable: accentNotifier,
+                                      builder: (context, accent, _) =>
+                                          CircleAvatar(
+                                        radius: 11,
+                                        backgroundColor:
+                                            AppThemes.accents[accent],
+                                      ),
+                                    ),
+                                    onTap: _chooseTheme,
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    leading: _lead(Icons.language_rounded),
+                                    title: ScrambleText(T.get('language')),
+                                    subtitle: _oneLine(T.get(currentLang == 'th'
+                                        ? 'thaiLanguage'
+                                        : 'englishLanguage')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: _chooseLanguage,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _buildSectionHeading('settingsHelp'),
+                            Card(
+                              key: _tourHelpKey,
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                leading: _lead(Icons.school_rounded),
+                                title: ScrambleText(T.get('settingsTourAgain')),
+                                trailing: const Icon(Icons.replay_rounded),
+                                onTap: () async {
+                                  await CoachTour.resetAll();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                          content: Text(
+                                              T.get('settingsTourAgainDone'))));
+                                },
+                              ),
+                            ),
+                            _buildSectionHeading('about'),
+                            Card(
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 6),
+                                leading: const AppLogo(size: 40),
+                                title: ScrambleText(T.get('aboutTitle')),
+                                subtitle: _oneLine(T
+                                    .get('app_version')
+                                    .replaceAll(
+                                        '{version}', appBuildName ?? '—')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => const AboutScreen()),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )),
             ));
       },
     );

@@ -66,6 +66,8 @@ flutter_native_splash:
   image_dark: "assets/Logo.png"
   android: true
   ios: true
+  # After running flutter_native_splash, run python tool/splash_icon.py:
+  # Android 12+ crops the icon to a circle and the moai must fit inside it.
   android_12:
     color: "#5A5B5D"
     image: "assets/Logo.png"
