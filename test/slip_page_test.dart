@@ -26,10 +26,26 @@ void main() {
     expect(find.text('Take a photo of a slip'), findsOneWidget);
     expect(find.text('Find every slip on this phone'), findsOneWidget);
 
-    // The scan options open in place.
+    // Finding slips asks how far back in a card that pops up, not in a
+    // card added further down the page.
     await tester.tap(find.text('Find every slip on this phone'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(ChoiceChip), findsWidgets);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byKey(const ValueKey('scan-range-week')), findsOneWidget);
+    expect(find.byKey(const ValueKey('scan-range-start')), findsOneWidget);
+
+    // Picking a period marks it; cancel closes the card and reads nothing.
+    await tester.tap(find.byKey(const ValueKey('scan-range-today')));
+    await tester.pump();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('scan-range-today')),
+            matching: find.byIcon(Icons.radio_button_checked_rounded)),
+        findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Pick slip photos from the album'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

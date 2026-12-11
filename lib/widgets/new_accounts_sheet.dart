@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'safe_sheet.dart';
+
 import '../models/payment_account.dart';
 import '../onboarding/onboarding_widgets.dart';
 import '../services/guest_service.dart';
@@ -41,7 +43,8 @@ Future<List<PaymentAccount>?> showNewAccountsSheet(
   required List<NewAccountDraft> drafts,
   required List<PaymentAccount> existing,
 }) {
-  return showModalBottomSheet<List<PaymentAccount>>(
+  // Safe sheet: its buttons stay above the system navigation bar.
+  return showSafeSheet<List<PaymentAccount>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

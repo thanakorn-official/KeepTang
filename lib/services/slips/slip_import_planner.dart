@@ -31,6 +31,31 @@ class NewAccountProposal {
   final String? accountSuffix;
 }
 
+/// One key per bank and account number.
+String proposalKey(NewAccountProposal p) =>
+    '${p.bankName}|${p.accountSuffix ?? ''}';
+
+/// The distinct new accounts among [proposals], in the order found: every
+/// slip's account can then be picked for any other slip, so one paid into
+/// the user's other account is booked on it even before it is created.
+Map<String, NewAccountProposal> collectProposals(
+    Iterable<NewAccountProposal?> proposals) {
+  final found = <String, NewAccountProposal>{};
+  for (final p in proposals) {
+    if (p != null) found.putIfAbsent(proposalKey(p), () => p);
+  }
+  return found;
+}
+
+/// "KBank", or "KBank ··6087" when two found accounts share the bank.
+String proposalLabel(NewAccountProposal p, Iterable<NewAccountProposal> all) {
+  final suffix = p.accountSuffix;
+  final shared = all.where((o) => o.bankName == p.bankName).length > 1;
+  return shared && suffix != null && suffix.isNotEmpty
+      ? '${p.bankName} ··$suffix'
+      : p.bankName;
+}
+
 class SlipImportCandidate {
   const SlipImportCandidate({
     required this.status,

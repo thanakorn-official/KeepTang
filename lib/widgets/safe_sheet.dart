@@ -14,6 +14,8 @@ Future<T?> showSafeSheet<T>({
   bool isScrollControlled = false,
   bool showDragHandle = false,
   bool useSafeArea = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
   ShapeBorder? shape,
 }) {
   return showModalBottomSheet<T>(
@@ -21,6 +23,8 @@ Future<T?> showSafeSheet<T>({
     isScrollControlled: isScrollControlled,
     showDragHandle: showDragHandle,
     useSafeArea: useSafeArea,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
     shape: shape,
     builder: (sheetContext) => SafeArea(
       top: false,

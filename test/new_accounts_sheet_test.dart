@@ -24,9 +24,12 @@ void main() {
   Future<Future<List<PaymentAccount>?> Function()> pumpSheet(
       WidgetTester tester,
       {Size size = const Size(412, 915),
-      double textScale = 1}) async {
+      double textScale = 1,
+      double navBar = 0}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = FakeViewPadding(bottom: navBar);
+    tester.view.viewPadding = FakeViewPadding(bottom: navBar);
     addTearDown(tester.view.reset);
     late Future<List<PaymentAccount>?> result;
     await tester.pumpWidget(MaterialApp(
@@ -94,6 +97,17 @@ void main() {
     expect(accounts.map((a) => a.referenceBalanceSatang), [100000, 5000]);
     expect(accounts.last.type, PaymentAccountType.eWallet);
     expect(accounts.every((a) => a.createdFromSlip), isTrue);
+  });
+
+  testWidgets('the buttons stay above the system navigation bar',
+      (tester) async {
+    const height = 915.0, navBar = 48.0;
+    await pumpSheet(tester, navBar: navBar);
+    for (final label in ['บัญชีถัดไป', 'ยกเลิก']) {
+      final rect = tester.getRect(find.text(label));
+      expect(rect.bottom, lessThanOrEqualTo(height - navBar),
+          reason: '"$label" is under the navigation bar');
+    }
   });
 
   testWidgets('two accounts cannot get the same name', (tester) async {

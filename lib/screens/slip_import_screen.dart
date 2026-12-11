@@ -204,9 +204,6 @@ class _SlipImportScreenState extends State<SlipImportScreen>
   bool get _hasAutoScan =>
       widget.showAutoScan || widget.onAutoScanChanged != null;
 
-  /// With results on screen the scan options fold away; this opens them.
-  bool _scanOpen = false;
-
   /// Accounts the user created by hand from a slip (saved on confirm).
   final List<PaymentAccount> _manualAccounts = [];
   List<PaymentAccount> _accounts = [];
@@ -696,8 +693,14 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     var category = item.category ?? _defaultCategory(kind);
     PaymentAccount? from = item.from;
     PaymentAccount? to = item.to;
-    var keepNewFrom = item.newFrom != null && from == null;
-    var keepNewTo = item.newTo != null && to == null;
+    var newFrom = from == null ? item.newFrom : null;
+    var newTo = to == null ? item.newTo : null;
+    // Every account found in this batch of slips, created or not yet: a
+    // slip paid into the user's other account can be booked on it.
+    final found = _foundProposals();
+    for (final p in [newFrom, newTo]) {
+      if (p != null) found.putIfAbsent(proposalKey(p), () => p);
+    }
     String? err;
 
     final ok = await showSafeSheet<bool>(
@@ -716,11 +719,13 @@ class _SlipImportScreenState extends State<SlipImportScreen>
             String label,
             PaymentAccount? value,
             NewAccountProposal? proposal,
-            bool keepNew,
-            void Function(PaymentAccount?, bool) set) {
+            void Function(PaymentAccount?, NewAccountProposal?) set) {
+          final newValue =
+              proposal == null ? null : '__new__${proposalKey(proposal)}';
           return DropdownButtonFormField<String>(
-            key: ValueKey('$label|${value?.id}|$keepNew|${_accounts.length}'),
-            initialValue: value?.id ?? (keepNew ? '__new__' : '__none__'),
+            key: ValueKey('$label|${value?.id}|$newValue|${_accounts.length}'),
+            isExpanded: true,
+            initialValue: value?.id ?? newValue ?? '__none__',
             decoration: obDecoration(label),
             items: [
               const DropdownMenuItem(
@@ -728,11 +733,13 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                   child: Text(PaymentAccountStore.reservedName)),
               for (final a in _accounts)
                 DropdownMenuItem(value: a.id, child: Text(a.name)),
-              if (proposal != null)
+              for (final e in found.entries)
                 DropdownMenuItem(
-                    value: '__new__',
+                    value: '__new__${e.key}',
                     child: Text(
-                        '${T.get('obImportNewAccount')}: ${proposal.bankName}')),
+                        '${T.get('obImportNewAccount')}: ${proposalLabel(e.value, found.values)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis)),
               DropdownMenuItem(
                   value: '__create__',
                   child: Row(children: [
@@ -745,17 +752,17 @@ class _SlipImportScreenState extends State<SlipImportScreen>
               if (v == '__create__') {
                 final made = await _createAccountInline(ctx);
                 setLocal(() {
-                  if (made != null) set(made, false);
+                  if (made != null) set(made, null);
                 });
                 return;
               }
               setLocal(() {
-                if (v == '__new__') {
-                  set(null, true);
+                if (v != null && v.startsWith('__new__')) {
+                  set(null, found[v.substring(7)]);
                 } else if (v == '__none__' || v == null) {
-                  set(null, false);
+                  set(null, null);
                 } else {
-                  set(_accounts.firstWhere((a) => a.id == v), false);
+                  set(_accounts.firstWhere((a) => a.id == v), null);
                 }
               });
             },
@@ -908,18 +915,18 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           ]),
                           const SizedBox(height: 12),
                           if (kind != SlipKind.income)
-                            accountPicker(T.get('obFromAccount'), from,
-                                item.plan.newFromAccount, keepNewFrom, (a, n) {
+                            accountPicker(T.get('obFromAccount'), from, newFrom,
+                                (a, n) {
                               from = a;
-                              keepNewFrom = n;
+                              newFrom = n;
                             }),
                           if (kind == SlipKind.transfer)
                             const SizedBox(height: 12),
                           if (kind != SlipKind.expense)
-                            accountPicker(T.get('obToAccount'), to,
-                                item.plan.newToAccount, keepNewTo, (a, n) {
+                            accountPicker(T.get('obToAccount'), to, newTo,
+                                (a, n) {
                               to = a;
-                              keepNewTo = n;
+                              newTo = n;
                             }),
                           if (kind != SlipKind.transfer) ...[
                             const SizedBox(height: 12),
@@ -1024,8 +1031,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
           ..category = category
           ..from = from
           ..to = to
-          ..newFrom = keepNewFrom ? item.plan.newFromAccount : null
-          ..newTo = keepNewTo ? item.plan.newToAccount : null
+          ..newFrom = from == null ? newFrom : null
+          ..newTo = to == null ? newTo : null
           ..edited = true
           ..selected = true;
       });
@@ -1034,6 +1041,18 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     title.dispose();
     reference.dispose();
   }
+
+  /// The new accounts the slips on this page point to (see
+  /// [collectProposals]).
+  Map<String, NewAccountProposal> _foundProposals() => collectProposals([
+        for (final i in _items)
+          if (i.plan.status != SlipStatus.notSlip) ...[
+            i.newFrom,
+            i.newTo,
+            i.plan.newFromAccount,
+            i.plan.newToAccount
+          ]
+      ]);
 
   static TxKind _txKind(SlipKind k) => switch (k) {
         SlipKind.expense => TxKind.expense,
@@ -1916,8 +1935,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       child: Row(children: [
         b(Icons.photo_library_rounded, T.get('slipShortPick'), _pickGallery),
         b(Icons.photo_camera_rounded, T.get('slipShortCamera'), _takePhoto),
-        b(Icons.manage_search_rounded, T.get('slipShortScan'),
-            () => setState(() => _scanOpen = !_scanOpen)),
+        b(Icons.manage_search_rounded, T.get('slipShortScan'), _askScanRange),
       ]),
     );
   }
@@ -2333,73 +2351,76 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         ScanRange.all => T.get('obRangeAll'),
       };
 
-  Widget _scanCard(bool busy) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(Icons.manage_search_rounded, color: scheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(T.get('obScanTitle'),
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800)),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in ScanRange.values)
-                  ChoiceChip(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                    labelStyle: const TextStyle(fontSize: 15),
-                    label: Text(_rangeLabel(r)),
-                    selected: _range == r,
-                    onSelected: busy
-                        ? null
-                        : (_) {
-                            if (r == ScanRange.custom) {
-                              _pickCustomRange();
-                            } else {
-                              setState(() => _range = r);
-                            }
-                          },
+  /// "Find slips on the phone": a card pops up asking how far back to
+  /// look, and the search starts from its button.
+  Future<void> _askScanRange() async {
+    final start = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          icon: Icon(Icons.manage_search_rounded,
+              size: 32, color: scheme.primary),
+          title: Text(T.get('obScanTitle')),
+          scrollable: true,
+          contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final r in ScanRange.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    key: ValueKey('scan-range-${r.name}'),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                            color: _range == r
+                                ? scheme.primary
+                                : scheme.outlineVariant)),
+                    tileColor: _range == r
+                        ? scheme.primaryContainer.withValues(alpha: .5)
+                        : null,
+                    leading: Icon(
+                        _range == r
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        color: _range == r ? scheme.primary : scheme.outline),
+                    title: Text(_rangeLabel(r),
+                        style: TextStyle(
+                            fontWeight: _range == r
+                                ? FontWeight.w800
+                                : FontWeight.w500)),
+                    trailing: r == ScanRange.custom
+                        ? const Icon(Icons.date_range_rounded)
+                        : null,
+                    onTap: () async {
+                      if (r == ScanRange.custom) {
+                        await _pickCustomRange();
+                      } else {
+                        setState(() => _range = r);
+                      }
+                      setLocal(() {});
+                    },
                   ),
-              ],
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(T.get('cancel'))),
+            FilledButton.icon(
+              key: const ValueKey('scan-range-start'),
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.search_rounded),
+              label: Text(T.get('obScanStart')),
             ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: busy
-                    ? null
-                    : () {
-                        setState(() => _scanOpen = false);
-                        _scanPhotos();
-                      },
-                icon: const Icon(Icons.search_rounded),
-                label: Text(T.get('obScanStart'),
-                    style: const TextStyle(fontSize: 16)),
-              ),
-            ),
-            if (_scanNote != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_scanNote!, style: const TextStyle(fontSize: 14)),
-              ),
           ],
-        ),
-      ),
+        );
+      }),
     );
+    if (start == true && mounted) await _scanPhotos();
   }
 
   Widget _notice(IconData icon, String text, Color tint, {Widget? action}) =>
@@ -2518,13 +2539,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
           key: _tourPickKey),
       _bigAction(Icons.photo_camera_rounded, T.get('slipCameraTitle'),
           Colors.teal, busy ? null : _takePhoto),
-      _bigAction(
-          Icons.manage_search_rounded,
-          T.get('slipScanTitle'),
-          Colors.deepPurple,
-          busy ? null : () => setState(() => _scanOpen = !_scanOpen)),
-      if (_scanOpen) _scanCard(busy),
-      if (_scanNote != null && !_scanOpen)
+      _bigAction(Icons.manage_search_rounded, T.get('slipScanTitle'),
+          Colors.deepPurple, busy ? null : _askScanRange),
+      if (_scanNote != null)
         _notice(
             Icons.info_outline_rounded, _scanNote!, scheme.onSurfaceVariant),
     ];
@@ -2532,7 +2549,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     final results = <Widget>[
       _stepper(selectable > 0 ? 3 : 2),
       _addMoreRow(busy),
-      if (_scanOpen) _scanCard(busy),
+      if (_scanNote != null)
+        _notice(Icons.info_outline_rounded, _scanNote!,
+            Theme.of(context).colorScheme.onSurfaceVariant),
       SectionTitle(T.get('slipSectionOverview'),
           padding: const EdgeInsets.fromLTRB(2, 12, 2, 10)),
       _overview(),
