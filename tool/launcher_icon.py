@@ -1,8 +1,10 @@
 """Builds the Android launcher icon from assets/LogoStone.png.
 
-The icon is the moai alone on a transparent background, with no grey plate:
-  - adaptive icon (Android 8+): transparent background layer, and the moai
-    centred inside the safe area of the foreground layer
+The icon is the moai on a black plate:
+  - adaptive icon (Android 8+): a black background layer
+    (@color/ic_launcher_background), so every launcher shows the same plate
+    instead of some drawing their own and some none, and the moai centred
+    inside the safe area of the foreground layer
   - legacy icon (Android 7): the moai on a transparent square
 
 Run from the project root:  python tool/launcher_icon.py
@@ -32,7 +34,7 @@ LEGACY_HEIGHT = 0.88
 
 ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@android:color/transparent"/>
+  <background android:drawable="@color/ic_launcher_background"/>
   <foreground android:drawable="@drawable/ic_launcher_foreground"/>
   <monochrome>
       <inset
