@@ -92,8 +92,7 @@ void main() {
       );
     });
 
-    test('an entry already hidden when the balance was typed is left out',
-        () {
+    test('an entry already hidden when the balance was typed is left out', () {
       // PaoTang: typed 44 with an old +100 entry hidden at the time. The
       // fill must not turn into -100 for it.
       expect(
@@ -111,7 +110,8 @@ void main() {
       );
     });
 
-    test('hiding an old entry after the balance leaves the fill alone, so the '
+    test(
+        'hiding an old entry after the balance leaves the fill alone, so the '
         'balance drops', () {
       final hidden = [
         tx('lunch', 100, slipAt,

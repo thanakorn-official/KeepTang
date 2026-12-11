@@ -27,9 +27,11 @@ void main() {
     expect(type('', '007'), '7');
     expect(type('', 'abc'), '');
     expect(type('', '-5'), '');
-    expect(GroupedAmountFormatter(allowNegative: true)
-        .formatEditUpdate(const TextEditingValue(text: ''),
-            const TextEditingValue(text: '-1200'))
-        .text, '-1,200');
+    expect(
+        GroupedAmountFormatter(allowNegative: true)
+            .formatEditUpdate(const TextEditingValue(text: ''),
+                const TextEditingValue(text: '-1200'))
+            .text,
+        '-1,200');
   });
 }

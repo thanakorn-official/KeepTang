@@ -143,7 +143,8 @@ class GuestService {
       // shown in the app can open it elsewhere once this device owns it.
       if (_key == null || _key!.isEmpty) {
         final key = _newKey();
-        await (await SharedPreferences.getInstance()).setString(_accessKey, key);
+        await (await SharedPreferences.getInstance())
+            .setString(_accessKey, key);
         _key = key;
       }
       await _ensureAccess(guestId, _key, claim: true);

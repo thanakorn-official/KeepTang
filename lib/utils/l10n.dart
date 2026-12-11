@@ -480,9 +480,10 @@ class T {
       'obFinishFailed': 'บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่',
       'obDoneTitle': 'พร้อมใช้งานแล้ว',
       'obDoneDesc': 'พร้อมใช้แล้ว แก้ทุกอย่างได้ในตั้งค่า',
-      'obGuestIdLabel': 'รหัสกู้คืนของคุณ (เก็บไว้เปิดข้อมูลบนเครื่องอื่น อย่าส่งให้ใคร)',
+      'obGuestIdLabel':
+          'รหัสกู้คืนของคุณ (เก็บไว้เปิดข้อมูลบนเครื่องอื่น อย่าส่งให้ใคร)',
       'obEnterApp': 'เข้าสู่แอป',
-      'obImportTitle': 'ตรวจสอบรายการจากสลิป',
+      'obImportTitle': 'เพิ่มรายการจากสลิป',
       'obImporting': 'กำลังอ่านสลิป...',
       'obImportNone': 'ยังไม่พบสลิปที่อ่านได้',
       'obImportSave': 'บันทึกรายการที่เลือก',
@@ -955,7 +956,8 @@ class T {
       'guestIdAdviceBody':
           'Please save this ID. You will need it to restore your data if you change devices or delete the app.',
       'guestIdAdviceDone': 'Got it',
-      'restoreTagline': 'Enter the recovery code from your previous device to open your data.',
+      'restoreTagline':
+          'Enter the recovery code from your previous device to open your data.',
       'restoreGuestIdLabel': 'Recovery code (or previous Guest ID)',
       'restoreButton': 'Restore data and sign in',
       'restoreGuestIdEmpty': 'Please enter your recovery code',
@@ -1204,9 +1206,10 @@ class T {
       'obFinishFailed': 'Could not save your setup. Please try again.',
       'obDoneTitle': 'You are all set',
       'obDoneDesc': 'All set. Change anything later in Settings',
-      'obGuestIdLabel': 'Your recovery code (keep it to open your data on another device; do not share it)',
+      'obGuestIdLabel':
+          'Your recovery code (keep it to open your data on another device; do not share it)',
       'obEnterApp': 'Open app',
-      'obImportTitle': 'Review slip transactions',
+      'obImportTitle': 'Add transactions from slips',
       'obImporting': 'Reading slips...',
       'obImportNone': 'No readable slips found yet',
       'obImportSave': 'Save selected',

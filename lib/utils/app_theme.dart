@@ -150,7 +150,19 @@ class AppThemes {
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         side: BorderSide(color: border),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        // A labelStyle here replaces Material's default one, colour included;
+        // without a colour the labels came out white on light chips.
+        labelStyle: TextStyle(
+          fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return scheme.onSurface.withValues(alpha: .38);
+            }
+            return states.contains(WidgetState.selected)
+                ? scheme.onSecondaryContainer
+                : scheme.onSurfaceVariant;
+          }),
+        ),
       ),
 
       switchTheme: SwitchThemeData(

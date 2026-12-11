@@ -99,7 +99,7 @@ class SlipOcrParser {
     caseSensitive: false,
   );
   static final _nonAmountCue = RegExp(
-    r'\bbalance\b|\bfee\b|\breference\b|\bref\b|ยอดคงเหลือ|ค่าธรรมเนียม|เลขอ้างอิง',
+    r'\bbalance\b|\bfee\b|\breference\b|\bref\b|ยอด\s*(?:เงิน\s*)?คง\s*เหลือ|ค่าธรรมเนียม|เลขอ้างอิง',
     caseSensitive: false,
   );
   // OCR may insert spaces even inside a Thai word or split off a vowel mark.
@@ -415,7 +415,8 @@ class SlipOcrParser {
             .trim())
         .where((line) => line.isNotEmpty)
         .toList();
-    final lines = titleLines.map(_normalizeDigits).toList();
+    final lines =
+        titleLines.map(_normalizeDigits).map(repairGarbledMonth).toList();
 
     final amount = _findAmount(lines);
     final order = _stockOrder(lines);
@@ -437,6 +438,14 @@ class SlipOcrParser {
       );
     }
     final hasTransferConfirmation = lines.any(_transferSlipCue.hasMatch);
+    // A screen that lists several balances ("฿ 2,000.00" per account, such
+    // as this app's own account list) is not a slip, even though it names
+    // banks and shows amounts. Slips print one amount (plus a fee) in baht
+    // and say the transfer succeeded.
+    if (!hasTransferConfirmation &&
+        lines.where(_listedBalance.hasMatch).length >= 3) {
+      return SlipOcrResult(amount: amount, date: date, rawText: text);
+    }
     final hasBankName = lines.any(_bankCue.hasMatch);
     final hasWalletName = lines.any(_walletSlipCue.hasMatch);
     final labeledReference = _findTransactionNumber(lines);
@@ -612,6 +621,19 @@ class SlipOcrParser {
     }
     return text;
   }
+
+  static final _listedBalance =
+      RegExp(r'(?:^|\s)-?\s*[B฿]\s?\d[\d,]*(?:\.\d{1,2})?(?![\d,])');
+
+  /// The Latin pass and Tesseract read the Thai month "ธ.ค." as "5.A.",
+  /// "S.A." or "5.a." (and glue it to the day: "115.a.2569" is
+  /// "11 ธ.ค. 2569"). Only a day, that token and a year in a row is
+  /// repaired, so other text is left alone.
+  static String repairGarbledMonth(String line) => line.replaceAllMapped(
+        RegExp(r'(?<![\dA-Za-z])(\d{1,2})\s*[5Ss]\s*\.\s*[Aa]\s*\.?\s*'
+            r'(?=(?:25\d{2}|\d{2})(?![\d]))'),
+        (m) => '${m[1]} ธ.ค. ',
+      );
 
   static String _normalizeDigits(String text) {
     const thaiDigits = '๐๑๒๓๔๕๖๗๘๙';
