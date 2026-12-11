@@ -2,6 +2,7 @@ import '../utils/legacy_icons.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
+import '../widgets/state_message.dart';
 import '../widgets/content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -178,7 +179,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 stream: _transactionsCollection.snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(child: ScrambleText(T.get('loadError')));
+                    return Center(
+                        child: StateMessage(
+                            kind: StateKind.error,
+                            title: T.get('loadError'),
+                            message: T.get('loadErrorHint')));
                   }
                   if (!snapshot.hasData) {
                     return const SkeletonPulse(child: SkeletonList());
@@ -192,7 +197,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       return bDeleted.compareTo(aDeleted);
                     });
                   if (docs.isEmpty) {
-                    return Center(child: ScrambleText(T.get('trashEmpty')));
+                    return Center(
+                        child: StateMessage(
+                            kind: StateKind.empty,
+                            icon: Icons.delete_outline_rounded,
+                            title: T.get('trashEmpty'),
+                            message: T.get('trashEmptyHint')));
                   }
 
                   return ListView.builder(

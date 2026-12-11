@@ -3,6 +3,7 @@ import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
+import '../widgets/state_message.dart';
 import '../widgets/content_width.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -1739,10 +1740,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ? hiddenAccountTransactions
                     : hiddenPieTransactions),
             if (accountTransactions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: ScrambleText(T.get('noData'),
-                    style: const TextStyle(color: Colors.grey)),
+              StateMessage(
+                kind: StateKind.empty,
+                compact: true,
+                icon: Icons.receipt_long_rounded,
+                title: T.get('noData'),
+                message: T.get('noDataHint'),
               ),
             _buildSummaryRow(income, expense),
             const Divider(height: 24),
@@ -5812,11 +5815,19 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
-                    child: Text(
-                        accountTransactions.isEmpty
-                            ? T.get('noData')
-                            : T.get('noMatch'),
-                        style: const TextStyle(color: Colors.grey))),
+                    child: accountTransactions.isEmpty
+                        ? StateMessage(
+                            kind: StateKind.empty,
+                            icon: Icons.receipt_long_rounded,
+                            title: T.get('noData'),
+                            message: T.get('noDataHint'),
+                          )
+                        : StateMessage(
+                            kind: StateKind.empty,
+                            icon: Icons.filter_alt_off_rounded,
+                            title: T.get('noMatch'),
+                            message: T.get('noMatchHint'),
+                          )),
               )
             : SliverFadeTransition(
                 opacity: _changeFade,
@@ -6281,8 +6292,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           trailing: paymentSelector),
                                       Expanded(
                                         child: Center(
-                                            child: ScrambleText(
-                                                T.get('loadError'))),
+                                            child: StateMessage(
+                                          kind: StateKind.error,
+                                          title: T.get('loadError'),
+                                          message: T.get('loadErrorHint'),
+                                        )),
                                       ),
                                     ],
                                   );

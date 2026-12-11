@@ -1,5 +1,6 @@
 import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
+import '../widgets/state_message.dart';
 import '../widgets/content_width.dart';
 
 import '../models/transaction_model.dart';
@@ -208,7 +209,11 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
           ),
           body: ContentWidth(
               child: _failed
-                  ? Center(child: Text(T.get('smartMemoryError')))
+                  ? Center(
+                      child: StateMessage(
+                          kind: StateKind.error,
+                          title: T.get('smartMemoryError'),
+                          message: T.get('loadErrorHint')))
                   : memory == null
                       ? const Center(child: CircularProgressIndicator())
                       : entries.isEmpty
