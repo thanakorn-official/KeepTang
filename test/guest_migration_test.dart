@@ -154,6 +154,20 @@ void main() {
     expect(store.memberTx.keys, containsAll(['a', 'b', 'c']));
   });
 
+  test('both halves of a transfer move (they share the slip reference)',
+      () async {
+    final out = tx('transfer out', 100, ref: '149890895')
+      ..['paymentMethod'] = 'Krungthai'
+      ..['transferId'] = 't1';
+    final into = tx('transfer in', 100, ref: '149890895', expense: 0)
+      ..['paymentMethod'] = 'PaoTang'
+      ..['transferId'] = 't1';
+    final store = FakeStore(guestTx: {'out': out, 'in': into});
+    final r = await GuestMigrationService(store, memberScope: 'm').migrate();
+    expect(r.copied, 2);
+    expect(store.memberTx.keys, containsAll(['out', 'in']));
+  });
+
   test('failure reports failed and leaves guest data intact', () async {
     final store = FakeStore(guestTx: {'t1': tx('a', 10)}, failWrite: true);
     final r = await GuestMigrationService(store, memberScope: 'm').migrate();
