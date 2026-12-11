@@ -1236,7 +1236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _tourQueued = true;
     Future.delayed(const Duration(milliseconds: 600), () {
       if (!mounted) return;
-      CoachTour.maybeShow(context, id: 'settings', steps: [
+      CoachTour.maybeShow(context, id: 'settings', scroll: true, steps: [
         CoachStep(
             target: _tourAccountKey,
             icon: Icons.verified_user_rounded,

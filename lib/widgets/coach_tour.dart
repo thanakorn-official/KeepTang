@@ -76,21 +76,25 @@ class CoachTour {
 
   /// Shows tour [id] unless it was seen before. Stops whose widget is not
   /// on screen are left out; finishing or skipping both count as seen.
+  /// With [scroll] the page is scrolled to each stop instead, so stops
+  /// below the fold of a long page (Settings on a small phone) are kept.
   static Future<void> maybeShow(
     BuildContext context, {
     required String id,
     required List<CoachStep> steps,
+    bool scroll = false,
   }) async {
     if (_showing || await isDone(id) || !context.mounted) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
     // Only parts that are fully on screen right now.
     final height = MediaQuery.sizeOf(context).height;
     final visible = steps.where((s) {
+      if (scroll && _rectOf(s.target) != null) return true;
       final r = _rectOf(s.target);
       return r != null && r.top >= 0 && r.bottom <= height;
     }).toList();
     if (visible.isEmpty) return;
-    final route = _CoachRoute(visible);
+    final route = _CoachRoute(visible, scroll: scroll);
     _open = route;
     final key = _key(id);
     try {
@@ -115,9 +119,10 @@ class CoachTour {
 }
 
 class _CoachRoute extends PageRoute<void> {
-  _CoachRoute(this.steps);
+  _CoachRoute(this.steps, {this.scroll = false});
 
   final List<CoachStep> steps;
+  final bool scroll;
 
   @override
   bool get opaque => false;
@@ -142,15 +147,17 @@ class _CoachRoute extends PageRoute<void> {
           Animation<double> secondaryAnimation) =>
       // "Reduce motion": the tour just appears.
       MediaQuery.disableAnimationsOf(context)
-          ? _CoachOverlay(steps: steps)
+          ? _CoachOverlay(steps: steps, scroll: scroll)
           : FadeTransition(
-              opacity: animation, child: _CoachOverlay(steps: steps));
+              opacity: animation,
+              child: _CoachOverlay(steps: steps, scroll: scroll));
 }
 
 class _CoachOverlay extends StatefulWidget {
-  const _CoachOverlay({required this.steps});
+  const _CoachOverlay({required this.steps, this.scroll = false});
 
   final List<CoachStep> steps;
+  final bool scroll;
 
   @override
   State<_CoachOverlay> createState() => _CoachOverlayState();
@@ -159,6 +166,7 @@ class _CoachOverlay extends StatefulWidget {
 class _CoachOverlayState extends State<_CoachOverlay>
     with SingleTickerProviderStateMixin {
   int _index = 0;
+  bool _revealing = false;
   late final AnimationController _move = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 380))
     ..value = 1;
@@ -177,6 +185,25 @@ class _CoachOverlayState extends State<_CoachOverlay>
     super.dispose();
   }
 
+  /// Scrolls the page under the tour until stop [i] is fully in view.
+  Future<void> _reveal(int i) async {
+    final target = widget.steps[i].target.currentContext;
+    final rect = CoachTour._rectOf(widget.steps[i].target);
+    if (target == null || rect == null) return;
+    final height = MediaQuery.sizeOf(context).height;
+    if (rect.top >= 0 && rect.bottom <= height) return;
+    final still = MediaQuery.disableAnimationsOf(context);
+    try {
+      await Scrollable.ensureVisible(target,
+          alignment: 0.5,
+          duration: still ? Duration.zero : const Duration(milliseconds: 300),
+          curve: Curves.easeInOutCubic);
+      await WidgetsBinding.instance.endOfFrame;
+    } catch (_) {
+      // Not inside a scrollable: measure it where it is.
+    }
+  }
+
   Rect? _targetRect(int i) {
     final rect = CoachTour._rectOf(widget.steps[i].target);
     return rect?.inflate(8);
@@ -191,12 +218,23 @@ class _CoachOverlayState extends State<_CoachOverlay>
         : const Duration(milliseconds: 380);
   }
 
-  void _go(int next, {int by = 1}) {
+  Future<void> _go(int next, {int by = 1}) async {
     if (next < 0) return;
     if (next >= widget.steps.length) {
       Navigator.of(context).pop();
       return;
     }
+    if (widget.scroll) {
+      // A second tap while the page scrolls must not skip a stop.
+      if (_revealing) return;
+      _revealing = true;
+      try {
+        await _reveal(next);
+      } finally {
+        _revealing = false;
+      }
+    }
+    if (!mounted) return;
     final rect = _targetRect(next);
     if (rect == null) {
       // That part scrolled away or closed: move on past it.

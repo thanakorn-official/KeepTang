@@ -149,4 +149,43 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tour-close')));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('with scroll on, a stop below the fold is scrolled to',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final top = GlobalKey(), low = GlobalKey();
+    languageNotifier.value = 'en';
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ListView(children: [
+            TextButton(
+              onPressed: () => CoachTour.maybeShow(context,
+                  id: 'scroll',
+                  scroll: true,
+                  steps: [
+                    CoachStep(target: top, title: 'Top', text: 't'),
+                    CoachStep(target: low, title: 'Low', text: 'l'),
+                  ]),
+              child: const Text('tour'),
+            ),
+            SizedBox(key: top, height: 60, child: const Text('top')),
+            const SizedBox(height: 620),
+            SizedBox(key: low, height: 60, child: const Text('low')),
+          ]),
+        ),
+      ),
+    ));
+    await start(tester);
+    expect(find.text('1/2'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Low'), findsOneWidget);
+    final r = tester.getRect(find.text('low'));
+    expect(r.top >= 0 && r.bottom <= 600, isTrue);
+    await tester.tap(find.byKey(const ValueKey('tour-close')));
+    await tester.pumpAndSettle();
+  });
 }
