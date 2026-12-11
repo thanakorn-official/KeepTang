@@ -299,8 +299,8 @@ void main() {
       tester.view.physicalSize = const Size(900, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-          const MaterialApp(home: OnboardingFlow(resume: true)));
+      await tester
+          .pumpWidget(const MaterialApp(home: OnboardingFlow(resume: true)));
       await tester.pumpAndSettle();
       // Past categories to the slip step.
       while (find.byKey(const ValueKey('slip-step-next')).evaluate().isEmpty) {

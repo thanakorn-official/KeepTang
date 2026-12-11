@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -409,6 +410,24 @@ class GuestService {
     };
   }
 
+  /// The active workspace's settings on this phone (categories, payment
+  /// accounts, smart memory...), for "download my data". Only these keys:
+  /// never the Guest ID, its recovery key or the sign-in.
+  static Future<Map<String, Object?>> exportableSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final out = <String, Object?>{};
+    for (final key in _customSettingKeys) {
+      final raw = prefs.getString(workspacePreferenceKey(key));
+      if (raw == null) continue;
+      try {
+        out[key] = jsonDecode(raw);
+      } catch (_) {
+        out[key] = raw;
+      }
+    }
+    return out;
+  }
+
   /// Saves local category and payment preferences for the active workspace.
   static Future<void> saveCustomSettings() async {
     if (!hasActiveWorkspace) return;
@@ -505,6 +524,31 @@ class GuestService {
       _username = null;
       _key = null;
     }
+
+    // The data is gone; the phone's anonymous sign-in that owned it goes
+    // too, so nothing of this guest is left behind in Firebase Auth.
+    await dropAnonymousSignIn(
+        FirebaseAuth.instance.currentUser, FirebaseAuth.instance.signOut);
+  }
+
+  /// Deletes [user] when it is an anonymous (guest) sign-in, and signs out
+  /// whatever happens. An email account is never touched here. Another
+  /// guest this phone used before can still be opened with its recovery
+  /// code, which signs in again and joins it.
+  @visibleForTesting
+  static Future<void> dropAnonymousSignIn(
+      User? user, Future<void> Function() signOut) async {
+    if (user == null || !user.isAnonymous) return;
+    try {
+      await user.delete();
+    } catch (error) {
+      // Only the error type and code: never ids or tokens.
+      final code = error is FirebaseException ? ' (${error.code})' : '';
+      debugPrint('Guest sign-in not deleted: ${error.runtimeType}$code');
+    }
+    try {
+      await signOut();
+    } catch (_) {}
   }
 
   /// Ends the current local guest session without deleting its cloud data.

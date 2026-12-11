@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/services/guest_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -126,4 +129,66 @@ void main() {
     await GuestService.loadSavedGuest();
     expect(await GuestService.localGuestSettings(), isEmpty);
   });
+
+  group('deleting a guest also removes its anonymous sign-in', () {
+    test('an anonymous sign-in is deleted, then signed out', () async {
+      final user = _FakeUser(anonymous: true);
+      var signedOut = 0;
+      await GuestService.dropAnonymousSignIn(user, () async => signedOut++);
+      expect(user.deleted, 1);
+      expect(signedOut, 1);
+    });
+
+    test('an email account is never deleted or signed out here', () async {
+      final user = _FakeUser(anonymous: false);
+      var signedOut = 0;
+      await GuestService.dropAnonymousSignIn(user, () async => signedOut++);
+      expect(user.deleted, 0);
+      expect(signedOut, 0);
+    });
+
+    test('if Firebase refuses the delete, the phone still signs out', () async {
+      final user = _FakeUser(anonymous: true, fail: true);
+      var signedOut = 0;
+      await GuestService.dropAnonymousSignIn(user, () async => signedOut++);
+      expect(signedOut, 1);
+    });
+
+    test('deleteCurrentGuest ends by dropping the sign-in', () {
+      final src = File('lib/services/guest_service.dart').readAsStringSync();
+      final start = src.indexOf('static Future<void> deleteCurrentGuest()');
+      final end = src.indexOf('static Future<void> dropAnonymousSignIn(');
+      expect(start, greaterThan(0));
+      final body = src.substring(start, end);
+      expect(body, contains('dropAnonymousSignIn('));
+      // Only after the cloud data is gone.
+      expect(body.indexOf('await guest.delete();'),
+          lessThan(body.indexOf('dropAnonymousSignIn(')));
+    });
+
+    test('nobody signed in: nothing happens', () async {
+      var signedOut = 0;
+      await GuestService.dropAnonymousSignIn(null, () async => signedOut++);
+      expect(signedOut, 0);
+    });
+  });
+}
+
+class _FakeUser extends Fake implements User {
+  _FakeUser({required this.anonymous, this.fail = false});
+
+  final bool anonymous;
+  final bool fail;
+  int deleted = 0;
+
+  @override
+  bool get isAnonymous => anonymous;
+
+  @override
+  Future<void> delete() async {
+    if (fail) {
+      throw FirebaseAuthException(code: 'requires-recent-login');
+    }
+    deleted++;
+  }
 }
