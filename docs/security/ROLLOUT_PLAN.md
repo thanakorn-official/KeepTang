@@ -8,9 +8,9 @@ let them. So the order matters.
 | --- | --- | --- |
 | 1. Turn on Authentication › Sign-in method › Anonymous in the Firebase console | Maintainer | Provider shows "Enabled" (done 2026-12-11) |
 | 2. Release the new APK | Maintainer (push to `main`) | Release on GitHub |
-| 3. Update and open the app on **every** device that uses a guest workspace | Each user | Workspace doc has the device in `owners` |
-| 4. Deploy rules: `firebase deploy --only firestore:rules` | Maintainer | Console shows the new rules |
-| 5. Check: a signed-out REST read of a guest path returns `PERMISSION_DENIED`; the app still works on each device | Maintainer | Both true |
+| 3. Update and open the app on **every** device that uses a guest workspace | Each user | Workspace doc has the device in `owners` (both guests claimed) |
+| 4. Deploy rules: `firebase deploy --only firestore:rules` | Maintainer | Deployed 2026-12-11 |
+| 5. Check: a signed-out REST read of a guest path returns `PERMISSION_DENIED`; the app still works on each device | Maintainer | 403 confirmed; app check by the owner |
 
 ## Who gets locked out
 

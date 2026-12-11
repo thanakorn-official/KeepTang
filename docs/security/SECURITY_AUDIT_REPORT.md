@@ -18,10 +18,10 @@ workspace and read or change its transactions. That is the main finding.
 
 | ID | Finding | Severity | Status |
 | --- | --- | --- | --- |
-| KT-001 | Firestore rules open to everyone for guest data, `meta` and top-level `transactions` | Critical | FIXED (not deployed) |
-| KT-002 | Guest ID worked as the only password; older IDs were the username | High | FIXED (not deployed) |
-| KT-003 | Android backup copied app data (prefs, cache) off the phone | Medium | FIXED (not released) |
-| KT-004 | No type or size checks on written documents | Medium | FIXED (not deployed) |
+| KT-001 | Firestore rules open to everyone for guest data, `meta` and top-level `transactions` | Critical | FIXED (deployed 2026-12-11) |
+| KT-002 | Guest ID worked as the only password; older IDs were the username | High | FIXED (deployed 2026-12-11) |
+| KT-003 | Android backup copied app data (prefs, cache) off the phone | Medium | FIXED (released in v1.5.5) |
+| KT-004 | No type or size checks on written documents | Medium | FIXED (deployed 2026-12-11) |
 | KT-005 | No Firebase App Check | Medium | OPEN |
 | KT-006 | No point-in-time recovery or scheduled export | Medium | OPEN / NOT VERIFIED |
 | KT-007 | No email verification or MFA for email accounts | Low | OPEN |
@@ -47,5 +47,5 @@ data" and "nobody can list the guests collection". Against the new rules:
 3. Deploy the new rules (`firebase deploy --only firestore:rules`).
 4. Re-run the production read check and expect `PERMISSION_DENIED`.
 
-Until step 3 is done, KT-001 and KT-002 are still exploitable in production.
+All four steps were done on 2026-12-11 (app v1.5.5; signed-out reads now return 403).
 The order and the rollback are in [ROLLOUT_PLAN.md](ROLLOUT_PLAN.md).

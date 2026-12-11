@@ -9,7 +9,7 @@ certification.
 | Sensitive data (s.26) | None collected | — |
 | Purpose | Personal bookkeeping for the user themselves | No written privacy notice in the app (**OPEN**) |
 | Minimisation | Slip images stay on the phone; only the fields the user saves are synced | — |
-| Security (s.37(1)) | Owner-only rules, TLS, Google encryption at rest, no app backup | Rules not deployed yet (KT-001); no App Check |
+| Security (s.37(1)) | Owner-only rules, TLS, Google encryption at rest, no app backup | No App Check |
 | Erasure (s.33) | "Delete account" removes a member's data and account, or a guest's workspace and keys | Anonymous Auth users left behind after a guest is deleted are not removed (**OPEN**) |
 | Access / portability (s.30–31) | Data visible in the app | No export button (**OPEN**) |
 | Processor | Google (Firebase) | Data region and Google's DPA not reviewed here (**NOT VERIFIED**) |

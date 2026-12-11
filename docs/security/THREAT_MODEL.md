@@ -22,15 +22,15 @@
 
 | Threat | Example | Control | Status |
 | --- | --- | --- | --- |
-| **S**poofing | Open someone's guest workspace by typing their Guest ID | `owners` + recovery key in rules | FIXED (not deployed) |
-| **T**ampering | Change another user's transactions | Owner-only writes | FIXED (not deployed) for guests; PASS for members |
-| **T**ampering | Write huge or wrongly typed documents | `validTransaction`, `validGuestFields` | FIXED (not deployed) |
+| **S**poofing | Open someone's guest workspace by typing their Guest ID | `owners` + recovery key in rules | FIXED (deployed) |
+| **T**ampering | Change another user's transactions | Owner-only writes | FIXED (deployed) for guests; PASS for members |
+| **T**ampering | Write huge or wrongly typed documents | `validTransaction`, `validGuestFields` | FIXED (deployed) |
 | **R**epudiation | Deny having changed data | Only Firestore's own audit logs (not enabled) | OPEN |
-| **I**nformation disclosure | List all guests and read them | No `list`; owner-only `get` | FIXED (not deployed) |
-| **I**nformation disclosure | Pull app data with `adb backup` | `allowBackup=false` | FIXED (not released) |
+| **I**nformation disclosure | List all guests and read them | No `list`; owner-only `get` | FIXED (deployed) |
+| **I**nformation disclosure | Pull app data with `adb backup` | `allowBackup=false` | FIXED (v1.5.5) |
 | **I**nformation disclosure | Shoulder-surf or share the recovery code | Warning in the UI; code can be rotated by deleting keys (manual) | PARTIAL |
 | **D**enial of service | Script floods writes to run up the bill | Size limits only; no App Check, no rate limit | OPEN |
-| **E**levation of privilege | Add yourself to `owners` without the key | Rules allow only claim-when-empty or key-proven join | FIXED (not deployed) |
+| **E**levation of privilege | Add yourself to `owners` without the key | Rules allow only claim-when-empty or key-proven join | FIXED (deployed) |
 | **E**levation of privilege | Install a fake update | Android signature check; downloads only from this repo | PASS (by design, not pen-tested) |
 
 ## Residual risks

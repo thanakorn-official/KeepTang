@@ -1,8 +1,8 @@
 # Security changelog
 
-## Unreleased (2026-12-11)
+## v1.5.5 (2026-12-11)
 
-### Fixed in code, waiting for deploy
+### Fixed, rules deployed 2026-12-11
 - Firestore rules rewritten: default deny, owner-only guest workspaces,
   no listing of `guests`, `meta` and top-level `transactions` closed, type
   and size checks on writes (KT-001, KT-004).
@@ -11,7 +11,7 @@
   (KT-002). The "Guest ID" in the app became a "recovery code" with a
   warning not to share it.
 
-### Fixed, ships with the next APK
+### Fixed in the APK
 - `android:allowBackup="false"` (KT-003).
 - Debug-only network config that allows plain HTTP to the local emulators
   only.

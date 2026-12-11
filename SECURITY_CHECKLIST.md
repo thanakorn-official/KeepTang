@@ -4,11 +4,11 @@ Status on 2026-12-11. Details: [docs/security](docs/security/README.md).
 Untested items are never counted as passed.
 
 ## Access control
-- [x] Default-deny Firestore rules, owner-only data: **PASS** in emulator (15/15). Not deployed.
-- [x] No listing of other users' workspaces: **PASS** in emulator. Not deployed.
-- [x] Guest workspaces need ownership or the recovery key: **PASS** in emulator. Not deployed.
+- [x] Default-deny Firestore rules, owner-only data: **PASS** in emulator (15/15) and on GitHub CI. Deployed 2026-12-11.
+- [x] No listing of other users' workspaces: **PASS** in emulator; production returns 403.
+- [x] Guest workspaces need ownership or the recovery key: **PASS** in emulator. Deployed.
 - [x] Old rules shown to be open (13/15 tests fail on them): **PASS** (evidence of KT-001).
-- [ ] New rules deployed to production and checked with a signed-out read: **NOT DONE**.
+- [x] New rules deployed to production and checked with a signed-out read: **PASS** (2026-12-11: guest doc, transactions, guests list and meta all return 403).
 - [x] Anonymous sign-in provider enabled: **PASS** (Firebase console, 2026-12-11).
 
 ## Input
@@ -32,7 +32,7 @@ Untested items are never counted as passed.
 ## Supply chain
 - [x] No secrets tracked in git: **PASS** (`.gitignore` and `git ls-files`).
 - [x] Dependabot configured: **PASS** (file added; first run **NOT VERIFIED**).
-- [ ] Rules tests in CI: workflow added, **NOT VERIFIED** on GitHub.
+- [x] Rules tests in CI: **PASS** (Security tests run on cb2f2fd).
 - [x] Dev tooling vulnerabilities reviewed: **ACCEPTED** (KT-009).
 
 ## Process
