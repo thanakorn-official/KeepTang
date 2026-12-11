@@ -99,4 +99,31 @@ void main() {
       expect(GuestService.recoveryCode, isEmpty);
     });
   });
+
+  test('the upgrade reads the guest\'s own settings from this phone', () async {
+    // Accounts set up on the phone that never reached the cloud must still
+    // move to the email account; another account's keys are not the
+    // guest's.
+    SharedPreferences.setMockInitialValues({
+      'guest_id': 'G-saved123',
+      'guest_username': 'KeepTang',
+      'app_payment_accounts_v2': '[{"id":"a1"}]',
+      'app_categories_list': '["food"]',
+      'member:u1:app_payment_accounts_v2': '[{"id":"other"}]',
+      'unrelated_key': 'x',
+    });
+    await GuestService.loadSavedGuest();
+    final local = await GuestService.localGuestSettings();
+    expect(local, {
+      'app_payment_accounts_v2': '[{"id":"a1"}]',
+      'app_categories_list': '["food"]',
+    });
+  });
+
+  test('no guest on this phone means no guest settings to move', () async {
+    SharedPreferences.setMockInitialValues(
+        {'app_payment_accounts_v2': '[{"id":"a1"}]'});
+    await GuestService.loadSavedGuest();
+    expect(await GuestService.localGuestSettings(), isEmpty);
+  });
 }

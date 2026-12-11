@@ -114,6 +114,46 @@ void main() {
     expect(r.copied, 2);
   });
 
+  test('two guest entries that look alike are both moved', () async {
+    // Typed by hand at the same minute: same amount, title and account.
+    final store = FakeStore(guestTx: {
+      'a': tx('coffee', 50),
+      'b': tx('coffee', 50),
+      'c': tx('coffee', 50),
+    });
+    final r = await GuestMigrationService(store, memberScope: 'm').migrate();
+    expect(r.copied, 3);
+    expect(r.duplicates, 0);
+    expect(store.memberTx.keys, containsAll(['a', 'b', 'c']));
+  });
+
+  test('a guest entry the account already holds is still skipped once',
+      () async {
+    final store = FakeStore(
+      guestTx: {'a': tx('coffee', 50), 'b': tx('tea', 40)},
+      memberTx: {'m': tx('coffee', 50)},
+    );
+    final r = await GuestMigrationService(store, memberScope: 'm').migrate();
+    expect(r.duplicates, 1);
+    expect(r.copied, 1);
+  });
+
+  test('running the move again brings back look-alikes left behind', () async {
+    // An earlier version moved only the first of three look-alike entries.
+    final store = FakeStore(
+      guestTx: {
+        'a': tx('coffee', 50),
+        'b': tx('coffee', 50),
+        'c': tx('coffee', 50)
+      },
+      memberTx: {'a': tx('coffee', 50)},
+    );
+    final r = await GuestMigrationService(store, memberScope: 'm').migrate();
+    expect(r.alreadyPresent, 1);
+    expect(r.copied, 2);
+    expect(store.memberTx.keys, containsAll(['a', 'b', 'c']));
+  });
+
   test('failure reports failed and leaves guest data intact', () async {
     final store = FakeStore(guestTx: {'t1': tx('a', 10)}, failWrite: true);
     final r = await GuestMigrationService(store, memberScope: 'm').migrate();

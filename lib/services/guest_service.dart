@@ -398,6 +398,17 @@ class GuestService {
   ) =>
       guest.collection('settings').doc('preferences');
 
+  /// The guest's own settings as stored on this phone, whoever is signed
+  /// in (guest keys are not scoped; an account's are).
+  static Future<Map<String, String>> localGuestSettings() async {
+    if (!hasActiveGuest) return {};
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      for (final key in _customSettingKeys)
+        if (prefs.getString(key) case final String v) key: v,
+    };
+  }
+
   /// Saves local category and payment preferences for the active workspace.
   static Future<void> saveCustomSettings() async {
     if (!hasActiveWorkspace) return;

@@ -38,18 +38,31 @@ class MigrationPlanner {
   }
 
   static MigrationPlan plan(TxMap source, TxMap destination) {
-    final destFingerprints = destination.values.map(_fingerprint).toSet();
+    // How many of each record the account holds that did not come from this
+    // guest under the same id. Each one can stand for one guest entry only,
+    // so look-alike guest entries are all moved, and running the move again
+    // brings back any that an earlier run left behind.
+    final unmatched = <String, int>{};
+    for (final e in destination.entries) {
+      if (source.containsKey(e.key)) continue;
+      final p = _fingerprint(e.value);
+      unmatched[p] = (unmatched[p] ?? 0) + 1;
+    }
     final toCopy = <String, Map<String, dynamic>>{};
     final present = <String>[];
     final duplicates = <String>[];
-    final seen = {...destFingerprints};
     for (final entry in source.entries) {
       if (destination.containsKey(entry.key)) {
         present.add(entry.key);
         continue;
       }
+      // Only a record the ACCOUNT already holds is skipped. Two guest
+      // entries that look alike (same amount, title and minute: a time
+      // typed by hand has no seconds) are two real entries, and both move.
       final print = _fingerprint(entry.value);
-      if (!seen.add(print)) {
+      final left = unmatched[print] ?? 0;
+      if (left > 0) {
+        unmatched[print] = left - 1;
         duplicates.add(entry.key);
         continue;
       }
@@ -227,18 +240,27 @@ class GuestMigrationService {
     // Signed in with email now: join the guest workspace with this device's
     // recovery key so the rules let the account read what it moves.
     await GuestService.ensureGuestAccess();
-    await GuestService.saveCustomSettings();
+    // The guest's settings on this phone are the newest: some may never
+    // have reached the cloud. (Saving "the active workspace" here would
+    // save the account's, now that it is signed in.)
+    final local = await GuestService.localGuestSettings();
     return GuestMigrationService(
-      FirestoreMigrationStore(guestId: GuestService.guestId, uid: uid),
+      FirestoreMigrationStore(
+          guestId: GuestService.guestId, uid: uid, localGuest: local),
       memberScope: 'member:$uid',
     ).migrate();
   }
 }
 
 class FirestoreMigrationStore implements MigrationStore {
-  FirestoreMigrationStore({required this.guestId, required this.uid});
+  FirestoreMigrationStore(
+      {required this.guestId, required this.uid, this.localGuest = const {}});
   final String guestId;
   final String uid;
+
+  /// The guest's settings as this phone holds them; they win over the
+  /// cloud copy, which may be behind.
+  final Map<String, String> localGuest;
 
   DocumentReference<Map<String, dynamic>> get _guest =>
       FirebaseFirestore.instance.collection('guests').doc(guestId);
@@ -273,7 +295,8 @@ class FirestoreMigrationStore implements MigrationStore {
   @override
   Future<TxMap> memberTransactions() => _read(_member);
   @override
-  Future<Map<String, String>> guestSettings() => _settings(_guest);
+  Future<Map<String, String>> guestSettings() async =>
+      {...await _settings(_guest), ...localGuest};
   @override
   Future<Map<String, String>> memberSettings() => _settings(_member);
 
