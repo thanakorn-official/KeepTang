@@ -12,8 +12,9 @@ import '../utils/l10n.dart';
 import '../utils/money.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/skeleton_loader.dart';
+import '../widgets/kind_tabs.dart';
 
-enum TxKind { expense, income, transfer }
+export '../widgets/kind_tabs.dart' show TxKind, kindColor;
 
 /// A category or payment account the sheet can offer.
 class SheetOption {
@@ -111,12 +112,6 @@ Future<void> showAddTransactionSheet(
     ),
   );
 }
-
-Color kindColor(TxKind k) => switch (k) {
-      TxKind.expense => const Color(0xFFE53935),
-      TxKind.income => const Color(0xFF2E9E5B),
-      TxKind.transfer => const Color(0xFF3D6FD8),
-    };
 
 class _AddTransactionSheet extends StatefulWidget {
   const _AddTransactionSheet({
@@ -451,63 +446,9 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
 
   // ---- pieces --------------------------------------------------------
 
-  Widget _kindTabs() {
-    final scheme = Theme.of(context).colorScheme;
-    Widget tab(TxKind k, IconData icon, String key) {
-      final selected = _kind == k;
-      final c = kindColor(k);
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          child: GestureDetector(
-            onTap: _saving ? null : () => setState(() => _kind = k),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: selected ? c : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon,
-                      size: 18,
-                      color: selected ? Colors.white : scheme.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: ScrambleText(T.get(key),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color:
-                              selected ? Colors.white : scheme.onSurfaceVariant,
-                        )),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(children: [
-        tab(TxKind.expense, Icons.arrow_upward_rounded, 'expense'),
-        tab(TxKind.income, Icons.arrow_downward_rounded, 'income'),
-        tab(TxKind.transfer, Icons.swap_horiz_rounded, 'transfer'),
-      ]),
-    );
-  }
+  Widget _kindTabs() => KindTabs(
+      kind: _kind,
+      onChanged: _saving ? null : (k) => setState(() => _kind = k));
 
   Widget _amountHero() {
     return Container(
@@ -1120,120 +1061,125 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
     final inset = MediaQuery.of(context).viewInsets.bottom;
     final transfer = _kind == TxKind.transfer;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18, 0, 18, 16 + inset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _kindTabs(),
-                  const SizedBox(height: 14),
-                  _amountHero(),
-                  if (widget.readSlip != null) ...[
-                    const SizedBox(height: 12),
-                    _slipBlock(),
-                  ],
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _title,
-                    enabled: !_saving,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() {
-                      _titleError = null;
-                      _titleSrc = _Src.none;
-                      _refreshTitleHints();
-                    }),
-                    decoration: _field(
-                      T.get(transfer ? 'optionalNote' : 'titleLabel'),
-                      transfer ? Icons.notes_rounded : Icons.edit_rounded,
-                      error: _titleError,
-                    ),
-                  ),
-                  _srcBadge(_titleSrc),
-                  if (!transfer &&
-                      _shortcuts.isNotEmpty &&
-                      _title.text.isEmpty &&
-                      _amount.text.isEmpty)
-                    _shortcutRow(),
-                  if (!transfer) _titleSuggestionList(),
-                  if (_receiptItems.isNotEmpty) _receiptCard(),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    _pill(Icons.calendar_today_rounded,
-                        DateFormat.yMMMd(locale).format(_date), _pickDate),
-                    const SizedBox(width: 10),
-                    _pill(Icons.schedule_rounded,
-                        DateFormat.Hm(locale).format(_date), _pickTime),
-                  ]),
-                  if (_slipDuplicate)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Row(children: [
-                        Icon(Icons.warning_amber_rounded,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.error),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(T.get('slipDuplicate'),
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.error)),
+    return KindSwipe(
+        kind: _kind,
+        onChanged: _saving ? null : (k) => setState(() => _kind = k),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 0, 18, 16 + inset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _kindTabs(),
+                      const SizedBox(height: 14),
+                      _amountHero(),
+                      if (widget.readSlip != null) ...[
+                        const SizedBox(height: 12),
+                        _slipBlock(),
+                      ],
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _title,
+                        enabled: !_saving,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => setState(() {
+                          _titleError = null;
+                          _titleSrc = _Src.none;
+                          _refreshTitleHints();
+                        }),
+                        decoration: _field(
+                          T.get(transfer ? 'optionalNote' : 'titleLabel'),
+                          transfer ? Icons.notes_rounded : Icons.edit_rounded,
+                          error: _titleError,
                         ),
+                      ),
+                      _srcBadge(_titleSrc),
+                      if (!transfer &&
+                          _shortcuts.isNotEmpty &&
+                          _title.text.isEmpty &&
+                          _amount.text.isEmpty)
+                        _shortcutRow(),
+                      if (!transfer) _titleSuggestionList(),
+                      if (_receiptItems.isNotEmpty) _receiptCard(),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        _pill(Icons.calendar_today_rounded,
+                            DateFormat.yMMMd(locale).format(_date), _pickDate),
+                        const SizedBox(width: 10),
+                        _pill(Icons.schedule_rounded,
+                            DateFormat.Hm(locale).format(_date), _pickTime),
                       ]),
-                    ),
-                  if (!transfer) ...[
-                    _label('categoryLabel'),
-                    _srcBadge(_categorySrc, pad: false),
-                    _categoryPicker(),
-                    _label('paymentLabel'),
-                    _srcBadge(_paymentSrc, pad: false),
-                    _paymentPicker(),
-                  ] else ...[
-                    _label('transferBetweenAccounts'),
-                    _transferPickers(),
-                  ],
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _reference,
-                    enabled: !_reading && !_saving,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: _field(
-                        T.get('transactionReference'), Icons.tag_rounded),
+                      if (_slipDuplicate)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Row(children: [
+                            Icon(Icons.warning_amber_rounded,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.error),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(T.get('slipDuplicate'),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          Theme.of(context).colorScheme.error)),
+                            ),
+                          ]),
+                        ),
+                      if (!transfer) ...[
+                        _label('categoryLabel'),
+                        _srcBadge(_categorySrc, pad: false),
+                        _categoryPicker(),
+                        _label('paymentLabel'),
+                        _srcBadge(_paymentSrc, pad: false),
+                        _paymentPicker(),
+                      ] else ...[
+                        _label('transferBetweenAccounts'),
+                        _transferPickers(),
+                      ],
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _reference,
+                        enabled: !_reading && !_saving,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: _field(
+                            T.get('transactionReference'), Icons.tag_rounded),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
                   ),
-                  const SizedBox(height: 18),
-                ],
+                ),
               ),
-            ),
-          ),
-          SizedBox(
-            width: double.infinity,
-            height: 54,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _color,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _color,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _saving || _reading ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: Colors.white))
+                      : ScrambleText(
+                          T.get(transfer ? 'confirmTransfer' : 'save'),
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
               ),
-              onPressed: _saving || _reading ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white))
-                  : ScrambleText(T.get(transfer ? 'confirmTransfer' : 'save'),
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
+        ));
   }
 }
 

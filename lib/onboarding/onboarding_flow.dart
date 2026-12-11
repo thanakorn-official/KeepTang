@@ -20,8 +20,8 @@ import 'steps/basic_steps.dart';
 import 'steps/categories_step.dart';
 import 'steps/payments_step.dart';
 import 'steps/review_steps.dart';
-import 'steps/slips_step.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/pattern_background.dart';
 
 /// Hosts the whole onboarding flow. It owns side effects (auth, identity
 /// creation, persistence); [OnboardingState] owns the rules.
@@ -74,10 +74,26 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               : GuestService.username ?? '')
           : '',
     );
-    _state.addListener(() => setState(() {}));
+    _state.addListener(_onStateChanged);
     AccountService.isPendingNewAccount().then((v) {
       if (mounted) _freshAccount = v;
     });
+  }
+
+  /// The slip step IS the slip page: arriving on it opens the page (or
+  /// brings back the one still reading).
+  OnboardingStep? _seenStep;
+  void _onStateChanged() {
+    final step = _state.step;
+    if (step != _seenStep) {
+      _seenStep = step;
+      if (step == OnboardingStep.slips) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _state.step == OnboardingStep.slips) _galleryImport();
+        });
+      }
+    }
+    setState(() {});
   }
 
   @override
@@ -320,6 +336,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     } else {
       setState(() => _importVisible = false);
     }
+    // Back from the slip step's page is back from the step.
+    if (_state.step == OnboardingStep.slips) _back();
   }
 
   /// "Next" while reading: go on with setup, reading continues.
@@ -504,13 +522,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           onSkip: s.skip,
           onBack: _back,
         ),
-      OnboardingStep.slips => SlipsStep(
-          key: const ValueKey('slips'),
-          state: s,
-          onContinue: s.next,
-          onSkip: s.skip,
-          onBack: _back,
-          onGalleryImport: _galleryImport,
+      // Covered by the slip page (see [_onStateChanged]).
+      OnboardingStep.slips => const PatternBackground(
+          key: ValueKey('slips'),
+          pattern: BgPattern.grid,
+          child: SizedBox.expand(),
         ),
       OnboardingStep.review => ReviewStep(
           key: const ValueKey('review'),
@@ -570,6 +586,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 child: SlipImportScreen(
                   key: ValueKey('import$_importId'),
                   autoScanEnabled: s.autoScanEnabled,
+                  onAutoScanChanged: s.setAutoScan,
                   staged: _importSetup,
                   progress: _scan,
                   onNext: _importNext,

@@ -3,7 +3,6 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../services/slips/slip_reader_service.dart';
 import '../utils/l10n.dart';
-import 'scramble_text.dart';
 
 const slipPermissionOption = PermissionRequestOption(
   androidPermission: AndroidPermission(
@@ -12,233 +11,70 @@ const slipPermissionOption = PermissionRequestOption(
   ),
 );
 
-/// Photo-access status + auto-scan switch. Never requests permission until
-/// the user turns the switch on, and never scans anything itself.
-class SlipPermissionPanel extends StatefulWidget {
-  const SlipPermissionPanel({
-    super.key,
-    required this.autoScan,
-    required this.onAutoScanChanged,
-  });
-  final bool autoScan;
-  final ValueChanged<bool> onAutoScanChanged;
-
-  @override
-  State<SlipPermissionPanel> createState() => _SlipPermissionPanelState();
-}
-
-class _SlipPermissionPanelState extends State<SlipPermissionPanel>
-    with WidgetsBindingObserver {
-  PermissionState? _state;
-  bool _busy = false;
-
-  bool get _supported => SlipReaderService.supported;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refresh();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  // The user may change access in system settings and come back.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) _refresh();
-  }
-
-  /// Reads the current state WITHOUT showing a permission prompt.
-  Future<void> _refresh() async {
-    if (!_supported) return;
-    try {
-      final ps = await PhotoManager.getPermissionState(
-          requestOption: slipPermissionOption);
-      if (!mounted) return;
-      setState(() => _state = ps);
-      if (!ps.hasAccess && widget.autoScan) widget.onAutoScanChanged(false);
-    } catch (_) {}
-  }
-
-  Future<void> _toggle(bool on) async {
-    if (!on) {
-      widget.onAutoScanChanged(false);
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final ps = await PhotoManager.requestPermissionExtend(
-          requestOption: slipPermissionOption);
-      if (!mounted) return;
-      setState(() => _state = ps);
-      widget.onAutoScanChanged(ps.hasAccess);
-    } catch (_) {
-      widget.onAutoScanChanged(false);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  String get _statusKey {
-    if (!_supported) return 'obPermUnsupported';
-    return switch (_state) {
-      null => 'obPermUnknown',
-      PermissionState.authorized => 'obPermGranted',
-      PermissionState.limited => 'obPermLimited',
-      PermissionState.notDetermined => 'obPermUnknown',
-      _ => 'obPermDenied',
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final denied = _supported &&
-        (_state == PermissionState.denied ||
-            _state == PermissionState.restricted);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: ScrambleText(T.get('obAutoScan')),
-              subtitle: ScrambleText(T.get('obAutoScanDesc')),
-              value: widget.autoScan && _supported,
-              onChanged: (!_supported || _busy) ? null : _toggle,
-            ),
-            const Divider(),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  _state?.hasAccess == true
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.info_outline_rounded,
-                  size: 20,
-                  color: _state?.hasAccess == true
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: ScrambleText(T.get(_statusKey))),
-              ],
-            ),
-            if (_state == PermissionState.limited)
-              TextButton(
-                onPressed: () async {
-                  try {
-                    await PhotoManager.presentLimited();
-                  } catch (_) {}
-                },
-                child: ScrambleText(T.get('obManageLimited')),
-              ),
-            if (denied)
-              TextButton(
-                onPressed: PhotoManager.openSetting,
-                child: ScrambleText(T.get('obOpenSystemSettings')),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 const _autoScanGreen = Color(0xFF1FA463);
 
-/// The slip page's auto-scan switch: a pill whose knob carries a scanner
-/// icon. On, it turns green and says so; off, it is grey.
-class AutoScanToggle extends StatelessWidget {
-  const AutoScanToggle({
+/// The slip page's top-right "auto scan" button. It does not switch
+/// anything by itself: it opens (and closes) the [AutoScanCard], where the
+/// switch and the photo-access button sit together. Green while on.
+class AutoScanButton extends StatelessWidget {
+  const AutoScanButton({
     super.key,
-    required this.value,
-    required this.onChanged,
+    required this.on,
+    required this.open,
+    required this.onTap,
   });
 
-  final bool value;
+  final bool on;
 
-  /// Null while it cannot be used (busy, or no photo scanning here).
-  final ValueChanged<bool>? onChanged;
+  /// The card is showing.
+  final bool open;
+
+  /// Null while it cannot be used.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const duration = Duration(milliseconds: 260);
-    final word = T.get(value ? 'autoScanOnShort' : 'autoScanOffShort');
+    final fg = on ? Colors.white : scheme.onSurfaceVariant;
+    final word = T.get(on ? 'autoScanOnShort' : 'autoScanOffShort');
     return Semantics(
       button: true,
-      toggled: value,
-      label: T.get('obAutoScan'),
+      expanded: open,
+      label: '${T.get('obAutoScan')}: $word',
+      excludeSemantics: true,
       child: Tooltip(
         message: '${T.get('obAutoScan')}: $word',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: Opacity(
-            opacity: onChanged == null ? .5 : 1,
-            child: AnimatedContainer(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              width: 86,
-              height: 38,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(19),
-                color: value ? _autoScanGreen : scheme.surfaceContainerHighest,
-                border: Border.all(
-                    color: value ? _autoScanGreen : scheme.outlineVariant),
+        child: Opacity(
+          opacity: onTap == null ? .5 : 1,
+          child: Material(
+            color: on ? _autoScanGreen : scheme.surfaceContainerHighest,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: open
+                    ? (on ? Colors.white70 : scheme.primary)
+                    : (on ? _autoScanGreen : scheme.outlineVariant),
+                width: open ? 2 : 1,
               ),
-              child: Stack(
-                children: [
-                  // The word sits on the side the knob is not on.
-                  AnimatedAlign(
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    alignment:
-                        value ? Alignment.centerLeft : Alignment.centerRight,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      child: Text(word,
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: value
-                                  ? Colors.white
-                                  : scheme.onSurfaceVariant)),
-                    ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.document_scanner_rounded, size: 20, color: fg),
+                  const SizedBox(width: 6),
+                  Text(word,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: fg)),
+                  AnimatedRotation(
+                    turns: open ? .5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: Icon(Icons.expand_more_rounded, size: 20, color: fg),
                   ),
-                  AnimatedAlign(
-                    duration: duration,
-                    curve: Curves.easeOutBack,
-                    alignment:
-                        value ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: .18),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1)),
-                        ],
-                      ),
-                      child: Icon(Icons.document_scanner_rounded,
-                          size: 18,
-                          color: value ? _autoScanGreen : scheme.outline),
-                    ),
-                  ),
-                ],
+                ]),
               ),
             ),
           ),
@@ -248,21 +84,28 @@ class AutoScanToggle extends StatelessWidget {
   }
 }
 
-/// Shown while auto scan is on: what it does in three short lines, whether
-/// the app may see the photos, and a button to ask for access again (plus
-/// the system's own pages when the prompt can no longer appear).
-class AutoScanBox extends StatelessWidget {
-  const AutoScanBox({
+/// Opened from [AutoScanButton]: the on/off switch and the photo-access
+/// button in one card, what auto scan does, and whether the app may see
+/// the photos. Nothing is asked of the system without a tap.
+class AutoScanCard extends StatelessWidget {
+  const AutoScanCard({
     super.key,
+    required this.on,
+    required this.onChanged,
     required this.access,
     required this.busy,
-    required this.onAskAgain,
+    required this.onAsk,
   });
 
-  /// Null until read; never asked for here without a tap.
+  final bool on;
+  final ValueChanged<bool>? onChanged;
+
+  /// Null until read.
   final PermissionState? access;
   final bool busy;
-  final VoidCallback onAskAgain;
+
+  /// Shows the system prompt (or its settings page once refused for good).
+  final VoidCallback onAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -283,11 +126,12 @@ class AutoScanBox extends StatelessWidget {
     final statusColor = granted && !limited
         ? _autoScanGreen
         : (refused || !supported ? scheme.error : Colors.orange.shade800);
+    final accent = on ? _autoScanGreen : scheme.outline;
 
     Widget line(IconData icon, String key) => Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 20, color: _autoScanGreen),
+            Icon(icon, size: 20, color: accent),
             const SizedBox(width: 10),
             Expanded(
                 child: Text(T.get(key),
@@ -297,32 +141,46 @@ class AutoScanBox extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-            _autoScanGreen.withValues(alpha: .08), Theme.of(context).cardColor),
+        color: on
+            ? Color.alphaBlend(_autoScanGreen.withValues(alpha: .08),
+                Theme.of(context).cardColor)
+            : Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _autoScanGreen.withValues(alpha: .35)),
+        border: Border.all(
+            color: on
+                ? _autoScanGreen.withValues(alpha: .35)
+                : scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The switch.
           Row(children: [
-            Container(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
               width: 40,
               height: 40,
-              decoration: const BoxDecoration(
-                color: _autoScanGreen,
+              decoration: BoxDecoration(
+                color: on ? _autoScanGreen : scheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.document_scanner_rounded,
-                  color: Colors.white, size: 22),
+              child: Icon(Icons.document_scanner_rounded,
+                  color: on ? Colors.white : scheme.onSurfaceVariant, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(T.get('autoScanBoxTitle'),
+              child: Text(
+                  T.get(on ? 'autoScanBoxTitle' : 'autoScanBoxTitleOff'),
                   style: const TextStyle(
                       fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+            Switch(
+              key: const ValueKey('auto-scan-switch'),
+              value: on && supported,
+              activeTrackColor: _autoScanGreen,
+              onChanged: supported ? onChanged : null,
             ),
           ]),
           const SizedBox(height: 4),
@@ -330,6 +188,7 @@ class AutoScanBox extends StatelessWidget {
           line(Icons.text_snippet_rounded, 'autoScanWhat2'),
           line(Icons.lock_rounded, 'autoScanWhat3'),
           const Divider(height: 24),
+          // Photo access: its state and the button that asks for it.
           Row(children: [
             Icon(
                 granted && !limited
@@ -350,14 +209,21 @@ class AutoScanBox extends StatelessWidget {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.tonalIcon(
-                onPressed: busy ? null : onAskAgain,
+                key: const ValueKey('auto-scan-ask'),
+                onPressed: busy || (granted && !limited) ? null : onAsk,
                 icon: busy
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.refresh_rounded),
-                label: Text(T.get('autoScanAskAgain')),
+                    : Icon(granted && !limited
+                        ? Icons.check_rounded
+                        : Icons.photo_library_rounded),
+                label: Text(T.get(granted && !limited
+                    ? 'autoScanAllowed'
+                    : refused
+                        ? 'obOpenSystemSettings'
+                        : 'autoScanAsk')),
               ),
               if (limited)
                 OutlinedButton.icon(
@@ -368,12 +234,6 @@ class AutoScanBox extends StatelessWidget {
                   },
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(T.get('obManageLimited')),
-                ),
-              if (refused)
-                OutlinedButton.icon(
-                  onPressed: PhotoManager.openSetting,
-                  icon: const Icon(Icons.settings_rounded),
-                  label: Text(T.get('obOpenSystemSettings')),
                 ),
             ]),
           ],
