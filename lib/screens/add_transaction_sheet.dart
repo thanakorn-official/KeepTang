@@ -467,9 +467,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       ),
       child: Column(
         children: [
-          ScrambleText(T.get('amountLabel'),
-              style: TextStyle(
-                  color: _color, fontWeight: FontWeight.w700, fontSize: 13)),
           // The amount is a display number: it keeps a readable size but
           // does not grow without limit with the system text size.
           MediaQuery.withClampedTextScaling(
@@ -551,7 +548,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
               ? const SkeletonPulse(
                   child: SkeletonBlock(width: 18, height: 18, radius: 9))
               : const Icon(Icons.document_scanner_rounded),
-          label: ScrambleText(T.get('scanSlip')),
+          label: ScrambleText(T.get('scanSlipShort')),
           style: OutlinedButton.styleFrom(
             foregroundColor: _color,
             side: BorderSide(color: _color.withValues(alpha: .5)),
@@ -589,13 +586,17 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     );
   }
 
-  Widget _label(String key) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: ScrambleText(T.get(key),
-            style: Theme.of(context)
-                .textTheme
-                .labelLarge
-                ?.copyWith(fontWeight: FontWeight.w700)),
+  /// Space before a picker. Screen readers still hear its name; a value
+  /// filled in for the user is marked with a small icon only.
+  Widget _gap(_Src src, String key) => Semantics(
+        header: true,
+        label: T.get(key),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 8),
+          child: Align(
+              alignment: Alignment.centerLeft,
+              child: _srcBadge(src, pad: false)),
+        ),
       );
 
   Widget _chip(SheetOption o, bool selected, VoidCallback onTap) {
@@ -657,18 +658,13 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       _Src.none => (Icons.circle_rounded, '', scheme.primary),
     };
     return Padding(
-      padding: EdgeInsets.only(top: pad ? 6 : 0, bottom: pad ? 0 : 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment:
-            pad ? MainAxisAlignment.center : MainAxisAlignment.start,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Text(T.get(key),
-              style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600, color: color)),
-        ],
+      padding: EdgeInsets.only(top: pad ? 6 : 0, bottom: 0),
+      child: Tooltip(
+        message: T.get(key),
+        child: Semantics(
+          label: T.get(key),
+          child: Icon(icon, size: 16, color: color),
+        ),
       ),
     );
   }
@@ -682,11 +678,19 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(T.get('smartShortcuts'),
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant)),
+          Tooltip(
+            message: T.get('smartShortcuts'),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.auto_awesome_rounded,
+                  size: 15, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 5),
+              Text(T.get('smartShortcutsShort'),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant)),
+            ]),
+          ),
           const SizedBox(height: 6),
           SizedBox(
             height: 40,
@@ -1130,15 +1134,15 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                             ),
                           ]),
                         ),
+                      // No headings over the pickers: category chips and
+                      // account chips carry their own icons.
                       if (!transfer) ...[
-                        _label('categoryLabel'),
-                        _srcBadge(_categorySrc, pad: false),
+                        _gap(_categorySrc, 'categoryLabel'),
                         _categoryPicker(),
-                        _label('paymentLabel'),
-                        _srcBadge(_paymentSrc, pad: false),
+                        _gap(_paymentSrc, 'paymentLabel'),
                         _paymentPicker(),
                       ] else ...[
-                        _label('transferBetweenAccounts'),
+                        const SizedBox(height: 16),
                         _transferPickers(),
                       ],
                       const SizedBox(height: 16),
@@ -1146,8 +1150,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                         controller: _reference,
                         enabled: !_reading && !_saving,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: _field(
-                            T.get('transactionReference'), Icons.tag_rounded),
+                        decoration:
+                            _field(T.get('referenceShort'), Icons.tag_rounded),
                       ),
                       const SizedBox(height: 18),
                     ],

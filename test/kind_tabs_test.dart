@@ -66,6 +66,69 @@ void main() {
     expect(seen, isEmpty);
   });
 
+  Future<List<TxKind>> pumpWith(WidgetTester tester, Widget body) async {
+    final seen = <TxKind>[];
+    var kind = TxKind.expense;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppThemes.lightTheme(),
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) => KindSwipe(
+            kind: kind,
+            onChanged: (k) => setState(() {
+              kind = k;
+              seen.add(k);
+            }),
+            child: body,
+          ),
+        ),
+      ),
+    ));
+    return seen;
+  }
+
+  testWidgets('a swipe that starts on a text field still changes the kind',
+      (tester) async {
+    final seen = await pumpWith(
+        tester,
+        const Column(children: [
+          TextField(key: ValueKey('field')),
+          SizedBox(height: 300),
+        ]));
+    await tester.drag(
+        find.byKey(const ValueKey('field')), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(seen, [TxKind.income]);
+  });
+
+  testWidgets('scrolling a sideways list does not change the kind',
+      (tester) async {
+    final seen = await pumpWith(
+        tester,
+        SizedBox(
+          height: 80,
+          child: ListView(
+            key: const ValueKey('chips'),
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (var i = 0; i < 30; i++)
+                const SizedBox(width: 80, child: Text('chip')),
+            ],
+          ),
+        ));
+    await tester.drag(
+        find.byKey(const ValueKey('chips')), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(seen, isEmpty);
+  });
+
+  testWidgets('scrolling up and down does not change the kind', (tester) async {
+    final seen = await pumpWith(tester, const SizedBox(height: 600));
+    await tester.dragFrom(const Offset(200, 300), const Offset(-60, 220));
+    await tester.pumpAndSettle();
+    expect(seen, isEmpty);
+  });
+
   testWidgets('the auto-scan card holds the switch and the access button',
       (tester) async {
     bool? switched;

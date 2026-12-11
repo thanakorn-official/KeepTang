@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -87,8 +89,14 @@ class KindTabs extends StatelessWidget {
 
 /// Swiping sideways anywhere on [child] moves between the kinds in tab
 /// order: left goes to the next one (expense → income → transfer), right
-/// back. Sideways scrolling inside [child] still wins.
-class KindSwipe extends StatelessWidget {
+/// back. The page follows the finger and slides in from the side it was
+/// swiped to.
+///
+/// It reads the finger directly (a [Listener]) rather than joining the
+/// gesture arena, where the text fields that fill most of the sheet would
+/// win the drag. A drag that scrolls a sideways list, or that starts out
+/// up or down, is left alone.
+class KindSwipe extends StatefulWidget {
   const KindSwipe({
     super.key,
     required this.kind,
@@ -107,20 +115,116 @@ class KindSwipe extends StatelessWidget {
   }
 
   @override
+  State<KindSwipe> createState() => _KindSwipeState();
+}
+
+class _KindSwipeState extends State<KindSwipe> {
+  int? _pointer;
+  Offset _start = Offset.zero;
+  bool _decided = false;
+  bool _sideways = false;
+  bool _listScrolled = false;
+  bool _dragging = false;
+  double _dx = 0;
+
+  static const _decideAfter = 14.0;
+
+  void _reset() {
+    _pointer = null;
+    _decided = false;
+    _sideways = false;
+    _listScrolled = false;
+  }
+
+  void _down(PointerDownEvent e) {
+    if (_pointer != null || widget.onChanged == null) return;
+    _pointer = e.pointer;
+    _start = e.position;
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer != _pointer) return;
+    final d = e.position - _start;
+    if (!_decided && d.distance > _decideAfter) {
+      _decided = true;
+      _sideways = d.dx.abs() > d.dy.abs() * 1.4;
+    }
+    if (!_decided || !_sideways || _listScrolled) return;
+    final next = KindSwipe.step(widget.kind, d.dx < 0 ? 1 : -1);
+    // Past the first or last kind it only gives a little.
+    setState(() {
+      _dragging = true;
+      _dx = d.dx * (next == null ? .15 : .45);
+    });
+  }
+
+  void _up(PointerUpEvent e) {
+    if (e.pointer != _pointer) return;
+    final d = e.position - _start;
+    final width = context.size?.width ?? 360;
+    final swiped = _decided &&
+        _sideways &&
+        !_listScrolled &&
+        d.dx.abs() > math.max(56.0, width * .18);
+    _reset();
+    final next = swiped ? KindSwipe.step(widget.kind, d.dx < 0 ? 1 : -1) : null;
+    if (next != null) {
+      HapticFeedback.selectionClick();
+      widget.onChanged!(next);
+      // The new kind comes in from the side the finger went towards.
+      setState(() {
+        _dragging = true;
+        _dx = d.dx < 0 ? width * .12 : -width * .12;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _dragging = false;
+            _dx = 0;
+          });
+        }
+      });
+    } else {
+      setState(() {
+        _dragging = false;
+        _dx = 0;
+      });
+    }
+  }
+
+  void _cancel(PointerCancelEvent e) {
+    if (e.pointer != _pointer) return;
+    _reset();
+    setState(() {
+      _dragging = false;
+      _dx = 0;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: onChanged == null
-          ? null
-          : (d) {
-              final v = d.primaryVelocity ?? 0;
-              if (v.abs() < 250) return;
-              final next = step(kind, v < 0 ? 1 : -1);
-              if (next == null) return;
-              HapticFeedback.selectionClick();
-              onChanged!(next);
-            },
-      child: child,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _up,
+      onPointerCancel: _cancel,
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis == Axis.horizontal && _pointer != null) {
+            _listScrolled = true;
+            if (_dx != 0) setState(() => _dx = 0);
+          }
+          return false;
+        },
+        child: AnimatedContainer(
+          duration:
+              _dragging ? Duration.zero : const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          transform: Matrix4.translationValues(_dx, 0, 0),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
