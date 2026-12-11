@@ -6,7 +6,7 @@ let them. So the order matters.
 
 | Step | Who | Done when |
 | --- | --- | --- |
-| 1. Turn on Authentication › Sign-in method › Anonymous in the Firebase console | Maintainer | Provider shows "Enabled" |
+| 1. Turn on Authentication › Sign-in method › Anonymous in the Firebase console | Maintainer | Provider shows "Enabled" (done 2026-12-11) |
 | 2. Release the new APK | Maintainer (push to `main`) | Release on GitHub |
 | 3. Update and open the app on **every** device that uses a guest workspace | Each user | Workspace doc has the device in `owners` |
 | 4. Deploy rules: `firebase deploy --only firestore:rules` | Maintainer | Console shows the new rules |

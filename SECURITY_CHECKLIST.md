@@ -9,7 +9,7 @@ Untested items are never counted as passed.
 - [x] Guest workspaces need ownership or the recovery key: **PASS** in emulator. Not deployed.
 - [x] Old rules shown to be open (13/15 tests fail on them): **PASS** (evidence of KT-001).
 - [ ] New rules deployed to production and checked with a signed-out read: **NOT DONE**.
-- [ ] Anonymous sign-in provider enabled: **NOT VERIFIED**.
+- [x] Anonymous sign-in provider enabled: **PASS** (Firebase console, 2026-12-11).
 
 ## Input
 - [x] Type and size checks on transactions, guest docs, settings: **PASS** in emulator.
