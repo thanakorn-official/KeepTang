@@ -210,7 +210,9 @@ class SlipPartyExtractor {
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    for (final line in lines.take(6)) {
+    // A screenshot starts with the phone's status bar (clock, signal,
+    // battery); those lines must not push the slip's header out of reach.
+    for (final line in lines.where((l) => !isPhoneChrome(l)).take(6)) {
       if (_from.hasMatch(line) || _to.hasMatch(line)) break;
       final bank = detectBank(line);
       if (bank != null && bank != 'PromptPay') return bank;
@@ -220,6 +222,21 @@ class SlipPartyExtractor {
     if (_kbankRef.hasMatch(text)) return 'KBank';
     return null;
   }
+
+  /// Status or navigation bar text in a screenshot: a clock, network and
+  /// battery readings, and icons read as stray symbols. No letters of a
+  /// word, so a slip line is never mistaken for it.
+  static bool isPhoneChrome(String line) {
+    final rest = line
+        .replaceAll(_chromeToken, ' ')
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+    return rest.isEmpty;
+  }
+
+  static final _chromeToken = RegExp(
+      r'\b\d{1,2}[:.]\d{2}\b|\b\d{1,3}\s*%|\b(?:[45]G\+?|LTE\+?|VoLTE\d?|Vo\d?|'
+      r'H\+|NR|5G\s*UC|Wi-?Fi|[A-Za-z])\b',
+      caseSensitive: false);
 
   static SlipParties extract(String raw) {
     final text = _normalize(raw);

@@ -3,6 +3,7 @@ import '../../utils/money.dart';
 import 'duplicate_detector.dart';
 import 'slip_ocr_parser.dart';
 import 'slip_party_extractor.dart';
+import 'slip_qr.dart';
 
 enum SlipKind { income, expense, transfer }
 
@@ -123,10 +124,15 @@ class SlipImportPlanner {
     required List<DuplicateProbe> existing,
     required DateTime fallbackAt,
     String? logoBank,
+    SlipQr? qr,
   }) {
     final at = ocr.date ?? fallbackAt;
-    final isSlip =
-        ocr.looksLikeTransferSlip || (ocr.hasSlipHint && ocr.amount != null);
+    // A valid verification QR code is printed only on bank slips, so it
+    // settles the question even when the text reads poorly (a screenshot
+    // with the phone's status bar, a cropped or dark image).
+    final isSlip = qr != null ||
+        ocr.looksLikeTransferSlip ||
+        (ocr.hasSlipHint && ocr.amount != null);
     final parties = SlipPartyExtractor.extract(rawText);
     final amount = ocr.amount == null ? null : Money.fromBaht(ocr.amount!);
 
@@ -142,8 +148,10 @@ class SlipImportPlanner {
     // Slips are produced by the sender's own bank app, so the issuer is the
     // best evidence for the source account when the body names no bank.
     // [logoBank] is the bank whose logo was found in the image; it only
-    // fills in when the text did not name the issuer.
-    final issuer = parties.issuerBank ?? logoBank;
+    // fills in when the text did not name the issuer. The QR code's bank
+    // code beats both when they disagree with it.
+    final issuer = SlipQr.resolveIssuer(qr,
+        textIssuer: parties.issuerBank, logoBank: logoBank);
     final sourceBank =
         parties.sourceBank ?? (parties.incoming == true ? null : issuer);
     final from = _match(accounts, sourceBank, parties.senderAccountSuffix);

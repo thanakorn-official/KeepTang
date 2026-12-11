@@ -17,6 +17,7 @@ looked up, not that none exists.
 | photo_manager | 3.12.x | — | reads the photo library (needs permission) |
 | google_mlkit_text_recognition | 0.17.1 | 1.0.3 | behind a major version (KT-010) |
 | fl_chart | 1.3.1 | 1.3.2 | patch behind |
+| google_mlkit_barcode_scanning | 0.16.1 | — | reads the slip QR code on the phone; Android uses the Google Play services model (`play-services-mlkit-barcode-scanning`) |
 | intl | 0.20.x | — | |
 | cupertino_icons | 1.0.9 | 2.0.0 | icons only |
 

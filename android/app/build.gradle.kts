@@ -79,7 +79,16 @@ kotlin {
     }
 }
 
+// The slip QR reader (google_mlkit_barcode_scanning) bundles its model for
+// every CPU type (+15 MB). The Google Play services build has the same API
+// and downloads the model once on the phone instead; until then QR codes are
+// simply not read and the slip is read from its text as before.
+configurations.all {
+    exclude(group = "com.google.mlkit", module = "barcode-scanning")
+}
+
 dependencies {
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // FileProvider, for handing downloaded update APKs to the installer.
     implementation("androidx.core:core:1.13.1")

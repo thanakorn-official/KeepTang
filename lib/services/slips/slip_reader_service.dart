@@ -1,12 +1,17 @@
 import 'package:flutter/foundation.dart';
+import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import 'slip_ocr_parser.dart';
+import 'slip_qr.dart';
 import 'thai_slip_ocr.dart';
 
 class SlipReadResult {
-  const SlipReadResult(this.ocr, this.rawText);
+  const SlipReadResult(this.ocr, this.rawText, {this.qr});
   final SlipOcrResult ocr;
+
+  /// The slip's verification QR code, when one was found and is valid.
+  final SlipQr? qr;
 
   /// Raw OCR text (kept in memory only; never logged).
   final String rawText;
@@ -80,9 +85,35 @@ class SlipReaderService {
     }
   }
 
-  /// Reads one image. Returns null if OCR is unsupported or fails.
+  /// The slip verification QR code in the image, or null. Runs on the
+  /// device (ML Kit); the image never leaves the phone.
+  static Future<SlipQr?> readQr(String imagePath) async {
+    if (!supported) return null;
+    final scanner = BarcodeScanner(formats: [BarcodeFormat.qrCode]);
+    try {
+      final codes =
+          await scanner.processImage(InputImage.fromFilePath(imagePath));
+      return SlipQr.firstOf(codes.map((c) => c.rawValue));
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        await scanner.close();
+      } catch (_) {}
+    }
+  }
+
+  /// Reads one image: text plus the slip's QR code. Returns null if OCR is
+  /// unsupported or fails.
   static Future<SlipReadResult?> read(String imagePath) async {
     if (!supported) return null;
+    final qr = await readQr(imagePath);
+    final read = await _readText(imagePath);
+    if (read == null || qr == null) return read;
+    return SlipReadResult(qr.applyTo(read.ocr), read.rawText, qr: qr);
+  }
+
+  static Future<SlipReadResult?> _readText(String imagePath) async {
     final recognizer = TextRecognizer();
     try {
       final text = await recognizeText(recognizer, imagePath);

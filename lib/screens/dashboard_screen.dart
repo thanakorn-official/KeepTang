@@ -30,6 +30,7 @@ import '../services/slips/slip_inbox_service.dart';
 import '../widgets/slip_preview.dart';
 import 'slip_import_screen.dart';
 import '../services/smart_memory_service.dart';
+import '../services/slips/slip_qr.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../services/slips/slip_ocr_parser.dart';
 import '../services/transaction_list_query.dart';
@@ -484,11 +485,13 @@ class _DashboardScreenState extends State<DashboardScreen>
 
         final File image;
         final SlipOcrResult latinResult;
+        final SlipQr? qr;
         try {
           final file = await asset.file;
           if (!isActive()) return null;
           if (file == null) continue;
           image = file;
+          qr = await SlipReaderService.readQr(file.path);
           latinResult = SlipOcrParser.parse(
             await _recognizeText(recognizer, file.path),
           );
@@ -498,7 +501,11 @@ class _DashboardScreenState extends State<DashboardScreen>
         }
         if (!isActive()) return null;
         final SlipOcrResult result;
-        if (latinResult.looksLikeTransferSlip) {
+        if (qr != null) {
+          // The slip's QR code proves it is a slip, however the text read.
+          result = qr
+              .applyTo(await _enrichSlipWithThaiText(latinResult, image.path));
+        } else if (latinResult.looksLikeTransferSlip) {
           result = await _enrichSlipWithThaiText(latinResult, image.path);
         } else if (latinResult.amount != null &&
             (latinResult.hasSlipHint ||
@@ -4327,6 +4334,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<SlipOcrResult> _readSlipImage(XFile image) async {
+    final qr = await SlipReaderService.readQr(image.path);
     final recognizer = TextRecognizer();
     SlipOcrResult latinResult;
     try {
@@ -4334,7 +4342,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           SlipOcrParser.parse(await _recognizeText(recognizer, image.path));
     } catch (_) {
       final thaiResult = await _readThaiSlip(image.path);
-      if (thaiResult != null) return thaiResult;
+      if (thaiResult != null) return qr?.applyTo(thaiResult) ?? thaiResult;
       rethrow;
     } finally {
       try {
@@ -4343,7 +4351,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         debugPrint('Could not close the slip text recognizer: $error');
       }
     }
-    return _enrichSlipWithThaiText(latinResult, image.path);
+    final result = await _enrichSlipWithThaiText(latinResult, image.path);
+    return qr?.applyTo(result) ?? result;
   }
 
   Future<SlipOcrResult?> _readThaiSlip(String imagePath) =>

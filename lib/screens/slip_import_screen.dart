@@ -466,6 +466,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         existing: _existing,
         fallbackAt: f.$2 ?? DateTime.now(),
         logoBank: logoBank,
+        qr: read.qr,
       );
       final name = f.$1.split(RegExp(r'[\\/]')).last;
       if (kDebugMode) {
