@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 class SlipOcrResult {
   const SlipOcrResult({
     this.title,
@@ -10,6 +12,7 @@ class SlipOcrResult {
     this.referenceConfidence = 0,
     this.timestampConfidence = 0,
     this.rawText,
+    this.partialDate,
   });
 
   final String? title;
@@ -26,8 +29,24 @@ class SlipOcrResult {
   /// used to look for receipt line items.
   final String? rawText;
 
+  /// Day, year and time of a date line whose month OCR could not read
+  /// ("31 4.A. 2569 11:39"); only set when [date] is null.
+  final SlipPartialDate? partialDate;
+
   String? get referenceNumber => transactionNumber;
   bool get hasTruncatedReference => transactionNumber?.endsWith('…') ?? false;
+}
+
+/// What is left of a slip's date line when its month is unreadable.
+class SlipPartialDate {
+  const SlipPartialDate(
+      {this.day, this.year, required this.hour, required this.minute});
+  final int? day;
+
+  /// Gregorian year.
+  final int? year;
+  final int hour;
+  final int minute;
 }
 
 class SlipOcrParser {
@@ -56,7 +75,7 @@ class SlipOcrParser {
         ? fallback
         : primary;
 
-    return SlipOcrResult(
+    return withReferenceDate(SlipOcrResult(
       title: primary.title ?? fallback.title,
       amount: primary.amount ?? fallback.amount,
       date: dateSource.date,
@@ -70,7 +89,8 @@ class SlipOcrParser {
       rawText: (fallback.rawText?.length ?? 0) > (primary.rawText?.length ?? 0)
           ? fallback.rawText
           : primary.rawText,
-    );
+      partialDate: primary.partialDate ?? fallback.partialDate,
+    ));
   }
 
   static final _amountPattern =
@@ -466,7 +486,7 @@ class SlipOcrParser {
         hasBankName &&
         lines.any(_transferPartiesCue.hasMatch);
 
-    return SlipOcrResult(
+    return withReferenceDate(SlipOcrResult(
       title: _findTitle(
         titleLines
             .map((line) => line.replaceAll(_titleWhitespace, ' '))
@@ -489,7 +509,8 @@ class SlipOcrParser {
           ((hasTransferConfirmation && (date != null || reference != null)) ||
               hasBankTransferDetails ||
               hasWalletDetails),
-    );
+      partialDate: date == null ? findPartialDate(lines) : null,
+    ));
   }
 
   static final _stockBuyCue = RegExp(r'(?:^|\s)ซื้อ\s+([A-Z][A-Z.]{0,5})\b');
@@ -621,6 +642,134 @@ class SlipOcrParser {
     }
     return text;
   }
+
+  static final _clockAt =
+      RegExp(r'(?<![\d:.])(\d{1,2})\s*[:.]\s*(\d{2})(?![\d:])');
+  static final _yearBeforeClock = RegExp(r'(?<!\d)(25\d{2}|20\d{2}|\d{2})\s*$');
+  static final _dayAtStart = RegExp(r'^\D{0,3}?(\d{1,3})');
+
+  /// A date line whose month is garbled: a day, up to a few unreadable
+  /// characters, a year, then the time ("31 4.A. 2569 11:39",
+  /// "29 0 0 2568 23:49"). Returns what can be trusted from it.
+  static SlipPartialDate? findPartialDate(List<String> lines) {
+    for (final line in lines.take(12)) {
+      for (final clock in _clockAt.allMatches(line)) {
+        final hour = int.parse(clock.group(1)!);
+        final minute = int.parse(clock.group(2)!);
+        if (hour > 23 || minute > 59) continue;
+        final head = line.substring(0, clock.start);
+        final y = _yearBeforeClock.firstMatch(head);
+        if (y == null) continue;
+        final year = _gregorianYear(y.group(1)!);
+        if (year == null) continue;
+        final before = head.substring(0, y.start);
+        if (before.length > 14) continue;
+        final d = _dayAtStart.firstMatch(before);
+        int? day;
+        if (d != null) {
+          final digits = d.group(1)!;
+          final two =
+              int.parse(digits.substring(0, math.min(2, digits.length)));
+          day = two >= 1 && two <= 31 ? two : int.parse(digits.substring(0, 1));
+          if (day < 1) day = null;
+          // The month must be what sits between day and year; nothing at
+          // all there means this is not a garbled date line.
+          if (before.substring(d.end).trim().isEmpty && digits.length < 3) {
+            continue;
+          }
+        }
+        return SlipPartialDate(
+            day: day, year: year, hour: hour, minute: minute);
+      }
+    }
+    return null;
+  }
+
+  static int? _gregorianYear(String text) {
+    final n = int.parse(text);
+    if (text.length == 4) {
+      if (n >= 2550 && n <= 2600) return n - 543;
+      if (n >= 2015 && n <= 2060) return n;
+      return null;
+    }
+    return n >= 58 && n <= 99 ? n + 2500 - 543 : null;
+  }
+
+  /// The date printed in a KBank reference: K PLUS codes start with
+  /// "0", the year (2010 + YY), the day of the year and the time
+  /// (015169082624BTF03550 = 18 Jun 2025 08:26); MAKE references start
+  /// with "04", the last digit of the year and the day of the year
+  /// (0451975o6369c9d34jJt = 16 Jul 2025, no time).
+  static ({DateTime date, bool hasTime})? kbankReferenceDate(String? ref) {
+    if (ref == null) return null;
+    final kplus = RegExp(
+            r'^0(\d{2})(\d{3})(\d{2})(\d{2})\d{2}(?:[A-Za-z]{3}\d{5}|\d{6})$')
+        .firstMatch(ref);
+    if (kplus != null && _plausibleBankStamp(ref.substring(0, 12))) {
+      final date = _fromDayOfYear(
+          2010 + int.parse(kplus.group(1)!), int.parse(kplus.group(2)!));
+      if (date == null) return null;
+      return (
+        date: DateTime(date.year, date.month, date.day,
+            int.parse(kplus.group(3)!), int.parse(kplus.group(4)!)),
+        hasTime: true,
+      );
+    }
+    final make = RegExp(r'^04(\d)(\d{3})[0-9A-Za-z]{14}$').firstMatch(ref);
+    if (make != null) {
+      final date = _fromDayOfYear(
+          2020 + int.parse(make.group(1)!), int.parse(make.group(2)!));
+      return date == null ? null : (date: date, hasTime: false);
+    }
+    return null;
+  }
+
+  static DateTime? _fromDayOfYear(int year, int day) {
+    if (day < 1 || day > 366) return null;
+    final date = DateTime(year).add(Duration(days: day - 1));
+    return date.year == year ? date : null;
+  }
+
+  /// Fills a missing date (or time) from a KBank reference, using the time
+  /// from a garbled date line for MAKE, whose reference has none.
+  static SlipOcrResult withReferenceDate(SlipOcrResult r) {
+    if (r.date != null && r.hasTime) return r;
+    final fromRef = kbankReferenceDate(r.referenceNumber);
+    if (fromRef == null) return r;
+    final ref = fromRef.date;
+    DateTime? date;
+    var hasTime = false;
+    if (fromRef.hasTime) {
+      if (r.date != null && !_sameDay(r.date!, ref)) return r;
+      date = ref;
+      hasTime = true;
+    } else {
+      if (r.date != null) return r;
+      final p = r.partialDate;
+      if (p != null && (p.day == null || p.day == ref.day)) {
+        date = DateTime(ref.year, ref.month, ref.day, p.hour, p.minute);
+        hasTime = true;
+      } else {
+        date = ref;
+      }
+    }
+    return SlipOcrResult(
+      title: r.title,
+      amount: r.amount,
+      date: date,
+      hasTime: hasTime,
+      timestampConfidence: 3,
+      transactionNumber: r.transactionNumber,
+      referenceConfidence: r.referenceConfidence,
+      looksLikeTransferSlip: r.looksLikeTransferSlip,
+      hasSlipHint: r.hasSlipHint,
+      rawText: r.rawText,
+      partialDate: r.partialDate,
+    );
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   static final _listedBalance =
       RegExp(r'(?:^|\s)-?\s*[B฿]\s?\d[\d,]*(?:\.\d{1,2})?(?![\d,])');

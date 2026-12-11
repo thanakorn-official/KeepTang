@@ -126,7 +126,20 @@ class SlipImportPlanner {
     String? logoBank,
     SlipQr? qr,
   }) {
-    final at = ocr.date ?? fallbackAt;
+    // A date line whose month OCR garbled still gives day, year and time;
+    // the photo's own date supplies the month when its day and year agree
+    // (slips are saved the moment the transfer is made).
+    final partial = ocr.partialDate;
+    final fromPhoto = ocr.date == null &&
+        partial != null &&
+        partial.day == fallbackAt.day &&
+        partial.year == fallbackAt.year;
+    final at = ocr.date ??
+        (fromPhoto
+            ? DateTime(fallbackAt.year, fallbackAt.month, partial.day!,
+                partial.hour, partial.minute)
+            : fallbackAt);
+    final hasTime = ocr.hasTime || fromPhoto;
     // A valid verification QR code is printed only on bank slips, so it
     // settles the question even when the text reads poorly (a screenshot
     // with the phone's status bar, a cropped or dark image).
@@ -197,7 +210,7 @@ class SlipImportPlanner {
       reasons.add(ReviewReason.accountUnknown);
     }
     if (amount == null) reasons.add(ReviewReason.missingAmount);
-    if (!ocr.hasTime) reasons.add(ReviewReason.missingTime);
+    if (!hasTime) reasons.add(ReviewReason.missingTime);
     if ((ocr.referenceNumber ?? '').trim().isEmpty ||
         ocr.hasTruncatedReference) {
       reasons.add(ReviewReason.noReference);
@@ -209,7 +222,7 @@ class SlipImportPlanner {
         DuplicateProbe(
           amountSatang: amount,
           at: at,
-          hasTime: ocr.hasTime,
+          hasTime: hasTime,
           referenceNumber: ocr.referenceNumber,
           accountName: (from ?? to)?.name,
           counterparty:

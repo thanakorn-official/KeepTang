@@ -133,7 +133,7 @@ class SlipQr {
         ocrRef.trim().isEmpty ||
         ocr.hasTruncatedReference ||
         _printedRefCodes.contains(bankCode);
-    return SlipOcrResult(
+    return SlipOcrParser.withReferenceDate(SlipOcrResult(
       title: ocr.title,
       amount: ocr.amount,
       date: ocr.date,
@@ -144,7 +144,8 @@ class SlipQr {
       looksLikeTransferSlip: true,
       hasSlipHint: true,
       rawText: ocr.rawText,
-    );
+      partialDate: ocr.partialDate,
+    ));
   }
 
   static Map<String, String>? _tlv(String s) {
