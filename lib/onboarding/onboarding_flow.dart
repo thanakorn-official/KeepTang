@@ -341,10 +341,20 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   /// "Next" while reading: go on with setup, reading continues.
-  void _importNext() {
+  Future<void> _importNext() async {
+    final p = _scan.value;
+    // Opened by "finish" on the review because slips were waiting: "next"
+    // now means start without them (after asking), not back to the review
+    // and round again.
+    if (_state.step == OnboardingStep.review) {
+      if ((p.reading || p.hasResults) && !await _confirmSkipSlips()) return;
+      if (!mounted) return;
+      _endImport();
+      await _finishSetup();
+      return;
+    }
     // Nothing reading and nothing to confirm: the page is closed, so no
     // badge for it stays on the next steps.
-    final p = _scan.value;
     if (!p.reading && !p.hasResults) {
       _endImport();
     } else {
@@ -397,6 +407,27 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   // ---- abandoning setup ------------------------------------------------
+
+  Future<bool> _confirmSkipSlips() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(T.get('obSkipSlipsTitle')),
+        content: Text(T.get('obSkipSlipsBody')),
+        actions: [
+          TextButton(
+              key: const ValueKey('skip-slips-keep'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(T.get('obSkipSlipsKeep'))),
+          FilledButton(
+              key: const ValueKey('skip-slips-confirm'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(T.get('obSkipSlipsConfirm'))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
 
   Future<bool> _confirmDiscard() async {
     final ok = await showDialog<bool>(

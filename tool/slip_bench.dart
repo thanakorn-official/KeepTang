@@ -51,7 +51,7 @@ void main(List<String> args) {
 }
 
 /// Date accuracy for the wallets whose file names carry the slip time.
-/// Run: dart run tool/slip_bench.dart --dates <ocr dir>
+/// Run: `dart run tool/slip_bench.dart --dates <ocr dir>`
 void datesMain(String dirPath) {
   final dir = Directory(dirPath);
   for (final app in ['TrueMoney', 'Rabbit', 'PaoTang']) {
@@ -85,7 +85,7 @@ void datesMain(String dirPath) {
 }
 
 /// Slips per app where no amount / date was found at all (no ground truth
-/// needed). Run: dart run tool/slip_bench.dart --coverage <ocr dir>
+/// needed). Run: `dart run tool/slip_bench.dart --coverage <ocr dir>`
 void coverageMain(String dirPath) {
   final stats = <String, List<int>>{};
   final missing = <String>[];

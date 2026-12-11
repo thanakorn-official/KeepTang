@@ -14,6 +14,8 @@ import '../main.dart';
 import '../services/account_service.dart';
 import '../services/guest_service.dart';
 import 'about_screen.dart';
+import 'privacy_screen.dart';
+import '../services/data_export_service.dart';
 import 'account_management_screen.dart';
 import '../widgets/app_logo.dart';
 import 'payment_accounts_screen.dart';
@@ -1228,6 +1230,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _tourDataKey = GlobalKey();
   final _tourDisplayKey = GlobalKey();
   final _tourHelpKey = GlobalKey();
+  bool _exporting = false;
+
+  /// "Download my data": pick CSV or JSON, then Android asks where to save.
+  Future<void> _exportData() async {
+    if (_exporting) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final format = await showDialog<ExportFormat>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(T.get('exportChoose')),
+        children: [
+          for (final (f, icon, title, desc) in [
+            (
+              ExportFormat.csv,
+              Icons.table_chart_rounded,
+              'exportPickCsv',
+              'exportPickCsvDesc'
+            ),
+            (
+              ExportFormat.json,
+              Icons.data_object_rounded,
+              'exportPickJson',
+              'exportPickJsonDesc'
+            ),
+          ])
+            ListTile(
+              key: ValueKey('export-${f.name}'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(icon),
+              title: Text(T.get(title),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(T.get(desc)),
+              onTap: () => Navigator.pop(dialogContext, f),
+            ),
+        ],
+      ),
+    );
+    if (format == null || !mounted) return;
+    setState(() => _exporting = true);
+    messenger.showSnackBar(SnackBar(
+        content: Text(T.get('exportWorking')),
+        duration: const Duration(seconds: 2)));
+    final result = await DataExport.run(format);
+    if (!mounted) return;
+    setState(() => _exporting = false);
+    messenger.hideCurrentSnackBar();
+    if (result == ExportResult.cancelled) return;
+    messenger.showSnackBar(SnackBar(
+        content: Text(T.get(
+            result == ExportResult.saved ? 'exportSaved' : 'exportFailed'))));
+  }
+
   bool _tourQueued = false;
 
   /// Settings shows its short tour once, after the page has loaded.
@@ -1425,6 +1479,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     trailing:
                                         const Icon(Icons.chevron_right_rounded),
                                     onTap: _chooseLanguage,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _buildSectionHeading('settingsPrivacy'),
+                            Card(
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  ListTile(
+                                    key: const ValueKey('settings-export'),
+                                    leading: _lead(Icons.download_rounded),
+                                    title: ScrambleText(T.get('exportTitle')),
+                                    subtitle: _oneLine(T.get('exportSubtitle')),
+                                    trailing: _exporting
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))
+                                        : const Icon(
+                                            Icons.chevron_right_rounded),
+                                    onTap: _exporting ? null : _exportData,
+                                  ),
+                                  const Divider(height: 1, indent: 72),
+                                  ListTile(
+                                    key: const ValueKey('settings-privacy'),
+                                    leading: _lead(Icons.privacy_tip_rounded),
+                                    title: ScrambleText(T.get('privacyTitle')),
+                                    subtitle:
+                                        _oneLine(T.get('privacySubtitle')),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) => PrivacyScreen(
+                                              onExport: _exportData)),
+                                    ),
                                   ),
                                 ],
                               ),

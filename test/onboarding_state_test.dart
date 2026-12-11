@@ -6,6 +6,7 @@ import 'package:keeptang/onboarding/onboarding_config.dart';
 import 'package:keeptang/onboarding/onboarding_flow.dart';
 import 'package:keeptang/onboarding/onboarding_state.dart';
 import 'package:keeptang/services/payment_account_store.dart';
+import 'package:keeptang/screens/slip_import_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -299,8 +300,8 @@ void main() {
       tester.view.physicalSize = const Size(900, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-          const MaterialApp(home: OnboardingFlow(resume: true)));
+      await tester
+          .pumpWidget(const MaterialApp(home: OnboardingFlow(resume: true)));
       await tester.pumpAndSettle();
       // Past categories to the slip step.
       while (find.byKey(const ValueKey('slip-step-next')).evaluate().isEmpty) {
@@ -323,6 +324,57 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('review-slips')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('slip-step-next')), findsOneWidget);
+    });
+
+    testWidgets(
+        'finishing with unsaved slips shows them once; "next" there asks, '
+        'then starts instead of going round to the review again',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester
+          .pumpWidget(const MaterialApp(home: OnboardingFlow(resume: true)));
+      await tester.pumpAndSettle();
+      while (find.byKey(const ValueKey('slip-step-next')).evaluate().isEmpty) {
+        final skip = find.text('Skip for now');
+        await tester.tap(skip.evaluate().isNotEmpty
+            ? skip.first
+            : find.text('Continue').last);
+        await tester.pumpAndSettle();
+      }
+      // One slip read and waiting to be saved.
+      tester
+          .widget<SlipImportScreen>(find.byType(SlipImportScreen))
+          .progress!
+          .value = const SlipScanProgress(hasResults: true);
+      await tester.tap(find.byKey(const ValueKey('slip-step-next')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('scan-badge')), findsOneWidget);
+      await tester.tap(find.text('Skip for now').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-slips')), findsOneWidget);
+
+      // Finish: the waiting slips are shown first.
+      await tester.tap(find.text('Continue').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('slip-step-next')), findsOneWidget);
+
+      // "Next" asks; keeping them stays on the slip page.
+      await tester.tap(find.byKey(const ValueKey('slip-step-next')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('skip-slips-confirm')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('skip-slips-keep')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('slip-step-next')), findsOneWidget);
+
+      // Skipping them closes the page for good: no badge, no loop.
+      await tester.tap(find.byKey(const ValueKey('slip-step-next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('skip-slips-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('slip-step-next')), findsNothing);
+      expect(find.byKey(const ValueKey('scan-badge')), findsNothing);
     });
   });
 }

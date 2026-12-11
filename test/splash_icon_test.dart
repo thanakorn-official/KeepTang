@@ -14,11 +14,11 @@ void main() {
     testWidgets('$folder: the splash logo fits inside the visible circle',
         (tester) async {
       final pixels = await tester.runAsync(() async {
-        final bytes = File('$res/$folder/android12splash.png').readAsBytesSync();
+        final bytes =
+            File('$res/$folder/android12splash.png').readAsBytesSync();
         final codec = await ui.instantiateImageCodec(bytes);
         final image = (await codec.getNextFrame()).image;
-        final data =
-            await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         return (image.width, image.height, data!);
       });
       final (w, h, data) = pixels!;

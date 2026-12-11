@@ -753,6 +753,58 @@ class T {
       'newAccAddNOne': 'เพิ่มบัญชีแล้วบันทึก',
       'newAccNext': 'บัญชีถัดไป',
       'newAccFix': 'ยังกรอกไม่ครบ',
+      'settingsPrivacy': 'ความเป็นส่วนตัวและข้อมูล',
+      'obSkipSlipsTitle': 'ข้ามสลิปที่ยังไม่บันทึก?',
+      'obSkipSlipsBody':
+          'สลิปที่อ่านแล้วแต่ยังไม่บันทึกจะไม่ถูกเพิ่ม อ่านใหม่ได้ทีหลังจากปุ่มอ่านสลิป',
+      'obSkipSlipsKeep': 'กลับไปบันทึก',
+      'obSkipSlipsConfirm': 'ข้ามแล้วเริ่มใช้งาน',
+      'privacyTitle': 'นโยบายความเป็นส่วนตัว',
+      'privacySubtitle': 'เก็บอะไร เก็บที่ไหน ลบอย่างไร',
+      'privWhatTitle': 'เก็บอะไรบ้าง',
+      'privWhat':
+          'รายการที่คุณบันทึก (ชื่อ จำนวนเงิน วันเวลา หมวด บัญชี เลขอ้างอิงจากสลิป) การตั้งค่าหมวดและบัญชีเงิน และชื่อที่คุณตั้ง หรืออีเมลถ้าใช้บัญชีอีเมล',
+      'privWhereTitle': 'เก็บที่ไหน',
+      'privWhere':
+          'บน Google Firebase ที่ศูนย์ข้อมูลสิงคโปร์ ผูกกับการเข้าสู่ระบบของคุณ ระบบอนุญาตให้เปิดได้เฉพาะเจ้าของ หรือเครื่องที่มีรหัสกู้คืน',
+      'privSlipsTitle': 'รูปสลิป',
+      'privSlips':
+          'อ่านบนเครื่องของคุณ ไม่ส่งรูปขึ้นคลาวด์ สำเนารูปเก็บไว้ในเครื่องนี้เท่านั้น',
+      'privNoAdsTitle': 'ไม่มีโฆษณา ไม่ขายข้อมูล',
+      'privNoAds':
+          'ไม่มีโฆษณาและไม่มีระบบติดตามการใช้งาน ไม่ขายหรือแบ่งปันข้อมูลของคุณให้ใคร',
+      'privOthersTitle': 'บริการอื่นที่แอปติดต่อ',
+      'privOthers':
+          'GitHub ({repo}) เพื่อเช็กเวอร์ชันใหม่ และระบบอ่านข้อความของ Google (ML Kit) ซึ่งอาจส่งสถิติการใช้งานให้ Google แต่ไม่ส่งรูปหรือข้อความในสลิป',
+      'privKeepTitle': 'เก็บนานแค่ไหน',
+      'privKeep':
+          'จนกว่าคุณจะลบ รายการในถังขยะที่เกิน 30 วันจะถูกลบถาวรเมื่อเปิดหน้าถังขยะ ข้อมูลที่ลบแล้วกู้คืนไม่ได้',
+      'privRightsTitle': 'สิทธิ์ของคุณ',
+      'privRights':
+          'ดูและแก้ได้ในแอป ดาวน์โหลดข้อมูลทั้งหมดได้ และลบบัญชีพร้อมข้อมูลทั้งหมดได้ที่ จัดการบัญชี สงสัยอะไรติดต่อได้ที่หน้า GitHub ของ KeepTang',
+      'privUpdated': 'ปรับปรุงล่าสุด 11 ธ.ค. 2026',
+      'exportTitle': 'ดาวน์โหลดข้อมูลของฉัน',
+      'exportSubtitle': 'บันทึกรายการทั้งหมดเป็นไฟล์',
+      'exportChoose': 'เลือกแบบไฟล์',
+      'exportPickCsv': 'ตาราง (CSV)',
+      'exportPickCsvDesc': 'เปิดใน Excel หรือ Google Sheets',
+      'exportPickJson': 'ข้อมูลเต็ม (JSON)',
+      'exportPickJsonDesc': 'ทุกอย่างรวมการตั้งค่า เก็บสำรองไว้',
+      'exportWorking': 'กำลังเตรียมไฟล์…',
+      'exportSaved': 'บันทึกไฟล์แล้ว',
+      'exportFailed': 'บันทึกไฟล์ไม่สำเร็จ ลองอีกครั้ง',
+      'exportYes': 'ใช่',
+      'exportColDate': 'วันเวลา',
+      'exportColType': 'ประเภท',
+      'exportColTitle': 'ชื่อรายการ',
+      'exportColAmount': 'จำนวนเงิน',
+      'exportColCategory': 'หมวด',
+      'exportColAccount': 'บัญชี',
+      'exportColReference': 'เลขอ้างอิง',
+      'exportColHidden': 'ซ่อน',
+      'exportColTrash': 'อยู่ในถังขยะ',
+      'exportColTransfer': 'รหัสโอน',
+      'exportColId': 'รหัสรายการ',
     },
     'en': {
       'appTitle': 'KeepTang',
@@ -1527,6 +1579,59 @@ class T {
       'newAccAddNOne': 'Add the account and save',
       'newAccNext': 'Next account',
       'newAccFix': 'Not filled in yet',
+      'settingsPrivacy': 'Privacy and data',
+      'obSkipSlipsTitle': 'Skip the slips not saved yet?',
+      'obSkipSlipsBody':
+          'Slips read but not saved will not be added. You can read them again later with the slip button',
+      'obSkipSlipsKeep': 'Back to save them',
+      'obSkipSlipsConfirm': 'Skip and start',
+      'privacyTitle': 'Privacy policy',
+      'privacySubtitle': 'What is kept, where, and how to delete it',
+      'privWhatTitle': 'What is kept',
+      'privWhat':
+          'The entries you save (name, amount, date and time, category, account, slip reference), your category and account settings, and the name you chose, or your email if you use an email account',
+      'privWhereTitle': 'Where',
+      'privWhere':
+          'On Google Firebase, in its Singapore data centre, tied to your sign-in. Only the owner, or a phone with the recovery code, is allowed to open it',
+      'privSlipsTitle': 'Slip pictures',
+      'privSlips':
+          'Read on your phone and never uploaded. Copies of the pictures stay on this phone only',
+      'privNoAdsTitle': 'No ads, no selling',
+      'privNoAds':
+          'No ads and no usage tracking. Your data is not sold or shared with anyone',
+      'privOthersTitle': 'Other services the app contacts',
+      'privOthers':
+          'GitHub ({repo}) to check for a new version, and Google\'s text reader (ML Kit), which may send usage statistics to Google but never the slip pictures or their text',
+      'privKeepTitle': 'How long',
+      'privKeep':
+          'Until you delete it. Entries in the trash for over 30 days are removed for good when the trash is opened. Deleted data cannot be recovered',
+      'privRightsTitle': 'Your rights',
+      'privRights':
+          'See and edit it in the app, download all of it, and delete your account with all its data under Manage account. Questions: the KeepTang page on GitHub',
+      'privUpdated': 'Last updated 11 Dec 2026',
+      'exportTitle': 'Download my data',
+      'exportSubtitle': 'Save all your entries as a file',
+      'exportChoose': 'Choose a file type',
+      'exportPickCsv': 'Spreadsheet (CSV)',
+      'exportPickCsvDesc': 'Opens in Excel or Google Sheets',
+      'exportPickJson': 'Full copy (JSON)',
+      'exportPickJsonDesc':
+          'Everything including settings, to keep as a backup',
+      'exportWorking': 'Preparing the file…',
+      'exportSaved': 'File saved',
+      'exportFailed': 'Could not save the file. Try again',
+      'exportYes': 'yes',
+      'exportColDate': 'Date',
+      'exportColType': 'Type',
+      'exportColTitle': 'Name',
+      'exportColAmount': 'Amount',
+      'exportColCategory': 'Category',
+      'exportColAccount': 'Account',
+      'exportColReference': 'Reference',
+      'exportColHidden': 'Hidden',
+      'exportColTrash': 'In trash',
+      'exportColTransfer': 'Transfer id',
+      'exportColId': 'Entry id',
     }
   };
 
@@ -1535,7 +1640,7 @@ class T {
     return _dict[lang]?[key] ?? _dict['th']?[key] ?? key;
   }
 
-  /// [key] with `{n}` filled in, using its "<key>One" text for exactly one
+  /// [key] with `{n}` filled in, using its `<key>One` text for exactly one
   /// ("Save 1 entry", never "Save 1 entries"). Thai has no plural forms, so
   /// its One texts read the same as the others.
   static String count(String key, int n) {
