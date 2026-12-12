@@ -119,3 +119,8 @@ ui-debug.log
 
 # Real bank slips used to tune the slip reader: private, never commit.
 assets/slip/
+
+# Daily backup: the public key belongs in the repo (encrypt only); backups
+# and the private key never do.
+!tool/firestore_backup/backup_public_key.pem
+*.ktbk

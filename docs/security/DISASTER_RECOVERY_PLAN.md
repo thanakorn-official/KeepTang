@@ -4,7 +4,7 @@
 
 | Data | Copies today | Recovery |
 | --- | --- | --- |
-| Firestore data | Firestore (Google-managed, multi-zone) + each phone's offline cache | No point-in-time recovery or export is known to be on (KT-006). Partial: a phone that has not synced yet still holds its cache. |
+| Firestore data | Firestore (Google-managed, multi-zone) + each phone's offline cache + a daily encrypted backup kept 90 days (docs/BACKUP.md) | Restore from the latest backup (docs/BACKUP.md). Up to a day of changes can be lost. The first run on GitHub is not verified yet (KT-006). |
 | Balance-fill entries | Derived | The app recomputes them from transactions and typed balances on start |
 | Typed balances, settings on the phone | SharedPreferences only | Lost with the phone (backup is off on purpose) |
 | Release signing key | GitHub secrets + the maintainer's machine | Keep an offline copy; a lost key means users must reinstall |
@@ -23,7 +23,7 @@ Prefer rolling forward with a fix. Rolling back reopens all guest data.
 
 ## To do (OPEN)
 
-1. Turn on Firestore point-in-time recovery (7-day window).
-2. Schedule a daily managed export to a Cloud Storage bucket with a
-   lifecycle rule.
+1. ~~Daily export~~: done as an encrypted GitHub Actions backup
+   (docs/BACKUP.md). Point-in-time recovery would need billing.
+2. Check the first scheduled run on GitHub succeeded (KT-006).
 3. Test a restore into a scratch project once and record the time it took.

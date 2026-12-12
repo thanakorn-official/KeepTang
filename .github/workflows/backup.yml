@@ -1,0 +1,69 @@
+# Daily encrypted backup of the whole Firestore database (docs/BACKUP.md).
+#
+# - Signs in to Google with Workload Identity: no key is stored anywhere. The
+#   identity it gets can only read Firestore, and Google accepts it only from
+#   this file on main.
+# - The backup is encrypted before it leaves the runner, with the public key in
+#   tool/firestore_backup. Only the owner's private key opens it, so the
+#   artifact is safe to keep in a public repository.
+# - The log shows counts only, never data.
+name: Firestore backup
+
+on:
+  schedule:
+    - cron: "17 19 * * *" # 02:17 Thailand time, every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity sign-in
+
+concurrency:
+  group: firestore-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: expense-tracker-b6ec8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool/firestore_backup
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test the backup tool
+        run: node --test tool/firestore_backup/backup.test.mjs
+
+      - id: google
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/176594000368/locations/global/workloadIdentityPools/github/providers/keeptang-backup
+          service_account: firestore-backup@expense-tracker-b6ec8.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Export and encrypt
+        env:
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          mkdir -p out
+          name="keeptang-firestore-$(date -u +%Y-%m-%d).ktbk"
+          node tool/firestore_backup/backup.mjs export --project "$PROJECT" --out "out/$name"
+          # Refuse to upload anything that is not an encrypted backup.
+          test "$(head -c 5 "out/$name")" = "KTBK1"
+          echo "name=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.name }}
+          path: out/${{ env.name }}
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0 # already compressed and encrypted
