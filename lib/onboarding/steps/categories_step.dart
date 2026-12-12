@@ -7,6 +7,7 @@ import '../onboarding_config.dart';
 import '../onboarding_state.dart';
 import '../onboarding_widgets.dart';
 import '../../widgets/scramble_text.dart';
+import '../../utils/dispose_later.dart';
 
 class CategoriesStep extends StatelessWidget {
   const CategoriesStep({
@@ -84,7 +85,7 @@ class CategoriesStep extends StatelessWidget {
         ),
       ),
     );
-    controller.dispose();
+    disposeAfterClose([controller]);
   }
 
   Widget _grid(List<Widget> cards) => LayoutBuilder(

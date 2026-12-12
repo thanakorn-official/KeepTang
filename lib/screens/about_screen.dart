@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/content_width.dart';
 
 import '../services/update_service.dart';
+import 'release_history_screen.dart';
 import '../utils/l10n.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/page_hint.dart';
@@ -188,6 +189,17 @@ class _AboutScreenState extends State<AboutScreen> {
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: Column(children: [
+                ListTile(
+                  key: const ValueKey('about-history'),
+                  leading: const Icon(Icons.history_rounded),
+                  title: Text(T.get('historyTitle')),
+                  subtitle: Text(T.get('historySubtitle')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const ReleaseHistoryScreen())),
+                ),
+                const Divider(height: 1, indent: 56),
                 ListTile(
                   leading: const Icon(Icons.code_rounded),
                   title: Text(T.get('aboutMadeWith')),

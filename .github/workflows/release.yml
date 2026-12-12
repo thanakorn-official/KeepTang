@@ -147,8 +147,9 @@ jobs:
         env:
           PREVIOUS: ${{ steps.version.outputs.previous }}
         run: |
-          # One line per change; the app shows the first few in its update
-          # sheet, so long commit subjects are shortened.
+          # One line per change, in full: the app groups them (security, new,
+          # fixed) in About › What's new and shows the first few when it
+          # offers the update. Only absurdly long subjects are cut.
           range="HEAD"
           [ -n "$PREVIOUS" ] && range="$PREVIOUS..HEAD"
           git log --no-merges -n 20 --pretty='%s' "$range" | python3 -c '
@@ -156,7 +157,7 @@ jobs:
           for line in sys.stdin:
               line = line.strip()
               if line:
-                  print("- " + (line if len(line) <= 140 else line[:137].rstrip() + "..."))
+                  print("- " + (line if len(line) <= 600 else line[:597].rstrip() + "..."))
           ' > release-notes.md
           [ -s release-notes.md ] || echo "- Small fixes and improvements" > release-notes.md
           cat release-notes.md
