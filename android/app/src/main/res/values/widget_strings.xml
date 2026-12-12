@@ -4,7 +4,7 @@
 <resources>
     <string name="widget_title">เก็บตัง</string>
     <string name="widget_empty">เปิดแอปเพื่อเริ่มใช้</string>
-    <string name="widget_add">เพิ่มรายการ</string>
-    <string name="widget_scan">สแกนสลิป</string>
-    <string name="widget_description">ยอดเดือนนี้ เพิ่มรายการ และสแกนสลิปจากหน้าจอหลัก</string>
+    <string name="widget_all">ทุกบัญชี</string>
+    <string name="widget_pick">วิดเจ็ตนี้แสดงบัญชีไหน</string>
+    <string name="widget_description">วงกลมยอดเงินของบัญชีที่เลือก เหมือนหน้าหลัก</string>
 </resources>

@@ -626,20 +626,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// The slip page: pick, check and save slips in three big steps, with
   /// the reading progress shown step by step. Slips still waiting in the
   /// older inbox are one tap away from there.
-  /// A home-screen widget button opened the app.
-  void _onWidgetAction(WidgetAction action) {
-    // Back to the main page first (closing whatever is open over it), so
-    // the sheet opens over it.
+  /// A home-screen widget opened the app: show the account it is set to.
+  void _onWidgetAccount(String account) {
+    // Back to the main page first, closing whatever is open over it.
     final page = ModalRoute.of(context);
     if (page != null && !page.isCurrent) {
       Navigator.of(context).popUntil((route) => route == page);
     }
-    switch (action) {
-      case WidgetAction.add:
-        _showAddTransactionSheet(context);
-      case WidgetAction.scan:
-        _openSlipPage();
-    }
+    final list = _paymentIcons.keys.toList();
+    // An account renamed or removed since then: all accounts.
+    final index =
+        account == HomeWidgetService.allId ? 0 : list.indexOf(account) + 1;
+    _selectPaymentAccount(index,
+        slideDirection: index >= _selectedPaymentPage ? 1 : -1);
   }
 
   Future<void> _openSlipPage() async {
@@ -6246,10 +6245,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                               : Colors.transparent),
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
-                        // Draws nothing: acts on the home-screen widget's
-                        // buttons ("add", "scan") that opened the app.
+                        // Draws nothing: a home-screen widget that opened
+                        // the app shows its account here.
                         WidgetLaunchListener(
-                          onAction: _onWidgetAction,
+                          onOpenAccount: _onWidgetAccount,
                           child: const SizedBox.shrink(),
                         ),
                         NoticeBell(
@@ -6361,8 +6360,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 }
                                 final allTransactions =
                                     _cachedAvailableTransactions;
-                                HomeWidgetService.publishSoon(allTransactions,
-                                    session: _widgetSession);
+                                HomeWidgetService.publishSoon(
+                                  allTransactions,
+                                  session: _widgetSession,
+                                  accounts: _paymentIcons.keys.toList(),
+                                  accountColor: (a) =>
+                                      _paymentColorOf(a).toARGB32(),
+                                  categoryColor: (c) => _colorOf(c).toARGB32(),
+                                );
 
                                 final payments = _paymentIcons.keys.toList();
                                 final selectedIndex = _selectedPaymentPage

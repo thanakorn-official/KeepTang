@@ -3,9 +3,5 @@
     <color name="widget_bg">#F21E1F24</color>
     <color name="widget_text">#F2F2F5</color>
     <color name="widget_text_secondary">#A0A0AA</color>
-    <color name="widget_expense">#FF7A7A</color>
-    <color name="widget_income">#62D883</color>
-    <color name="widget_button">#0A84FF</color>
-    <color name="widget_button_soft">#22324A</color>
-    <color name="widget_button_soft_text">#8CC0FF</color>
+    <color name="widget_track">#34353C</color>
 </resources>

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ var _n = 0;
 TransactionModel _tx(double amount, DateTime date,
         {bool expense = true,
         String category = 'อาหาร',
+        String account = 'เงินสด',
         bool hidden = false}) =>
     TransactionModel(
       id: 't${_n++}',
@@ -23,10 +25,29 @@ TransactionModel _tx(double amount, DateTime date,
       date: date,
       isExpense: expense,
       category: category,
+      paymentMethod: account,
       hiddenFromDashboard: hidden,
     );
 
-final _now = DateTime(2026, 12, 12, 14, 5);
+final _now = DateTime(2026, 12, 13, 9, 30);
+const _accounts = ['เงินสด', 'KBank', 'ไม่ระบุ'];
+const _accountColors = {'เงินสด': 0xFF00AA00, 'KBank': 0xFF00CC66};
+int _accountColor(String a) => _accountColors[a] ?? 0xFF888888;
+int _categoryColor(String c) => c == 'อาหาร' ? 0xFFFF9800 : 0xFF2196F3;
+
+List<WidgetAccount> _build(List<TransactionModel> txs) =>
+    HomeWidgetService.build(txs,
+        accounts: _accounts,
+        accountColor: _accountColor,
+        categoryColor: _categoryColor,
+        now: _now);
+
+void _publish(List<TransactionModel> txs, int session) =>
+    HomeWidgetService.publishSoon(txs,
+        session: session,
+        accounts: _accounts,
+        accountColor: _accountColor,
+        categoryColor: _categoryColor);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,63 +70,80 @@ void main() {
     });
   });
 
-  group('the numbers', () {
-    test('balance as on the main page; this month without transfers', () {
-      final s = WidgetSummary.from([
-        _tx(1000, DateTime(2026, 11, 30), expense: false), // last month
-        _tx(250.5, DateTime(2026, 12, 1)),
-        _tx(3000, DateTime(2026, 12, 10), expense: false),
-        // A transfer's two legs: in the balance (they cancel), not in totals.
-        _tx(500, DateTime(2026, 12, 11), category: 'transfer'),
-        _tx(500, DateTime(2026, 12, 11), category: 'transfer', expense: false),
-        // Hidden from the main page: left out everywhere.
-        _tx(99, DateTime(2026, 12, 12), hidden: true),
-      ], _now);
-      expect(s.month, DateTime(2026, 12));
-      expect(s.balanceSatang, 100000 - 25050 + 300000);
-      expect(s.incomeSatang, 300000);
-      expect(s.expenseSatang, 25050);
+  group('the choices and their rings', () {
+    final txs = [
+      _tx(1000, DateTime(2026, 11, 30), expense: false), // cash, last month
+      _tx(300, DateTime(2026, 12, 2)), // cash, food
+      _tx(100, DateTime(2026, 12, 3), category: 'เดินทาง'), // cash, travel
+      _tx(5000, DateTime(2026, 12, 1), expense: false, account: 'KBank'),
+      _tx(99, DateTime(2026, 12, 5), hidden: true), // hidden: left out
+    ];
+
+    test('all accounts first, then every account in order, down to unspecified',
+        () {
+      final list = _build(txs);
+      expect(list.map((a) => a.id),
+          [HomeWidgetService.allId, 'เงินสด', 'KBank', 'ไม่ระบุ']);
+      expect(list.first.name, 'ทุกบัญชี');
+    });
+
+    test('an account used in entries but not in the list is still offered', () {
+      final list = _build([...txs, _tx(10, _now, account: 'TrueMoney')]);
+      expect(list.last.id, 'TrueMoney');
+    });
+
+    test('balances as on the main page', () {
+      final list = _build(txs);
+      expect(list[0].balanceSatang, 100000 - 30000 - 10000 + 500000);
+      expect(list[1].balanceSatang, 100000 - 30000 - 10000);
+      expect(list[2].balanceSatang, 500000);
+      expect(list[3].balanceSatang, 0);
+    });
+
+    test('all accounts: one slice per account by the size of its balance', () {
+      final all = _build(txs).first;
+      expect(all.slices.map((s) => s.color), [0xFF00AA00, 0xFF00CC66]);
+      expect(all.slices[0].share, closeTo(60000 / 560000, 1e-9));
+      expect(all.slices[1].share, closeTo(500000 / 560000, 1e-9));
+    });
+
+    test('one account: its categories this month', () {
+      final cash = _build(txs)[1];
+      expect(cash.slices.map((s) => s.color), [0xFFFF9800, 0xFF2196F3]);
+      expect(cash.slices[0].share, closeTo(0.75, 1e-9));
+      // Nothing this month: no slices (the widget draws a faded ring).
+      expect(_build(txs)[3].slices, isEmpty);
     });
   });
 
-  group('what the widget shows', () {
-    final summary = WidgetSummary(
-      month: DateTime(2026, 12),
-      balanceSatang: -123456,
-      incomeSatang: 300000,
-      expenseSatang: 25050,
-    );
+  group('what the widget stores', () {
+    final accounts = _build([_tx(1234.56, DateTime(2026, 12, 2))]);
 
-    test('amounts are hidden unless turned on: no figure leaves the app', () {
-      final p = HomeWidgetService.payload(summary,
+    test('amounts hidden unless turned on: no figure leaves the app', () {
+      final json = HomeWidgetService.payload(accounts,
           show: false, lang: 'th', now: _now);
-      expect(p['balance'], '••••');
-      expect(p['income'], '••••');
-      expect(p['expense'], '••••');
-      final all = p.values.join(' ');
-      for (final figure in ['1,234', '3,000', '250', '1234', '3000']) {
-        expect(all.contains(figure), isFalse, reason: figure);
+      final p = jsonDecode(json) as Map;
+      for (final a in p['accounts'] as List) {
+        expect(a['balance'], '••••');
       }
+      expect(json.contains('1,234'), isFalse);
+      expect(json.contains('1234'), isFalse);
     });
 
-    test('turned on: baht with satang, minus for a negative balance', () {
-      final p =
-          HomeWidgetService.payload(summary, show: true, lang: 'th', now: _now);
-      expect(p['balance'], '-฿1,234.56');
-      expect(p['income'], '฿3,000.00');
-      expect(p['expense'], '฿250.50');
+    test('turned on: baht with satang, minus when negative', () {
+      final p = jsonDecode(HomeWidgetService.payload(accounts,
+          show: true, lang: 'th', now: _now)) as Map;
+      expect((p['accounts'] as List)[1]['balance'], '-฿1,234.56');
+      expect(p['pick'], 'วิดเจ็ตนี้แสดงบัญชีไหน');
       expect(p['month'], 'ธันวาคม');
-      expect(p['add'], 'เพิ่มรายการ');
-      expect(p['updated'], 'อัปเดต 12 ธ.ค. 14:05');
     });
 
     test('words follow the app language', () {
       languageNotifier.value = 'en';
-      final p = HomeWidgetService.payload(summary,
-          show: false, lang: 'en', now: _now);
-      expect(p['month'], 'December');
-      expect(p['scan'], 'Scan slips');
-      expect(p['title'], 'KeepTang');
+      final p = jsonDecode(HomeWidgetService.payload(_build([]),
+          show: false, lang: 'en', now: _now)) as Map;
+      expect((p['accounts'] as List).first['name'], 'All accounts');
+      expect(p['balanceLabel'], 'Balance');
     });
   });
 
@@ -114,27 +152,30 @@ void main() {
         (tester) async {
       final session = HomeWidgetService.openSession();
       final list = [_tx(10, DateTime.now())];
-      HomeWidgetService.publishSoon(list, session: session);
-      HomeWidgetService.publishSoon(list, session: session);
+      _publish(list, session);
+      _publish(list, session);
       await tester.pump(const Duration(milliseconds: 600));
       expect(calls.where((c) => c.method == 'update'), hasLength(1));
-      HomeWidgetService.publishSoon([...list], session: session);
+      _publish([...list], session);
       await tester.pump(const Duration(milliseconds: 600));
       expect(calls.where((c) => c.method == 'update'), hasLength(1));
-      HomeWidgetService.publishSoon([...list, _tx(5, DateTime.now())],
-          session: session);
+      // A new category changes the ring (amounts are hidden).
+      _publish([...list, _tx(5, DateTime.now(), category: 'เดินทาง')], session);
       await tester.pump(const Duration(milliseconds: 600));
       expect(calls.where((c) => c.method == 'update'), hasLength(2));
     });
 
     testWidgets('turning amounts on sends them; the choice is kept',
         (tester) async {
-      HomeWidgetService.publishSoon([_tx(10, DateTime.now())],
-          session: HomeWidgetService.openSession());
+      _publish([_tx(10, DateTime.now())], HomeWidgetService.openSession());
       await tester.pump(const Duration(milliseconds: 600));
-      expect((calls.last.arguments as Map)['expense'], '••••');
+      String cash() =>
+          ((jsonDecode(calls.last.arguments as String) as Map)['accounts']
+              as List)[1]['balance'] as String;
+      expect(cash(), '••••');
       await HomeWidgetService.setShowAmounts(true);
-      expect((calls.last.arguments as Map)['expense'], '฿10.00');
+      await tester.pump();
+      expect(cash(), '-฿10.00');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(HomeWidgetService.showAmountsKey), isTrue);
     });
@@ -142,21 +183,22 @@ void main() {
     testWidgets('after sign-out the page still open cannot put figures back',
         (tester) async {
       final session = HomeWidgetService.openSession();
-      HomeWidgetService.publishSoon([_tx(10, DateTime.now())],
-          session: session);
+      _publish([_tx(10, DateTime.now())], session);
       await tester.pump(const Duration(milliseconds: 600));
       calls.clear();
       // Deleting the data empties the list while the page is still open,
       // then sign-out clears the widget...
-      HomeWidgetService.publishSoon([], session: session);
+      _publish([], session);
       await HomeWidgetService.clear();
       // ...and the page sees the empty list again afterwards.
-      HomeWidgetService.publishSoon([], session: session);
+      _publish([], session);
       await tester.pump(const Duration(milliseconds: 600));
       expect(calls.map((c) => c.method), ['clear']);
+      // What stays has no figures and no account names.
+      final words = calls.single.arguments as String;
+      expect(words.contains('accounts'), isFalse);
       // The next person's main page may update it again.
-      HomeWidgetService.publishSoon([_tx(7, DateTime.now())],
-          session: HomeWidgetService.openSession());
+      _publish([_tx(7, DateTime.now())], HomeWidgetService.openSession());
       await tester.pump(const Duration(milliseconds: 600));
       expect(calls.map((c) => c.method), ['clear', 'update']);
     });
@@ -191,32 +233,42 @@ void main() {
     });
   });
 
-  group('buttons on the widget', () {
-    test('only known actions', () {
-      expect(HomeWidgetService.actionFrom('add'), WidgetAction.add);
-      expect(HomeWidgetService.actionFrom('scan'), WidgetAction.scan);
-      expect(HomeWidgetService.actionFrom('rm -rf'), isNull);
-      expect(HomeWidgetService.actionFrom(null), isNull);
+  group('tapping a widget', () {
+    test('opens its account; anything else is ignored', () {
+      expect(HomeWidgetService.accountFrom('account:KBank'), 'KBank');
+      expect(HomeWidgetService.accountFrom('account:__all__'),
+          HomeWidgetService.allId);
+      expect(HomeWidgetService.accountFrom('account:'), isNull);
+      expect(HomeWidgetService.accountFrom('add'), isNull);
+      expect(HomeWidgetService.accountFrom(null), isNull);
     });
 
     testWidgets('acted on when the page opens and when the app comes back',
         (tester) async {
-      final queue = <WidgetAction?>[WidgetAction.add, null, WidgetAction.scan];
-      final seen = <WidgetAction>[];
+      final queue = <String?>['KBank', null, HomeWidgetService.allId];
+      final seen = <String>[];
       await tester.pumpWidget(WidgetLaunchListener(
-        takeAction: () async => queue.isEmpty ? null : queue.removeAt(0),
-        onAction: seen.add,
+        takeOpenAccount: () async => queue.isEmpty ? null : queue.removeAt(0),
+        onOpenAccount: seen.add,
         child: const SizedBox(),
       ));
       await tester.pump();
-      expect(seen, [WidgetAction.add]);
+      expect(seen, ['KBank']);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(seen, [WidgetAction.add]); // nothing tapped this time
+      expect(seen, ['KBank']); // no widget tapped this time
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(seen, [WidgetAction.add, WidgetAction.scan]);
+      expect(seen, ['KBank', HomeWidgetService.allId]);
     });
+  });
+
+  test('the account picker refuses widgets that are not ours', () {
+    final src = File(
+            'android/app/src/main/kotlin/com/example/expense_tracker/DonutWidgetConfigure.kt')
+        .readAsStringSync();
+    expect(src.contains('widgetId !in ours'), isTrue);
+    expect(src.contains('setResult(RESULT_CANCELED)'), isTrue);
   });
 
   test('Settings builds its whole page so the tour keeps all 4 stops', () {

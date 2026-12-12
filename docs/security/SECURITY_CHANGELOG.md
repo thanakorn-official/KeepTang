@@ -1,12 +1,15 @@
 # Security changelog
 
-## Unreleased (branch feat/home-widget)
+## Unreleased (branch feat/donut-widget)
 
 ### Added
-- Home-screen widget:
-  - it shows this month's totals and the balance, with add and scan
-    buttons;
-  - amounts are hidden as •••• unless turned on in Settings;
+- Home-screen widget (2×2 ring, like the dashboard's circle):
+  - when it is added it asks which account to show, from "all accounts"
+    to "unspecified"; long-press it to change; tapping it opens that
+    account;
+  - the account picker only answers for this app's own widgets;
+  - amounts are hidden as •••• unless turned on in Settings; the ring
+    shows only shares, never figures;
   - it is cleared on sign-out, on deleting data, and when the app opens
     with nobody signed in. A page still open while data is deleted can no
     longer put figures back (found on a Pixel 6);

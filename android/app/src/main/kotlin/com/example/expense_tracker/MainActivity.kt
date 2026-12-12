@@ -15,12 +15,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Opened from a widget button: remember which, for the app to ask.
-        if (savedInstanceState == null) SummaryWidget.noteLaunch(intent)
+        if (savedInstanceState == null) DonutWidget.noteLaunch(intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
-        SummaryWidget.noteLaunch(intent)
+        DonutWidget.noteLaunch(intent)
         super.onNewIntent(intent)
     }
 
@@ -40,7 +40,7 @@ class MainActivity : FlutterActivity() {
         )
         exportChannel = channel
         exporter = files
-        widgetChannel = SummaryWidget.register(
+        widgetChannel = DonutWidget.register(
             applicationContext,
             flutterEngine.dartExecutor.binaryMessenger,
         )

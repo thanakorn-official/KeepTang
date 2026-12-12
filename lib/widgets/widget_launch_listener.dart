@@ -2,20 +2,22 @@ import 'package:flutter/widgets.dart';
 
 import '../services/home_widget_service.dart';
 
-/// Acts on a home-screen widget button ("add", "scan") that opened the app:
-/// once when the page appears, and each time the app comes back to the
-/// front (the app may already have been open behind the home screen).
+/// Acts on a home-screen widget that opened the app: shows the account that
+/// widget is set to. Checked once when the page appears, and each time the
+/// app comes back to the front (it may already have been open behind the
+/// home screen).
 class WidgetLaunchListener extends StatefulWidget {
   const WidgetLaunchListener({
     super.key,
-    required this.onAction,
+    required this.onOpenAccount,
     required this.child,
-    this.takeAction = HomeWidgetService.takeAction,
+    this.takeOpenAccount = HomeWidgetService.takeOpenAccount,
   });
 
-  final void Function(WidgetAction action) onAction;
+  /// [HomeWidgetService.allId] or an account name.
+  final void Function(String account) onOpenAccount;
   final Widget child;
-  final Future<WidgetAction?> Function() takeAction;
+  final Future<String?> Function() takeOpenAccount;
 
   @override
   State<WidgetLaunchListener> createState() => _WidgetLaunchListenerState();
@@ -42,8 +44,8 @@ class _WidgetLaunchListenerState extends State<WidgetLaunchListener>
   }
 
   Future<void> _check() async {
-    final action = await widget.takeAction();
-    if (action != null && mounted) widget.onAction(action);
+    final account = await widget.takeOpenAccount();
+    if (account != null && mounted) widget.onOpenAccount(account);
   }
 
   @override
