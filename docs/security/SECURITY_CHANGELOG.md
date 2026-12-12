@@ -1,6 +1,17 @@
 # Security changelog
 
-## Unreleased (branch feat/privacy)
+## Unreleased (branch feat/app-check)
+
+### Added
+- Firebase App Check (Play Integrity in release builds, the debug provider
+  in debug builds), measuring only: nothing is enforced yet (KT-005).
+
+### Fixed
+- Releases are signed with a new KeepTang release key instead of the
+  Android debug key; the workflow refuses any APK signed otherwise
+  (KT-011). Installs of v1.5.8 or older must be uninstalled once.
+
+## v1.5.8 (branch feat/privacy)
 
 ### Added
 - Privacy page in Settings, every line checked against the code; a test

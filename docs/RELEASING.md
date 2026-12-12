@@ -24,18 +24,23 @@
 | --- | --- |
 | `GOOGLE_SERVICES_JSON` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path "android\app\google-services.json"))) \| Set-Clipboard` |
 | `FIREBASE_OPTIONS_DART` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path "lib\firebase_options.dart"))) \| Set-Clipboard` |
-| `KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) \| Set-Clipboard` |
-| `KEYSTORE_PASSWORD` | `android` |
-| `KEY_ALIAS` | `androiddebugkey` |
-| `KEY_PASSWORD` | `android` |
+| `KEYSTORE_BASE64` | `Get-Content "$env:USERPROFILE\KeepTang-signing\keeptang-release.jks.b64" -Raw \| Set-Clipboard` |
+| `KEYSTORE_PASSWORD` | `((Get-Content "$env:USERPROFILE\KeepTang-signing\keeptang-release-secrets.txt") -match '^KEYSTORE_PASSWORD' -split '= ')[1] \| Set-Clipboard` |
+| `KEY_ALIAS` | `keeptang` |
+| `KEY_PASSWORD` | ค่าเดียวกับ `KEYSTORE_PASSWORD` |
 
 ถ้าขาดตัวไหน workflow จะหยุดตั้งแต่ขั้นแรกและบอกชื่อ Secret ที่ขาด
 
-### ทำไมใช้กุญแจ debug ของเครื่องนี้
+### กุญแจเซ็นแอป
 
-APK ที่ติดตั้งอยู่ตอนนี้เซ็นด้วยกุญแจนี้ Android จะยอมให้อัปเดตทับได้
-ก็ต่อเมื่อเซ็นด้วยกุญแจเดิมเท่านั้น ถ้าเปลี่ยนกุญแจ ทุกเครื่องต้องถอนแอปแล้วติดตั้งใหม่
-(ผู้ใช้โหมด Guest จะเสียข้อมูลที่ผูกกับเครื่อง) อย่าแชร์ไฟล์ `debug.keystore` ให้ใคร
+- ตั้งแต่ v1.5.9 ใช้กุญแจ release ของ KeepTang (`CN=KeepTang`) แทนกุญแจ debug ของเครื่อง
+  ที่ใช้มาถึง v1.5.8 (รหัสผ่านของกุญแจ debug ใครก็รู้ ดู KT-011)
+- ตัวไฟล์อยู่ที่ `%USERPROFILE%\KeepTang-signing\keeptang-release.jks` ไม่อยู่ใน git
+  เก็บไฟล์นี้และรหัสผ่านไว้ใน password manager **ถ้าหาย จะออกอัปเดตทับแอปเดิมไม่ได้อีก**
+- workflow เช็ก SHA-256 ของใบรับรองใน APK ทุกครั้ง (`EXPECTED_CERT_SHA256`)
+  ถ้าไม่ตรง จะหยุดและไม่ปล่อยเวอร์ชัน
+- Android ยอมให้อัปเดตทับได้ก็ต่อเมื่อเซ็นด้วยกุญแจเดิมเท่านั้น เครื่องที่ติดตั้ง v1.5.8 หรือเก่ากว่า
+  ต้องถอนแอปแล้วติดตั้ง v1.5.9 ใหม่ครั้งเดียว
 
 ## เลขเวอร์ชัน
 

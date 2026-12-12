@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'services/app_check_service.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -40,6 +41,9 @@ Future<void> main() async {
     FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
     await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
   }
+  // Proves requests come from the real app (measuring only until it is
+  // enforced in the Firebase console). Not used against the emulators.
+  if (emulatorHost.isEmpty) await AppCheckService.start();
 
   final prefs = await SharedPreferences.getInstance();
 

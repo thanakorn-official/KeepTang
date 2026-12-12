@@ -25,7 +25,7 @@ Untested items are never counted as passed.
 - [x] Slip images not uploaded: **PASS** (code review).
 
 ## Platform
-- [ ] App Check: **NOT DONE**.
+- [ ] App Check: set up, **monitoring only, not enforced** (2026-12-12); Play Integrity on a real phone **NOT VERIFIED**.
 - [ ] Firestore PITR or daily export: **NOT DONE**.
 - [ ] Monitoring and alerts: **NOT DONE**.
 
