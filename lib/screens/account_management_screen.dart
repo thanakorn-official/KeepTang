@@ -12,6 +12,7 @@ import 'account_screen.dart';
 import 'guest_upgrade_screen.dart';
 import 'splash_screen.dart';
 import '../widgets/scramble_text.dart';
+import '../utils/dispose_later.dart';
 
 class AccountManagementScreen extends StatefulWidget {
   const AccountManagementScreen({super.key});
@@ -68,7 +69,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       ),
     );
     final name = controller.text.trim();
-    controller.dispose();
+    disposeAfterClose([controller]);
     if (saved != true || !mounted) return;
     if (name.isEmpty) {
       _message(T.get('usernameEmpty'));
@@ -172,8 +173,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     } catch (_) {
       if (mounted) _message(T.get('emailChangeError'));
     } finally {
-      emailController.dispose();
-      passwordController.dispose();
+      disposeAfterClose([emailController, passwordController]);
       if (mounted && _busy) setState(() => _busy = false);
     }
   }
@@ -267,7 +267,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     } catch (_) {
       if (mounted) _message(T.get('authUnavailable'));
     } finally {
-      passwordController.dispose();
+      disposeAfterClose([passwordController]);
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -349,7 +349,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     } catch (_) {
       if (mounted) _message(T.get('authUnavailable'));
     } finally {
-      controller.dispose();
+      disposeAfterClose([controller]);
       if (mounted && _busy) setState(() => _busy = false);
     }
   }
