@@ -1,6 +1,16 @@
 # Security changelog
 
-## Unreleased (branch feat/app-check)
+## Unreleased (branch feat/backup), not in the app
+
+### Added
+- Daily encrypted Firestore backup by GitHub Actions, kept 90 days
+  (docs/BACKUP.md, KT-006):
+  - it signs in with Workload Identity (no keys) as a read-only service
+    account;
+  - the backup is encrypted on the runner with RSA-4096 + AES-256-GCM, and
+    only the owner's private key opens it.
+
+## v1.5.9 (branch feat/app-check)
 
 ### Added
 - Firebase App Check (Play Integrity in release builds, the debug provider

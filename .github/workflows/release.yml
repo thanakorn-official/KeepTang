@@ -14,6 +14,7 @@ on:
       - "docs/**"
       - "test/**"
       - "tool/**"
+      - ".github/workflows/backup.yml"
       - "LICENSE"
       - ".gitignore"
       - ".vscode/**"

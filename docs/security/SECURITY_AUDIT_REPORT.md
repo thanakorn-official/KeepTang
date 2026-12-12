@@ -24,7 +24,7 @@ workspace and read or change its transactions. That is the main finding.
 | KT-004 | No type or size checks on written documents | Medium | FIXED (deployed 2026-12-11) |
 | KT-005 | No Firebase App Check | Medium | OPEN (monitoring, not enforced) |
 | KT-011 | Release APKs signed with the Android debug key | High | FIXED (not released) |
-| KT-006 | No point-in-time recovery or scheduled export | Medium | OPEN / NOT VERIFIED |
+| KT-006 | No point-in-time recovery or scheduled export | Medium | FIX IN PLACE (daily encrypted backup) / NOT VERIFIED ON GITHUB |
 | KT-007 | No email verification or MFA for email accounts | Low | OPEN |
 | KT-008 | Emulator test runs share the device's offline cache with production | High (process) | FIXED; caused INC-2026-12-11 |
 | KT-009 | Known vulnerabilities in rules-test tooling (dev only) | Low | ACCEPTED |
