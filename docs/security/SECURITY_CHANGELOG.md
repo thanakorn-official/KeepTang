@@ -1,6 +1,19 @@
 # Security changelog
 
-## Unreleased (branch feat/backup), not in the app
+## Unreleased (branch feat/home-widget)
+
+### Added
+- Home-screen widget:
+  - it shows this month's totals and the balance, with add and scan
+    buttons;
+  - amounts are hidden as •••• unless turned on in Settings;
+  - it is cleared on sign-out, on deleting data, and when the app opens
+    with nobody signed in. A page still open while data is deleted can no
+    longer put figures back (found on a Pixel 6);
+  - "show amounts" goes back to off on sign-out;
+  - the widget never goes online and can only open the app.
+
+## Backup (branch feat/backup), not in the app
 
 ### Added
 - Daily encrypted Firestore backup by GitHub Actions, kept 90 days

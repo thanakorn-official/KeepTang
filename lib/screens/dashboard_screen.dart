@@ -29,7 +29,9 @@ import '../services/payment_account_store.dart';
 import '../services/payment_chart_data.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_inbox_service.dart';
+import '../services/home_widget_service.dart';
 import '../widgets/notice_bell.dart';
+import '../widgets/widget_launch_listener.dart';
 import '../widgets/slip_preview.dart';
 import 'slip_import_screen.dart';
 import '../services/smart_memory_service.dart';
@@ -390,6 +392,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _categoryFilterActive = false;
   bool _paymentFilterActive = false;
 
+  /// This page's right to update the home-screen widget, until sign-out.
+  final int _widgetSession = HomeWidgetService.openSession();
+
   @override
   void initState() {
     super.initState();
@@ -621,6 +626,22 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// The slip page: pick, check and save slips in three big steps, with
   /// the reading progress shown step by step. Slips still waiting in the
   /// older inbox are one tap away from there.
+  /// A home-screen widget button opened the app.
+  void _onWidgetAction(WidgetAction action) {
+    // Back to the main page first (closing whatever is open over it), so
+    // the sheet opens over it.
+    final page = ModalRoute.of(context);
+    if (page != null && !page.isCurrent) {
+      Navigator.of(context).popUntil((route) => route == page);
+    }
+    switch (action) {
+      case WidgetAction.add:
+        _showAddTransactionSheet(context);
+      case WidgetAction.scan:
+        _openSlipPage();
+    }
+  }
+
   Future<void> _openSlipPage() async {
     var pending = 0;
     try {
@@ -6225,6 +6246,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                               : Colors.transparent),
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
+                        // Draws nothing: acts on the home-screen widget's
+                        // buttons ("add", "scan") that opened the app.
+                        WidgetLaunchListener(
+                          onAction: _onWidgetAction,
+                          child: const SizedBox.shrink(),
+                        ),
                         NoticeBell(
                           slipsWaiting: () async =>
                               (await _slipInbox.loadDrafts()).length,
@@ -6334,6 +6361,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 }
                                 final allTransactions =
                                     _cachedAvailableTransactions;
+                                HomeWidgetService.publishSoon(allTransactions,
+                                    session: _widgetSession);
 
                                 final payments = _paymentIcons.keys.toList();
                                 final selectedIndex = _selectedPaymentPage

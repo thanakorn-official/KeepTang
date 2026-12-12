@@ -8,6 +8,7 @@
 | Email and password | Sign-up / sign-in screen | Firebase Auth only (the app never stores the password) | Firebase Auth |
 | Guest recovery key | Generated on the phone | SharedPreferences on the phone; document id under `guests/{id}/keys` | Rules: no read or list of `keys` |
 | Typed account balances, UI preferences | Settings screens | SharedPreferences on the phone | Android app sandbox; not in backups (`allowBackup=false`) |
+| Home-screen widget text (this month's totals, balance) | The app, from data already on the phone | The widget's own SharedPreferences, then the launcher draws it; the widget never goes online | Amounts show as •••• unless turned on; cleared on sign-out, on deleting data, and when the app opens with nobody signed in; "show amounts" resets to off on sign-out |
 | Update check | App | GET to GitHub Releases API (public data only) | HTTPS |
 
 ## Trust boundaries

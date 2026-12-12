@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget (SummaryWidget.kt). Dark versions in values-night. -->
+<resources>
+    <color name="widget_bg">#F7FFFFFF</color>
+    <color name="widget_text">#1C1B1F</color>
+    <color name="widget_text_secondary">#6B6B76</color>
+    <color name="widget_expense">#D32F2F</color>
+    <color name="widget_income">#2E7D32</color>
+    <color name="widget_button">#0A84FF</color>
+    <color name="widget_button_soft">#E3EEFF</color>
+    <color name="widget_button_soft_text">#0A5BD8</color>
+</resources>

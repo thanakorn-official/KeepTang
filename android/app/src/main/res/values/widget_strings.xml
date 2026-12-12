@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown before the app has run once; after that the app sends the text in
+     its own language. -->
+<resources>
+    <string name="widget_title">เก็บตัง</string>
+    <string name="widget_empty">เปิดแอปเพื่อเริ่มใช้</string>
+    <string name="widget_add">เพิ่มรายการ</string>
+    <string name="widget_scan">สแกนสลิป</string>
+    <string name="widget_description">ยอดเดือนนี้ เพิ่มรายการ และสแกนสลิปจากหน้าจอหลัก</string>
+</resources>
