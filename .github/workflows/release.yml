@@ -127,6 +127,22 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk \
             "dist/KeepTang-v${{ steps.version.outputs.name }}.apk"
 
+      - name: Check the APK is signed with the KeepTang release key
+        env:
+          # SHA-256 of the release certificate (CN=KeepTang). Public: it is
+          # in every APK. Changing it means every installed copy must be
+          # uninstalled before it can update, so never change it lightly.
+          EXPECTED_CERT_SHA256: 6b5edfd5968f8f29f9a838fcf250e04b8aa399c80da914fffc423b633e5f312c
+        run: |
+          apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
+          certs=$("$apksigner" verify --print-certs "dist/KeepTang-v${{ steps.version.outputs.name }}.apk")
+          echo "$certs" | grep -E 'DN|SHA-256'
+          actual=$(echo "$certs" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]+).*/\1/p' | head -n1)
+          if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::The APK is not signed with the KeepTang release key (got ${actual:-nothing}). Nothing is released."
+            exit 1
+          fi
+
       - name: Write the release notes
         env:
           PREVIOUS: ${{ steps.version.outputs.previous }}
