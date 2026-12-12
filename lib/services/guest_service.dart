@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_service.dart';
+import 'home_widget_service.dart';
 
 /// Guest ID ระบุพื้นที่ข้อมูลใน Firestore ส่วนชื่อผู้ใช้เป็นชื่อแสดงผล
 class GuestService {
@@ -554,6 +555,8 @@ class GuestService {
   /// Ends the current local guest session without deleting its cloud data.
   /// The previous data can be restored later with its Guest ID.
   static Future<void> signOut() async {
+    // Nothing of this guest stays on the home screen.
+    await HomeWidgetService.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_idKey);
     await prefs.remove(_usernameKey);

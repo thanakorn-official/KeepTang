@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget (DonutWidget.kt). Transparent, on the wallpaper:
+     white text with a shadow, the same in light and dark mode. -->
+<resources>
+    <color name="widget_text">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#E6FFFFFF</color>
+    <color name="widget_shadow">#B3000000</color>
+    <color name="widget_track">#59FFFFFF</color>
+</resources>

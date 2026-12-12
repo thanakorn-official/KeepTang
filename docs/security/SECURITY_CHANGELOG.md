@@ -1,6 +1,22 @@
 # Security changelog
 
-## Unreleased (branch feat/backup), not in the app
+## Unreleased (branch feat/donut-widget)
+
+### Added
+- Home-screen widget (2×2 ring, like the dashboard's circle):
+  - when it is added it asks which account to show, from "all accounts"
+    to "unspecified"; long-press it to change; tapping it opens that
+    account;
+  - the account picker only answers for this app's own widgets;
+  - amounts show by default (the owner's choice, 2026-12-13); Settings
+    can hide them as •••• for anyone who sees the home screen;
+  - it is cleared on sign-out, on deleting data, and when the app opens
+    with nobody signed in. A page still open while data is deleted can no
+    longer put figures back (found on a Pixel 6);
+  - "show amounts" goes back to the default on sign-out;
+  - the widget never goes online and can only open the app.
+
+## Backup (branch feat/backup), not in the app
 
 ### Added
 - Daily encrypted Firestore backup by GitHub Actions, kept 90 days

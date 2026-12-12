@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'home_widget_service.dart';
 import 'member_data_service.dart';
 
 class AccountService {
@@ -128,6 +129,7 @@ class AccountService {
       EmailAuthProvider.credential(email: user.email!, password: password),
     );
     await MemberDataService.deleteForUser(user.uid);
+    await HomeWidgetService.clear();
 
     final preferences = await SharedPreferences.getInstance();
     final accountPrefix = 'member:${user.uid}:';
@@ -165,6 +167,8 @@ class AccountService {
   }
 
   static Future<void> signOut() async {
+    // Nothing of this account stays on the home screen.
+    await HomeWidgetService.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_preferAccountKey, true);
     await FirebaseAuth.instance.signOut();

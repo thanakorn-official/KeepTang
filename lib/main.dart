@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
+import 'services/home_widget_service.dart';
 import 'utils/app_theme.dart';
 import 'widgets/theme_transition.dart';
 
@@ -52,6 +53,7 @@ Future<void> main() async {
   // Dates and numbers follow the app language, not the device's.
   await initializeDateFormatting('th');
   await initializeDateFormatting('en');
+  await HomeWidgetService.loadSettings();
   Intl.defaultLocale = languageNotifier.value;
 
   final savedTheme = prefs.getString('app_theme_mode') ?? 'light';
