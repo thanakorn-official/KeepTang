@@ -165,19 +165,20 @@ void main() {
       expect(calls.where((c) => c.method == 'update'), hasLength(2));
     });
 
-    testWidgets('turning amounts on sends them; the choice is kept',
+    testWidgets('amounts show by default; hiding them is kept',
         (tester) async {
+      expect(HomeWidgetService.showAmounts.value, isTrue);
       _publish([_tx(10, DateTime.now())], HomeWidgetService.openSession());
       await tester.pump(const Duration(milliseconds: 600));
       String cash() =>
           ((jsonDecode(calls.last.arguments as String) as Map)['accounts']
               as List)[1]['balance'] as String;
-      expect(cash(), '••••');
-      await HomeWidgetService.setShowAmounts(true);
-      await tester.pump();
       expect(cash(), '-฿10.00');
+      await HomeWidgetService.setShowAmounts(false);
+      await tester.pump();
+      expect(cash(), '••••');
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(HomeWidgetService.showAmountsKey), isTrue);
+      expect(prefs.getBool(HomeWidgetService.showAmountsKey), isFalse);
     });
 
     testWidgets('after sign-out the page still open cannot put figures back',
@@ -203,12 +204,13 @@ void main() {
       expect(calls.map((c) => c.method), ['clear', 'update']);
     });
 
-    test('signing out of a guest clears the widget and hides amounts again',
+    test('signing out of a guest clears the widget and resets the choice',
         () async {
-      await HomeWidgetService.setShowAmounts(true);
+      await HomeWidgetService.setShowAmounts(false);
       await GuestService.signOut();
       expect(calls.map((c) => c.method), contains('clear'));
-      expect(HomeWidgetService.showAmounts.value, isFalse);
+      expect(HomeWidgetService.showAmounts.value,
+          HomeWidgetService.showAmountsByDefault);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(HomeWidgetService.showAmountsKey), isNull);
     });

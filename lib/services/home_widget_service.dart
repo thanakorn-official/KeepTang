@@ -43,7 +43,7 @@ class WidgetAccount {
 /// in step with the app. Each widget shows the account chosen when it was
 /// added. The widget never goes online and holds no sign-in: the app hands
 /// it ready-made text and shares of the ring, and clears it on sign-out.
-/// Amounts show as •••• unless the person turns them on in Settings, since
+/// Amounts show unless the person hides them as •••• in Settings, since
 /// anyone who picks the phone up sees the home screen.
 class HomeWidgetService {
   HomeWidgetService._();
@@ -54,7 +54,9 @@ class HomeWidgetService {
   static const allId = '__all__';
   static const _allColor = 0xFF0A84FF;
 
-  static final showAmounts = ValueNotifier<bool>(false);
+  /// On unless the person hides them in Settings (asked for on 2026-12-13).
+  static const showAmountsByDefault = true;
+  static final showAmounts = ValueNotifier<bool>(showAmountsByDefault);
   static String? _lastSent;
   static _Inputs? _lastInputs;
   static Timer? _debounce;
@@ -79,7 +81,7 @@ class HomeWidgetService {
 
   static Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    showAmounts.value = prefs.getBool(showAmountsKey) ?? false;
+    showAmounts.value = prefs.getBool(showAmountsKey) ?? showAmountsByDefault;
     if (!_listening) {
       _listening = true;
       // The widget's words follow the app's language.
@@ -237,14 +239,14 @@ class HomeWidgetService {
 
   /// Back to "open KeepTang to start": nothing of this person stays on the
   /// home screen after signing out or deleting their data. "Show amounts"
-  /// goes back to off, so whoever signs in next on this phone chooses again.
+  /// goes back to the default, so whoever signs in next chooses again.
   static Future<void> clear() async {
     _sessionOpen = false;
     _session++;
     _debounce?.cancel();
     _lastSent = null;
     _lastInputs = null;
-    showAmounts.value = false;
+    showAmounts.value = showAmountsByDefault;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(showAmountsKey);
@@ -281,7 +283,7 @@ class HomeWidgetService {
     _lastSent = null;
     _lastInputs = null;
     _sessionOpen = false;
-    showAmounts.value = false;
+    showAmounts.value = showAmountsByDefault;
   }
 }
 

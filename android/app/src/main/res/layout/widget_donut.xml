@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2x2 home-screen ring, filled in by DonutWidget.kt (RemoteViews). -->
+<!-- 2x2 home-screen ring, filled in by DonutWidget.kt (RemoteViews).
+     No background: it sits on the wallpaper, so the text is white with a
+     shadow to read on light and dark wallpapers alike. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -18,7 +19,11 @@
         android:text="@string/widget_all"
         android:textColor="@color/widget_text"
         android:textSize="12sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:shadowColor="@color/widget_shadow"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="3" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -51,7 +56,11 @@
                 android:gravity="center"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:shadowColor="@color/widget_shadow"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="3" />
 
             <TextView
                 android:id="@+id/widget_label"
@@ -61,7 +70,11 @@
                 android:maxLines="2"
                 android:text="@string/widget_empty"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="10sp" />
+                android:textSize="10sp"
+                android:shadowColor="@color/widget_shadow"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="3" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>
