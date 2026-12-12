@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/release_notes.dart';
 import '../services/update_service.dart';
 import '../utils/l10n.dart';
 import 'app_logo.dart';
@@ -51,13 +52,14 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   }
 
   /// The release notes, one change per line, without Markdown marks.
-  List<String> get _changes => widget.release.notes
-      .split('\n')
-      .map((l) => l.trim().replaceFirst(RegExp(r'^[-*•]\s*'), ''))
-      .where(
-          (l) => l.isNotEmpty && !l.startsWith('#') && !l.startsWith('**Full'))
-      .take(6)
-      .toList();
+  /// Security first, then new, then fixes; internal chores left out.
+  List<String> get _changes {
+    final visible =
+        ReleaseNotes.visible(widget.release.notes).map((c) => c.text);
+    return (visible.isEmpty ? [T.get('historySmallChanges')] : visible)
+        .take(6)
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {

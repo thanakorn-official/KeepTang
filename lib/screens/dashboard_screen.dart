@@ -29,6 +29,7 @@ import '../services/payment_account_store.dart';
 import '../services/payment_chart_data.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_inbox_service.dart';
+import '../widgets/notice_bell.dart';
 import '../widgets/slip_preview.dart';
 import 'slip_import_screen.dart';
 import '../services/smart_memory_service.dart';
@@ -45,8 +46,6 @@ import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
 import '../widgets/account_credit_card.dart';
 import '../widgets/coach_tour.dart';
-import '../widgets/update_sheet.dart';
-import '../services/update_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen(
@@ -186,25 +185,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         if (!mounted) return;
       }
       await _showTour();
-      // A newer version on GitHub is offered once the tour is out of the
-      // way (quietly: at most every 12 hours, never a skipped version).
-      if (mounted) unawaited(_offerUpdate());
+      // A newer version on GitHub now shows in the bell (NoticeBell), with
+      // a red dot, instead of a sheet that opens by itself.
     });
-  }
-
-  bool _updateOffered = false;
-
-  Future<void> _offerUpdate() async {
-    if (_updateOffered) return;
-    _updateOffered = true;
-    try {
-      final release = await UpdateService.newer(quiet: true);
-      if (release == null || !mounted) return;
-      if (ModalRoute.of(context)?.isCurrent != true) return;
-      await showUpdateSheet(context, release);
-    } catch (_) {
-      // No network or no release yet: try again next time.
-    }
   }
 
   Future<void> _showTour() {
@@ -6242,6 +6225,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                               : Colors.transparent),
                       title: ScrambleText(T.get('appTitle')),
                       actions: [
+                        NoticeBell(
+                          slipsWaiting: () async =>
+                              (await _slipInbox.loadDrafts()).length,
+                          onOpenSlipInbox: _showSlipInboxSheet,
+                          onOpenSlipPage: _openSlipPage,
+                        ),
                         IconButton(
                           key: _tourSettingsKey,
                           icon: const Icon(Icons.settings_rounded),

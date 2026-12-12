@@ -14,6 +14,7 @@ class AppRelease {
     required this.apkUrl,
     required this.pageUrl,
     this.apkSize,
+    this.publishedAt,
   });
 
   /// "1.5.3" (the tag without its "v").
@@ -22,6 +23,9 @@ class AppRelease {
   final String apkUrl;
   final String pageUrl;
   final int? apkSize;
+
+  /// When it was published (null when GitHub did not say).
+  final DateTime? publishedAt;
 }
 
 /// Finds a newer release on GitHub, downloads its APK and hands it to
@@ -78,18 +82,32 @@ class UpdateService {
         apkUrl: url,
         pageUrl: '${json['html_url'] ?? ''}',
         apkSize: asset['size'] is int ? asset['size'] as int : null,
+        publishedAt: DateTime.tryParse('${json['published_at'] ?? ''}'),
       );
     }
     return null;
   }
 
-  /// The latest published release, or null when it cannot be read.
-  static Future<AppRelease?> latest() async {
+  /// Every published release with an APK, newest first.
+  @visibleForTesting
+  static List<AppRelease> parseReleases(Object? json) {
+    if (json is! List) return const [];
+    final out = [
+      for (final r in json)
+        if (r is Map<String, dynamic>) parseRelease(r),
+    ].whereType<AppRelease>().toList();
+    out.sort((a, b) => compare(b.version, a.version));
+    return out;
+  }
+
+  /// GET on GitHub's API; the body, or null when it did not answer 200.
+  /// Throws when there is no connection.
+  static Future<String?> _get(String path) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
-      final request = await client.getUrl(
-          Uri.parse('https://api.github.com/repos/$repo/releases/latest'));
+      final request = await client
+          .getUrl(Uri.parse('https://api.github.com/repos/$repo/$path'));
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
         ..set(HttpHeaders.userAgentHeader, 'KeepTang-app');
@@ -99,11 +117,74 @@ class UpdateService {
         await response.drain<void>();
         return null;
       }
-      final body = await response.transform(utf8.decoder).join();
-      final json = jsonDecode(body);
-      return json is Map<String, dynamic> ? parseRelease(json) : null;
+      return await response.transform(utf8.decoder).join();
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// The latest published release, or null when it cannot be read.
+  static Future<AppRelease?> latest() async {
+    final body = await _get('releases/latest');
+    if (body == null) return null;
+    final json = jsonDecode(body);
+    return json is Map<String, dynamic> ? parseRelease(json) : null;
+  }
+
+  static const _historyKey = 'update_release_history';
+
+  /// Release history for "What's new" in About. The last list read is kept,
+  /// so it still shows without a connection ([cachedReleases]).
+  static Future<List<AppRelease>> releases() async {
+    final body = await _get('releases?per_page=30');
+    if (body == null) throw const HttpException('Release list not read');
+    final list = parseReleases(jsonDecode(body));
+    try {
+      await (await SharedPreferences.getInstance())
+          .setString(_historyKey, body);
+    } catch (_) {}
+    return list;
+  }
+
+  static Future<List<AppRelease>> cachedReleases() async {
+    try {
+      final raw =
+          (await SharedPreferences.getInstance()).getString(_historyKey);
+      return raw == null ? const [] : parseReleases(jsonDecode(raw));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static const _latestKey = 'update_latest_release';
+  static const _latestAtKey = 'update_latest_checked';
+
+  /// For the bell: the newest release this phone knows of, if it is newer
+  /// than this build. GitHub is asked at most every [every]; in between, and
+  /// without a connection, the last answer is used. Throws only when GitHub
+  /// had to be asked and could not be reached, so the caller can try again
+  /// once the phone is back online.
+  static Future<AppRelease?> knownNewer(
+      {Duration every = const Duration(hours: 6)}) async {
+    if (!supported) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final at = DateTime.tryParse(prefs.getString(_latestAtKey) ?? '');
+    if (at == null || DateTime.now().difference(at).abs() >= every) {
+      final body = await _get('releases/latest');
+      await prefs.setString(_latestAtKey, DateTime.now().toIso8601String());
+      if (body != null) await prefs.setString(_latestKey, body);
+    }
+    final raw = prefs.getString(_latestKey);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw);
+      final release = json is Map<String, dynamic> ? parseRelease(json) : null;
+      if (release == null || compare(release.version, currentVersion) <= 0) {
+        return null;
+      }
+      return release;
+    } catch (_) {
+      return null;
     }
   }
 
