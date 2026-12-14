@@ -17,6 +17,9 @@ import android.widget.RemoteViews
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * The 2x2 home-screen ring, like the main page's: one account per widget,
@@ -32,7 +35,9 @@ class DonutWidget : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, ids: IntArray) {
         val edit = prefs(context).edit()
-        for (id in ids) edit.remove(accountKey(id))
+        for (id in ids) {
+            edit.remove(accountKey(id)).remove(periodKey(id)).remove(lightKey(id)).remove(opacityKey(id))
+        }
         edit.apply()
     }
 
@@ -49,6 +54,18 @@ class DonutWidget : AppWidgetProvider() {
 
         fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         fun accountKey(widgetId: Int) = "account_$widgetId"
+        fun periodKey(widgetId: Int) = "period_$widgetId"
+        fun lightKey(widgetId: Int) = "light_$widgetId"
+        fun opacityKey(widgetId: Int) = "opacity_$widgetId"
+
+        /** Below this a light background is too faint for dark text. */
+        private const val LIGHT_TEXT_FROM = 40
+
+        /** Today's "yyyy-MM-dd", "yyyy-MM" or "yyyy", as the app writes them. */
+        private fun today(period: String): String {
+            val pattern = when (period) { "d" -> "yyyy-MM-dd"; "y" -> "yyyy"; else -> "yyyy-MM" }
+            return SimpleDateFormat(pattern, Locale.US).format(Date())
+        }
 
         /** What the app last sent (JSON), or null before it ran / after sign-out. */
         fun data(context: Context): JSONObject? =
@@ -116,7 +133,20 @@ class DonutWidget : AppWidgetProvider() {
         }
 
         fun views(context: Context, widgetId: Int): RemoteViews {
-            val v = RemoteViews(context.packageName, R.layout.widget_donut)
+            val settings = prefs(context)
+            val period = settings.getString(periodKey(widgetId), "m") ?: "m"
+            val light = settings.getBoolean(lightKey(widgetId), false)
+            val opacity = settings.getInt(opacityKey(widgetId), 0).coerceIn(0, 100)
+            val darkText = light && opacity >= LIGHT_TEXT_FROM
+            val v = RemoteViews(
+                context.packageName,
+                if (darkText) R.layout.widget_donut_light else R.layout.widget_donut,
+            )
+            v.setInt(
+                R.id.widget_bg, "setColorFilter",
+                context.getColor(if (light) R.color.widget_bg_light else R.color.widget_bg_dark),
+            )
+            v.setInt(R.id.widget_bg, "setImageAlpha", opacity * 255 / 100)
             val chosen = prefs(context).getString(accountKey(widgetId), ALL) ?: ALL
             val data = data(context)
             val accounts = data?.optJSONArray("accounts")
@@ -129,7 +159,9 @@ class DonutWidget : AppWidgetProvider() {
                 // Renamed or removed since: show all accounts.
                 if (account == null && accounts.length() > 0) account = accounts.getJSONObject(0)
             }
-            val track = context.getColor(R.color.widget_track)
+            val track = context.getColor(
+                if (darkText) R.color.widget_track_dark else R.color.widget_track,
+            )
             if (account == null) {
                 v.setTextViewText(R.id.widget_name, word(context, "title", R.string.widget_title))
                 v.setTextViewText(R.id.widget_balance, "")
@@ -142,16 +174,25 @@ class DonutWidget : AppWidgetProvider() {
                 dotted.setSpan(ForegroundColorSpan(color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 v.setTextViewText(R.id.widget_name, dotted)
                 v.setTextViewText(R.id.widget_balance, account.optString("balance"))
-                v.setTextViewText(R.id.widget_label, data?.optString("balanceLabel") ?: "")
+                // A day, month or year that has passed since the app last
+                // ran: nothing in this one yet, as far as the widget knows.
+                val current = data?.optJSONObject("periodKeys")?.optString(period) == today(period)
+                val balanceLabel = data?.optString("balanceLabel") ?: ""
+                val periodLabel =
+                    if (current) data?.optJSONObject("periodLabels")?.optString(period) ?: "" else ""
+                v.setTextViewText(
+                    R.id.widget_label,
+                    if (periodLabel.isEmpty()) balanceLabel else "$balanceLabel\n$periodLabel",
+                )
                 val slices = mutableListOf<Pair<Float, Int>>()
-                val raw = account.optJSONArray("slices")
+                val raw = if (current) account.optJSONObject("slices")?.optJSONArray(period) else null
                 if (raw != null) {
                     for (i in 0 until raw.length()) {
                         val s = raw.getJSONArray(i)
                         slices.add(s.getDouble(0).toFloat() to s.getLong(1).toInt())
                     }
                 }
-                // Nothing this month: the ring in the account's colour, faded,
+                // Nothing in this period: the ring in the account's colour, faded,
                 // as on the main page.
                 val emptyTint = if (account.optString("id") == ALL) null else color
                 v.setImageViewBitmap(R.id.widget_ring, ring(slices, track, emptyTint))

@@ -100,19 +100,31 @@ void main() {
       expect(list[3].balanceSatang, 0);
     });
 
-    test('all accounts: one slice per account by the size of its balance', () {
+    test('all accounts: one slice per account by what it gained or lost', () {
       final all = _build(txs).first;
-      expect(all.slices.map((s) => s.color), [0xFF00AA00, 0xFF00CC66]);
-      expect(all.slices[0].share, closeTo(60000 / 560000, 1e-9));
-      expect(all.slices[1].share, closeTo(500000 / 560000, 1e-9));
+      final month = all.slices['m']!;
+      expect(month.map((s) => s.color), [0xFF00AA00, 0xFF00CC66]);
+      expect(month[0].share, closeTo(40000 / 540000, 1e-9));
+      expect(month[1].share, closeTo(500000 / 540000, 1e-9));
+      // The year also counts November.
+      expect(all.slices['y']![0].share, closeTo(60000 / 560000, 1e-9));
+      // Nothing today.
+      expect(all.slices['d'], isEmpty);
     });
 
     test('one account: its categories this month', () {
       final cash = _build(txs)[1];
-      expect(cash.slices.map((s) => s.color), [0xFFFF9800, 0xFF2196F3]);
-      expect(cash.slices[0].share, closeTo(0.75, 1e-9));
-      // Nothing this month: no slices (the widget draws a faded ring).
-      expect(_build(txs)[3].slices, isEmpty);
+      final month = cash.slices['m']!;
+      expect(month.map((s) => s.color), [0xFFFF9800, 0xFF2196F3]);
+      expect(month[0].share, closeTo(0.75, 1e-9));
+      expect(cash.slices['d'], isEmpty);
+      // Nothing in the period: no slices (the widget draws a faded ring).
+      expect(_build(txs)[3].slices['y'], isEmpty);
+    });
+
+    test('today only counts today', () {
+      final cash = _build([...txs, _tx(5, _now, category: 'เดินทาง')])[1];
+      expect(cash.slices['d']!.map((s) => s.color), [0xFF2196F3]);
     });
   });
 
@@ -135,7 +147,9 @@ void main() {
           show: true, lang: 'th', now: _now)) as Map;
       expect((p['accounts'] as List)[1]['balance'], '-฿1,234.56');
       expect(p['pick'], 'วิดเจ็ตนี้แสดงบัญชีไหน');
-      expect(p['month'], 'ธันวาคม');
+      expect(p['periodKeys'], {'d': '2026-12-13', 'm': '2026-12', 'y': '2026'});
+      expect((p['periodLabels'] as Map)['m'], 'ธันวาคม');
+      expect(p['periodDay'], 'รายวัน');
     });
 
     test('words follow the app language', () {
@@ -165,8 +179,7 @@ void main() {
       expect(calls.where((c) => c.method == 'update'), hasLength(2));
     });
 
-    testWidgets('amounts show by default; hiding them is kept',
-        (tester) async {
+    testWidgets('amounts show by default; hiding them is kept', (tester) async {
       expect(HomeWidgetService.showAmounts.value, isTrue);
       _publish([_tx(10, DateTime.now())], HomeWidgetService.openSession());
       await tester.pump(const Duration(milliseconds: 600));

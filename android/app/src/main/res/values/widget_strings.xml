@@ -7,4 +7,14 @@
     <string name="widget_all">ทุกบัญชี</string>
     <string name="widget_pick">วิดเจ็ตนี้แสดงบัญชีไหน</string>
     <string name="widget_description">วงกลมยอดเงินของบัญชีที่เลือก เหมือนหน้าหลัก</string>
+    <string name="widget_period">แสดงช่วง</string>
+    <string name="widget_day">รายวัน</string>
+    <string name="widget_month">รายเดือน</string>
+    <string name="widget_year">รายปี</string>
+    <string name="widget_background">พื้นหลัง</string>
+    <string name="widget_light">สว่าง</string>
+    <string name="widget_dark">มืด</string>
+    <string name="widget_opacity">ความทึบพื้นหลัง</string>
+    <string name="widget_save">บันทึก</string>
+    <string name="widget_cancel">ยกเลิก</string>
 </resources>

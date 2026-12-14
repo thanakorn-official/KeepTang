@@ -115,7 +115,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   );
 
   /// Plays whenever what the page shows changes (another account, other
-  /// filters, grouping or order): the content fades and rises into place.
+  /// filters, grouping or order): the list fades in and the ring draws itself.
   late final AnimationController _changeAnim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
@@ -123,10 +123,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   );
   late final Animation<double> _changeFade =
       CurvedAnimation(parent: _changeAnim, curve: Curves.easeOutCubic);
-  late final Animation<Offset> _changeRise =
-      Tween<Offset>(begin: const Offset(0, .04), end: Offset.zero)
-          .animate(_changeFade);
   String? _lastChangeKey;
+
+  /// The ring draws itself round, clockwise from the top of its start, once
+  /// the data is in and whenever the page shows something else. New figures
+  /// on the same view are morphed by the chart itself.
+  late final AnimationController _ringAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
 
   /// The account changed by swiping the overview, which already slides:
   /// the fade is skipped once so the two motions do not stack.
@@ -135,6 +140,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   void _playChange() {
     if (MediaQuery.maybeDisableAnimationsOf(context) == true) return;
     _changeAnim.forward(from: 0);
+    _ringAnim.forward(from: 0);
+  }
+
+  void _playRing() {
+    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+      _ringAnim.value = 1;
+    } else {
+      _ringAnim.forward(from: 0);
+    }
   }
 
   String? _selectedChartCategory;
@@ -423,6 +437,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     _chromeHidden.dispose();
     _overviewAnim.dispose();
     _changeAnim.dispose();
+    _ringAnim.dispose();
     _overviewDx.dispose();
     _searchController.dispose();
     super.dispose();
@@ -4967,7 +4982,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      GestureDetector(
+                      _sweep(GestureDetector(
                         behavior: HitTestBehavior.translucent,
                         onTapUp: (details) {
                           final category = _pieCategoryAt(
@@ -5003,9 +5018,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                           duration: const Duration(milliseconds: 360),
                           curve: Curves.easeInOutCubic,
                         ),
-                      ),
+                      )),
                       if (hiddenSections.isNotEmpty)
-                        IgnorePointer(
+                        _sweep(IgnorePointer(
                           child: TweenAnimationBuilder<Offset>(
                             tween: Tween(end: hiddenShift),
                             duration: const Duration(milliseconds: 360),
@@ -5024,7 +5039,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               curve: Curves.easeInOutCubic,
                             ),
                           ),
-                        ),
+                        )),
                       IgnorePointer(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 220),
@@ -5063,6 +5078,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       ],
     );
   }
+
+  Widget _sweep(Widget ring) => AnimatedBuilder(
+        animation: _ringAnim,
+        child: ring,
+        builder: (context, child) => ClipPath(
+          clipper:
+              _SweepClipper(Curves.easeInOutCubic.transform(_ringAnim.value)),
+          child: child,
+        ),
+      );
 
   /// Marks the ring keys of hidden pieces, which no category name starts with.
   static const _hiddenSlicePrefix = '\u0000hidden:';
@@ -5675,6 +5700,11 @@ class _DashboardScreenState extends State<DashboardScreen>
         });
       }
     }
+    if (_lastChangeKey == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _playRing();
+      });
+    }
     _lastChangeKey = changeKey;
     if (!identical(_cachedVisibleSource, allTransactions) ||
         _cachedVisibleKey != visibleKey) {
@@ -5769,31 +5799,24 @@ class _DashboardScreenState extends State<DashboardScreen>
         SliverToBoxAdapter(
           child: Column(
             children: [
-              FadeTransition(
-                opacity: _changeFade,
-                child: SlideTransition(
-                  position: _changeRise,
-                  child: _buildAccountOverview(
-                    paymentScope: paymentScope,
-                    accountTransactions: isSelecting
-                        ? selectedTransactions
-                        : accountTransactions,
-                    chartTransactions: filteredForStats,
-                    hiddenChartTransactions: isSelecting
-                        ? const []
-                        : paymentScope == null
-                            ? _cachedHiddenScopeTransactions
-                                .where((tx) => tx.category != 'transfer')
-                                .toList()
-                            : _cachedHiddenScopeTransactions,
-                    hiddenAccountTransactions: isSelecting
-                        ? const []
-                        : _cachedHiddenAccountTransactions,
-                    income: totalIncome,
-                    expense: totalExpense,
-                    selectedNet: isSelecting ? selectedNet : 0,
-                  ),
-                ),
+              // No fade or rise here: the ring animates itself.
+              _buildAccountOverview(
+                paymentScope: paymentScope,
+                accountTransactions:
+                    isSelecting ? selectedTransactions : accountTransactions,
+                chartTransactions: filteredForStats,
+                hiddenChartTransactions: isSelecting
+                    ? const []
+                    : paymentScope == null
+                        ? _cachedHiddenScopeTransactions
+                            .where((tx) => tx.category != 'transfer')
+                            .toList()
+                        : _cachedHiddenScopeTransactions,
+                hiddenAccountTransactions:
+                    isSelecting ? const [] : _cachedHiddenAccountTransactions,
+                income: totalIncome,
+                expense: totalExpense,
+                selectedNet: isSelecting ? selectedNet : 0,
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -6482,4 +6505,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       },
     );
   }
+}
+
+/// The part of the ring drawn so far: a sector from 3 o'clock, where the
+/// first slice starts, running clockwise.
+class _SweepClipper extends CustomClipper<Path> {
+  const _SweepClipper(this.progress);
+  final double progress;
+
+  @override
+  Path getClip(Size size) {
+    final whole = Offset.zero & size;
+    if (progress >= 1) return Path()..addRect(whole.inflate(size.width));
+    final center = whole.center;
+    return Path()
+      ..moveTo(center.dx, center.dy)
+      ..arcTo(Rect.fromCircle(center: center, radius: size.width), 0,
+          progress * 2 * math.pi, false)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_SweepClipper old) => old.progress != progress;
 }
