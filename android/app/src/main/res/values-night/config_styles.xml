@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's settings page. -->
+<resources>
+    <style name="ConfigTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/config_page</item>
+        <item name="android:statusBarColor">@color/config_page</item>
+        <item name="android:navigationBarColor">@color/config_page</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

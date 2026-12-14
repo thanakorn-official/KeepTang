@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="config_page">#FF0E1114</color>
+    <color name="config_card">#FF1C2126</color>
+    <color name="config_track">#FF2A3138</color>
+    <color name="config_text">#FFF2F4F6</color>
+    <color name="config_text_secondary">#FF98A3AD</color>
+    <color name="config_accent">#FF35C3DD</color>
+</resources>
