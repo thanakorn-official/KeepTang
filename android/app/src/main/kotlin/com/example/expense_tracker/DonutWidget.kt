@@ -18,7 +18,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -61,10 +61,32 @@ class DonutWidget : AppWidgetProvider() {
         /** Below this a light background is too faint for dark text. */
         private const val LIGHT_TEXT_FROM = 40
 
-        /** Today's "yyyy-MM-dd", "yyyy-MM" or "yyyy", as the app writes them. */
+        /** What one widget was set to show. */
+        data class Settings(
+            val account: String,
+            val period: String,
+            val light: Boolean,
+            val opacity: Int,
+        )
+
+        fun settings(context: Context, widgetId: Int): Settings {
+            val p = prefs(context)
+            return Settings(
+                p.getString(accountKey(widgetId), ALL) ?: ALL,
+                p.getString(periodKey(widgetId), "m") ?: "m",
+                p.getBoolean(lightKey(widgetId), false),
+                p.getInt(opacityKey(widgetId), 0).coerceIn(0, 100),
+            )
+        }
+
+        /** This day's, week's (its Monday), month's or year's key, as the app writes them. */
         private fun today(period: String): String {
-            val pattern = when (period) { "d" -> "yyyy-MM-dd"; "y" -> "yyyy"; else -> "yyyy-MM" }
-            return SimpleDateFormat(pattern, Locale.US).format(Date())
+            val pattern = when (period) { "d", "w" -> "yyyy-MM-dd"; "y" -> "yyyy"; else -> "yyyy-MM" }
+            val day = Calendar.getInstance()
+            if (period == "w") {
+                day.add(Calendar.DAY_OF_MONTH, -((day.get(Calendar.DAY_OF_WEEK) + 5) % 7))
+            }
+            return SimpleDateFormat(pattern, Locale.US).format(day.time)
         }
 
         /** What the app last sent (JSON), or null before it ran / after sign-out. */
@@ -132,11 +154,13 @@ class DonutWidget : AppWidgetProvider() {
             return context.getString(fallback)
         }
 
-        fun views(context: Context, widgetId: Int): RemoteViews {
-            val settings = prefs(context)
-            val period = settings.getString(periodKey(widgetId), "m") ?: "m"
-            val light = settings.getBoolean(lightKey(widgetId), false)
-            val opacity = settings.getInt(opacityKey(widgetId), 0).coerceIn(0, 100)
+        /** [shown] is what to draw: the saved settings, or a preview of new ones. */
+        fun views(
+            context: Context,
+            widgetId: Int,
+            shown: Settings = settings(context, widgetId),
+        ): RemoteViews {
+            val (chosen, period, light, opacity) = shown
             val darkText = light && opacity >= LIGHT_TEXT_FROM
             val v = RemoteViews(
                 context.packageName,
@@ -147,7 +171,6 @@ class DonutWidget : AppWidgetProvider() {
                 context.getColor(if (light) R.color.widget_bg_light else R.color.widget_bg_dark),
             )
             v.setInt(R.id.widget_bg, "setImageAlpha", opacity * 255 / 100)
-            val chosen = prefs(context).getString(accountKey(widgetId), ALL) ?: ALL
             val data = data(context)
             val accounts = data?.optJSONArray("accounts")
             var account: JSONObject? = null

@@ -2,9 +2,9 @@
 
 ## Unreleased (branch feat/widget-options)
 
-- Home-screen widget settings per widget: account, period (day, month or
+- Home-screen widget settings per widget: account, period (day, week, month or
   year), light or dark background and its opacity. The app now hands the
-  widget each account's ring for all three periods; it is still cleared as
+  widget each account's ring for all four periods; it is still cleared as
   before, and no new figure is stored.
 
 ## Unreleased (branch feat/donut-widget)

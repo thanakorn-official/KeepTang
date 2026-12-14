@@ -1,18 +1,17 @@
 package com.example.expense_tracker
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Typeface
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
-import android.view.ContextThemeWrapper
-import android.widget.LinearLayout
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 
@@ -25,6 +24,7 @@ import android.widget.TextView
  */
 class DonutWidgetConfigure : Activity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var refresh: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,105 +41,116 @@ class DonutWidgetConfigure : Activity() {
             return
         }
 
+        setContentView(R.layout.widget_configure)
+        fun word(key: String, fallback: Int) = DonutWidget.word(this, key, fallback)
+        fun label(id: Int, key: String, fallback: Int) {
+            findViewById<TextView>(id).text = word(key, fallback)
+        }
+        label(R.id.config_title, "settings", R.string.widget_settings)
+        label(R.id.config_account_heading, "account", R.string.widget_account)
+        label(R.id.config_period_heading, "pickPeriod", R.string.widget_period)
+        label(R.id.period_day, "periodDay", R.string.widget_day)
+        label(R.id.period_week, "periodWeek", R.string.widget_week)
+        label(R.id.period_month, "periodMonth", R.string.widget_month)
+        label(R.id.period_year, "periodYear", R.string.widget_year)
+        label(R.id.config_background_heading, "pickTheme", R.string.widget_background)
+        label(R.id.theme_light, "light", R.string.widget_light)
+        label(R.id.theme_dark, "dark", R.string.widget_dark)
+        label(R.id.config_opacity_heading, "opacity", R.string.widget_opacity)
+        label(R.id.config_save, "save", R.string.widget_save)
+        label(R.id.config_cancel, "cancel", R.string.widget_cancel)
+
         // The accounts the app last sent; before it has run (or after
         // sign-out) only "all accounts" is known.
         val ids = mutableListOf(DonutWidget.ALL)
         val names = mutableListOf(getString(R.string.widget_all))
+        val colors = mutableListOf(getColor(R.color.config_accent))
         DonutWidget.data(this)?.optJSONArray("accounts")?.let { list ->
             ids.clear()
             names.clear()
+            colors.clear()
             for (i in 0 until list.length()) {
                 val a = list.getJSONObject(i)
                 ids.add(a.optString("id"))
                 names.add(a.optString("name"))
+                colors.add(a.optLong("color", 0xFF0A84FF).toInt())
             }
         }
-        val saved = DonutWidget.prefs(this)
-        val current = saved.getString(DonutWidget.accountKey(widgetId), DonutWidget.ALL)
 
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val theme = if (night) android.R.style.Theme_DeviceDefault_Dialog_Alert
-        else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
-        val themed = ContextThemeWrapper(this, theme)
-        val gap = (resources.displayMetrics.density * 16).toInt()
-
-        fun word(key: String, fallback: Int) = DonutWidget.word(this, key, fallback)
-        val form = LinearLayout(themed).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(gap + gap / 2, gap / 2, gap + gap / 2, 0)
+        val saved = DonutWidget.settings(this, widgetId)
+        val account = findViewById<RadioGroup>(R.id.config_accounts)
+        names.forEachIndexed { i, name ->
+            val row = layoutInflater.inflate(R.layout.widget_configure_account, account, false) as RadioButton
+            row.id = FIRST_ACCOUNT + i
+            row.text = name
+            row.buttonTintList = ColorStateList.valueOf(colors[i] or Color.BLACK)
+            account.addView(row)
         }
-        fun heading(text: String) = form.addView(TextView(themed).apply {
-            this.text = text
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, gap, 0, 0)
+        account.check(FIRST_ACCOUNT + ids.indexOf(saved.account).coerceAtLeast(0))
+
+        val periods = mapOf(
+            R.id.period_day to "d",
+            R.id.period_week to "w",
+            R.id.period_month to "m",
+            R.id.period_year to "y",
+        )
+        val period = findViewById<RadioGroup>(R.id.config_period)
+        period.check(periods.entries.firstOrNull { it.value == saved.period }?.key ?: R.id.period_month)
+        val background = findViewById<RadioGroup>(R.id.config_background)
+        background.check(if (saved.light) R.id.theme_light else R.id.theme_dark)
+        val opacity = findViewById<SeekBar>(R.id.config_opacity)
+        opacity.progress = saved.opacity
+
+        fun chosen() = DonutWidget.Companion.Settings(
+            ids[(account.checkedRadioButtonId - FIRST_ACCOUNT).coerceIn(0, ids.size - 1)],
+            periods[period.checkedRadioButtonId] ?: "m",
+            background.checkedRadioButtonId == R.id.theme_light,
+            opacity.progress,
+        )
+
+        // The real widget, drawn with what is chosen right now.
+        val preview = findViewById<FrameLayout>(R.id.config_preview)
+        refresh = {
+            findViewById<TextView>(R.id.config_opacity_value).text = "${opacity.progress}%"
+            preview.removeAllViews()
+            val view = DonutWidget.views(this, widgetId, chosen()).apply(applicationContext, preview)
+            preview.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            untouchable(view)
+        }
+        for (group in listOf(account, period, background)) {
+            group.setOnCheckedChangeListener { _, _ -> refresh() }
+        }
+        opacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) = refresh()
+            override fun onStartTrackingTouch(bar: SeekBar) {}
+            override fun onStopTrackingTouch(bar: SeekBar) {}
         })
-        fun choices(labels: List<String>, checked: Int, row: Boolean) = RadioGroup(themed).apply {
-            orientation = if (row) RadioGroup.HORIZONTAL else RadioGroup.VERTICAL
-            labels.forEachIndexed { i, label ->
-                addView(RadioButton(themed).apply {
-                    id = i + 1
-                    text = label
-                    setPadding(0, 0, gap, 0)
-                })
-            }
-            check(checked + 1)
-            form.addView(this)
-        }
+        refresh()
 
-        val account = choices(names, ids.indexOf(current).coerceAtLeast(0), row = false)
-        val periods = listOf("d", "m", "y")
-        heading(word("pickPeriod", R.string.widget_period))
-        val period = choices(
-            listOf(
-                word("periodDay", R.string.widget_day),
-                word("periodMonth", R.string.widget_month),
-                word("periodYear", R.string.widget_year),
-            ),
-            periods.indexOf(saved.getString(DonutWidget.periodKey(widgetId), "m")).coerceAtLeast(0),
-            row = true,
-        )
-        heading(word("pickTheme", R.string.widget_background))
-        val background = choices(
-            listOf(word("light", R.string.widget_light), word("dark", R.string.widget_dark)),
-            if (saved.getBoolean(DonutWidget.lightKey(widgetId), false)) 0 else 1,
-            row = true,
-        )
-        val opacityTitle = word("opacity", R.string.widget_opacity)
-        val start = saved.getInt(DonutWidget.opacityKey(widgetId), 0).coerceIn(0, 100)
-        val opacityText = TextView(themed).apply {
-            text = "$opacityTitle $start%"
-            setPadding(0, gap, 0, gap / 2)
+        findViewById<View>(R.id.config_cancel).setOnClickListener { finish() }
+        findViewById<View>(R.id.config_save).setOnClickListener {
+            val s = chosen()
+            DonutWidget.prefs(this).edit()
+                .putString(DonutWidget.accountKey(widgetId), s.account)
+                .putString(DonutWidget.periodKey(widgetId), s.period)
+                .putBoolean(DonutWidget.lightKey(widgetId), s.light)
+                .putInt(DonutWidget.opacityKey(widgetId), s.opacity)
+                .apply()
+            done()
         }
-        val opacity = SeekBar(themed).apply {
-            max = 100
-            progress = start
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) {
-                    opacityText.text = "$opacityTitle $value%"
-                }
-                override fun onStartTrackingTouch(bar: SeekBar) {}
-                override fun onStopTrackingTouch(bar: SeekBar) {}
-            })
-        }
-        form.addView(opacityText)
-        form.addView(opacity)
+    }
 
-        AlertDialog.Builder(this, theme)
-            .setTitle(word("pick", R.string.widget_pick))
-            .setView(ScrollView(themed).apply { addView(form) })
-            .setPositiveButton(word("save", R.string.widget_save)) { _, _ ->
-                saved.edit()
-                    .putString(DonutWidget.accountKey(widgetId), ids[account.checkedRadioButtonId - 1])
-                    .putString(DonutWidget.periodKey(widgetId), periods[period.checkedRadioButtonId - 1])
-                    .putBoolean(DonutWidget.lightKey(widgetId), background.checkedRadioButtonId == 1)
-                    .putInt(DonutWidget.opacityKey(widgetId), opacity.progress)
-                    .apply()
-                done()
-            }
-            .setNegativeButton(word("cancel", R.string.widget_cancel)) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+    // After a rotation the choices come back without their listeners firing.
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        refresh()
+    }
+
+    /** A tap on the preview must not open the app. */
+    private fun untouchable(view: View) {
+        view.setOnClickListener(null)
+        view.isClickable = false
+        if (view is ViewGroup) for (i in 0 until view.childCount) untouchable(view.getChildAt(i))
     }
 
     private fun done() {
@@ -147,5 +158,9 @@ class DonutWidgetConfigure : Activity() {
             .updateAppWidget(widgetId, DonutWidget.views(this, widgetId))
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         finish()
+    }
+
+    private companion object {
+        const val FIRST_ACCOUNT = 1000
     }
 }

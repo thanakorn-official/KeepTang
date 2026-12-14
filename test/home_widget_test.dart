@@ -122,6 +122,15 @@ void main() {
       expect(_build(txs)[3].slices['y'], isEmpty);
     });
 
+    test('the week runs from Monday, across a month end', () {
+      // 13 December 2026 is a Sunday: the week began on Monday the 7th.
+      final cash = _build([
+        _tx(10, DateTime(2026, 12, 7), category: 'เดินทาง'),
+        _tx(20, DateTime(2026, 12, 6)),
+      ])[1];
+      expect(cash.slices['w']!.map((s) => s.color), [0xFF2196F3]);
+    });
+
     test('today only counts today', () {
       final cash = _build([...txs, _tx(5, _now, category: 'เดินทาง')])[1];
       expect(cash.slices['d']!.map((s) => s.color), [0xFF2196F3]);
@@ -147,7 +156,9 @@ void main() {
           show: true, lang: 'th', now: _now)) as Map;
       expect((p['accounts'] as List)[1]['balance'], '-฿1,234.56');
       expect(p['pick'], 'วิดเจ็ตนี้แสดงบัญชีไหน');
-      expect(p['periodKeys'], {'d': '2026-12-13', 'm': '2026-12', 'y': '2026'});
+      expect(p['periodKeys'],
+          {'d': '2026-12-13', 'w': '2026-12-07', 'm': '2026-12', 'y': '2026'});
+      expect((p['periodLabels'] as Map)['w'], '7 ธ.ค. – 13 ธ.ค.');
       expect((p['periodLabels'] as Map)['m'], 'ธันวาคม');
       expect(p['periodDay'], 'รายวัน');
     });

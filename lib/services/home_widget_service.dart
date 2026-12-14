@@ -37,8 +37,8 @@ class WidgetAccount {
   final int color;
   final int balanceSatang;
 
-  /// The ring for each period a widget can show: 'd' today, 'm' this month,
-  /// 'y' this year.
+  /// The ring for each period a widget can show: 'd' today, 'w' this week
+  /// (from Monday, as the list groups it), 'm' this month, 'y' this year.
   final Map<String, List<WidgetSlice>> slices;
 }
 
@@ -115,13 +115,18 @@ class HomeWidgetService {
     ];
   }
 
-  static const periods = ['d', 'm', 'y'];
+  static const periods = ['d', 'w', 'm', 'y'];
+
+  static DateTime _monday(DateTime d) =>
+      DateTime(d.year, d.month, d.day - (d.weekday - 1));
 
   /// Whether [date] falls in the day, month or year that [now] is in.
-  static bool _inPeriod(DateTime date, DateTime now, String period) =>
-      date.year == now.year &&
-      (period == 'y' || date.month == now.month) &&
-      (period != 'd' || date.day == now.day);
+  static bool _inPeriod(DateTime date, DateTime now, String period) {
+    if (period == 'w') return _monday(date) == _monday(now);
+    return date.year == now.year &&
+        (period == 'y' || date.month == now.month) &&
+        (period != 'd' || date.day == now.day);
+  }
 
   /// "All accounts" (one slice per account, by the size of what it gained or
   /// lost in the period) and then every account in the order the person
@@ -206,6 +211,9 @@ class HomeWidgetService {
         'empty': T.get('widgetEmpty'),
         'pickPeriod': T.get('widgetPeriod'),
         'periodDay': T.get('widgetDaily'),
+        'periodWeek': T.get('weekly'),
+        'account': T.get('widgetAccount'),
+        'settings': T.get('widgetSettings'),
         'periodMonth': T.get('widgetMonthly'),
         'periodYear': T.get('widgetYearly'),
         'pickTheme': T.get('widgetBackground'),
@@ -228,11 +236,14 @@ class HomeWidgetService {
         // The widget drops a ring whose day, month or year has passed.
         'periodKeys': {
           'd': DateFormat('yyyy-MM-dd', 'en').format(now),
+          'w': DateFormat('yyyy-MM-dd', 'en').format(_monday(now)),
           'm': DateFormat('yyyy-MM', 'en').format(now),
           'y': DateFormat('yyyy', 'en').format(now),
         },
         'periodLabels': {
           'd': DateFormat('d MMM', lang).format(now),
+          'w': '${DateFormat('d MMM', lang).format(_monday(now))} – '
+              '${DateFormat('d MMM', lang).format(DateTime(_monday(now).year, _monday(now).month, _monday(now).day + 6))}',
           'm': DateFormat('MMMM', lang).format(now),
           'y': DateFormat('yyyy', lang).format(now),
         },
