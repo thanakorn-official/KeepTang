@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2x2 ring. Asks which account when added (DonutWidgetConfigure) and can
-     be changed later by long-pressing it. No periodic refresh: the app sends
-     new numbers when they change. -->
+     be changed later by long-pressing it. The app sends new numbers when they
+     change; the hourly refresh only drops a day or month that has passed. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="110dp"
@@ -10,7 +10,7 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/widget_donut"
     android:previewLayout="@layout/widget_donut"
     android:previewImage="@mipmap/keeptang_receipt"

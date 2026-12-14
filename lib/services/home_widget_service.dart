@@ -36,7 +36,10 @@ class WidgetAccount {
   final String name;
   final int color;
   final int balanceSatang;
-  final List<WidgetSlice> slices;
+
+  /// The ring for each period a widget can show: 'd' today, 'm' this month,
+  /// 'y' this year.
+  final Map<String, List<WidgetSlice>> slices;
 }
 
 /// Keeps the Android home-screen widget (a 2×2 ring like the main page's)
@@ -112,10 +115,18 @@ class HomeWidgetService {
     ];
   }
 
-  /// "All accounts" (one slice per account, by the size of its balance, as
-  /// the main page draws it) and then every account in the order the person
-  /// arranged them (its categories this month). Entries hidden from the
-  /// main page are left out, as there.
+  static const periods = ['d', 'm', 'y'];
+
+  /// Whether [date] falls in the day, month or year that [now] is in.
+  static bool _inPeriod(DateTime date, DateTime now, String period) =>
+      date.year == now.year &&
+      (period == 'y' || date.month == now.month) &&
+      (period != 'd' || date.day == now.day);
+
+  /// "All accounts" (one slice per account, by the size of what it gained or
+  /// lost in the period) and then every account in the order the person
+  /// arranged them (its categories in the period). The balance is always the
+  /// current one. Entries hidden from the main page are left out, as there.
   static List<WidgetAccount> build(
     Iterable<TransactionModel> all, {
     required List<String> accounts,
@@ -141,27 +152,42 @@ class HomeWidgetService {
         name: T.get('allAccounts'),
         color: _allColor,
         balanceSatang: total,
-        slices: _shares([
-          for (final n in names) (accountColor(n), balances[n]!.abs()),
-        ]),
+        slices: {
+          for (final p in periods)
+            p: _shares([
+              for (final n in names)
+                (
+                  accountColor(n),
+                  shown
+                      .where((tx) =>
+                          tx.paymentMethod == n && _inPeriod(tx.date, now, p))
+                      .fold<int>(0, (a, tx) => a + signed(tx))
+                      .abs()
+                ),
+            ]),
+        },
       ),
     ];
-    for (final n in names) {
+    List<WidgetSlice> categories(String account, String period) {
       final byCategory = <String, int>{};
       for (final tx in shown) {
-        if (tx.paymentMethod != n) continue;
-        if (tx.date.year != now.year || tx.date.month != now.month) continue;
+        if (tx.paymentMethod != account) continue;
+        if (!_inPeriod(tx.date, now, period)) continue;
         byCategory[tx.category] =
             (byCategory[tx.category] ?? 0) + _satang(tx.amount);
       }
+      return _shares([
+        for (final e in byCategory.entries) (categoryColor(e.key), e.value),
+      ]);
+    }
+
+    for (final n in names) {
       out.add(WidgetAccount(
         id: n,
         name: n,
         color: accountColor(n),
         balanceSatang: balances[n]!,
-        slices: _shares([
-          for (final e in byCategory.entries) (categoryColor(e.key), e.value),
-        ]),
+        slices: {for (final p in periods) p: categories(n, p)},
       ));
     }
     return out;
@@ -173,17 +199,43 @@ class HomeWidgetService {
     return '$sign${Money.symbol}${NumberFormat('#,##0.00').format(satang.abs() / 100)}';
   }
 
-  /// What the widget stores (JSON): words in the app's language, and per
-  /// account its name, colour, balance text and ring.
+  /// The words of the widget and its settings, in the app's language.
+  static Map<String, String> _words() => {
+        'title': T.get('appTitle'),
+        'pick': T.get('widgetPickAccount'),
+        'empty': T.get('widgetEmpty'),
+        'pickPeriod': T.get('widgetPeriod'),
+        'periodDay': T.get('widgetDaily'),
+        'periodMonth': T.get('widgetMonthly'),
+        'periodYear': T.get('widgetYearly'),
+        'pickTheme': T.get('widgetBackground'),
+        'light': T.get('widgetLight'),
+        'dark': T.get('widgetDark'),
+        'opacity': T.get('widgetOpacity'),
+        'save': T.get('save'),
+        'cancel': T.get('cancel'),
+      };
+
+  /// What the widget stores (JSON): words in the app's language, the day,
+  /// month and year its rings are for, and per account its name, colour,
+  /// balance text and rings.
   @visibleForTesting
   static String payload(List<WidgetAccount> accounts,
           {required bool show, required String lang, required DateTime now}) =>
       jsonEncode({
-        'title': T.get('appTitle'),
-        'pick': T.get('widgetPickAccount'),
-        'empty': T.get('widgetEmpty'),
+        ..._words(),
         'balanceLabel': T.get('widgetBalance'),
-        'month': DateFormat('MMMM', lang).format(now),
+        // The widget drops a ring whose day, month or year has passed.
+        'periodKeys': {
+          'd': DateFormat('yyyy-MM-dd', 'en').format(now),
+          'm': DateFormat('yyyy-MM', 'en').format(now),
+          'y': DateFormat('yyyy', 'en').format(now),
+        },
+        'periodLabels': {
+          'd': DateFormat('d MMM', lang).format(now),
+          'm': DateFormat('MMMM', lang).format(now),
+          'y': DateFormat('yyyy', lang).format(now),
+        },
         'accounts': [
           for (final a in accounts)
             {
@@ -191,10 +243,13 @@ class HomeWidgetService {
               'name': a.name,
               'color': a.color,
               'balance': _amount(a.balanceSatang, show),
-              'slices': [
-                for (final s in a.slices)
-                  [double.parse(s.share.toStringAsFixed(4)), s.color],
-              ],
+              'slices': {
+                for (final e in a.slices.entries)
+                  e.key: [
+                    for (final s in e.value)
+                      [double.parse(s.share.toStringAsFixed(4)), s.color],
+                  ],
+              },
             },
         ],
       });
@@ -252,13 +307,7 @@ class HomeWidgetService {
       await prefs.remove(showAmountsKey);
     } catch (_) {}
     try {
-      await channel.invokeMethod<void>(
-          'clear',
-          jsonEncode({
-            'title': T.get('appTitle'),
-            'pick': T.get('widgetPickAccount'),
-            'empty': T.get('widgetEmpty'),
-          }));
+      await channel.invokeMethod<void>('clear', jsonEncode(_words()));
     } catch (_) {}
   }
 
