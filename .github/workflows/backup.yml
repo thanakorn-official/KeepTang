@@ -42,7 +42,7 @@ jobs:
         run: node --test tool/firestore_backup/backup.test.mjs
 
       - id: google
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/176594000368/locations/global/workloadIdentityPools/github/providers/keeptang-backup
           service_account: firestore-backup@expense-tracker-b6ec8.iam.gserviceaccount.com
