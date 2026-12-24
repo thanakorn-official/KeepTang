@@ -1,8 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! KeepTang for Windows: a window around the web app, which the program carries with it.
 //!
-//! The page loads Google's Firebase scripts, so it gets nothing from this program: there is no command
-//! it could call, no capability file, and it cannot leave its own address.
+//! The page loads Google's Firebase scripts, so it gets next to nothing from this program: there is no
+//! capability file, it cannot leave its own address, and the one command it can call only hands a text to
+//! NOAH and says whether it was taken.
+
+mod noah;
 
 use noah_kit::selfupdate::{self, After, SelfUpdate};
 use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -26,6 +29,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SelfUpdate::default())
+        .invoke_handler(tauri::generate_handler![noah::send_to_noah])
         .setup(|app| {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("KeepTang")

@@ -19,6 +19,7 @@ import 'about_screen.dart';
 import 'privacy_screen.dart';
 import '../services/data_export_service.dart';
 import '../services/home_widget_service.dart';
+import '../services/noah_sync_service.dart';
 import '../services/slips/slip_reader_service.dart';
 import 'account_management_screen.dart';
 import '../widgets/app_logo.dart';
@@ -1539,6 +1540,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             Icons.chevron_right_rounded),
                                     onTap: _exporting ? null : _exportData,
                                   ),
+                                  if (NoahSyncService.available) ...[
+                                    const Divider(height: 1, indent: 72),
+                                    ValueListenableBuilder<NoahSyncState>(
+                                      valueListenable: NoahSyncService.state,
+                                      builder: (context, state, _) =>
+                                          SwitchListTile(
+                                        key: const ValueKey('settings-noah'),
+                                        secondary:
+                                            _lead(Icons.insights_rounded),
+                                        title: ScrambleText(T.get('noahSync')),
+                                        subtitle: Text(T.get(switch (state) {
+                                          NoahSyncState.off => 'noahSyncOff',
+                                          NoahSyncState.waiting =>
+                                            'noahSyncWaiting',
+                                          NoahSyncState.sent => 'noahSyncSent',
+                                          NoahSyncState.away => 'noahSyncAway',
+                                        })),
+                                        value: state != NoahSyncState.off,
+                                        onChanged: NoahSyncService.setEnabled,
+                                      ),
+                                    ),
+                                  ],
                                   const Divider(height: 1, indent: 72),
                                   ListTile(
                                     key: const ValueKey('settings-privacy'),

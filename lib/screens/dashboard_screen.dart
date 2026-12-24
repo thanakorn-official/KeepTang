@@ -30,6 +30,7 @@ import '../services/payment_chart_data.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_inbox_service.dart';
 import '../services/home_widget_service.dart';
+import '../services/noah_sync_service.dart';
 import '../widgets/notice_bell.dart';
 import '../widgets/widget_launch_listener.dart';
 import '../widgets/slip_preview.dart';
@@ -6381,6 +6382,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 }
                                 final allTransactions =
                                     _cachedAvailableTransactions;
+                                NoahSyncService.publishSoon(allTransactions);
                                 HomeWidgetService.publishSoon(
                                   allTransactions,
                                   session: _widgetSession,

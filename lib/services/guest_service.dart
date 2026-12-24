@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_service.dart';
 import 'home_widget_service.dart';
+import 'noah_sync_service.dart';
 
 /// Guest ID ระบุพื้นที่ข้อมูลใน Firestore ส่วนชื่อผู้ใช้เป็นชื่อแสดงผล
 class GuestService {
@@ -557,6 +558,7 @@ class GuestService {
   static Future<void> signOut() async {
     // Nothing of this guest stays on the home screen.
     await HomeWidgetService.clear();
+    await NoahSyncService.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_idKey);
     await prefs.remove(_usernameKey);
