@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/payment_account.dart';
 import '../services/onboarding_service.dart';
+import '../services/slips/slip_reader_service.dart';
 import '../utils/money.dart';
 import 'onboarding_config.dart';
 
@@ -98,7 +99,7 @@ class OnboardingState extends ChangeNotifier {
         OnboardingStep.categories,
         // Slips come first: they can propose the accounts (banks) the next
         // step then lists, with balances still to be confirmed.
-        OnboardingStep.slips,
+        if (SlipReaderService.supported) OnboardingStep.slips,
         OnboardingStep.payments,
         OnboardingStep.review,
         OnboardingStep.finish,

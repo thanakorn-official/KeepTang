@@ -31,6 +31,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.name }}
     timeout-minutes: 60
     env:
       FLUTTER_VERSION: "3.47.8"
@@ -172,3 +174,81 @@ jobs:
           files: dist/KeepTang-v${{ steps.version.outputs.name }}.apk
           target_commitish: ${{ github.sha }}
           make_latest: "true"
+
+  # The Windows app (desktop/) is the same web app in a window of its own. It joins the release the APK
+  # made, so there is one version and the phones still find theirs. If it fails, the APK is out anyway.
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      FLUTTER_VERSION: "3.47.8"
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for the update key
+        id: key
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "there=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No Windows app: the repository secret TAURI_SIGNING_PRIVATE_KEY is missing (see docs/RELEASING.md)."
+          fi
+
+      - name: Set up Flutter
+        if: steps.key.outputs.there
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.there
+        with:
+          node-version: 24
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.key.outputs.there
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Build the web app
+        if: steps.key.outputs.there
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          echo "$FIREBASE_OPTIONS_DART" | base64 --decode > lib/firebase_options.dart
+          node tool/build_web.mjs --release "--build-name=$VERSION"
+
+      - name: Test, build and sign the Windows app
+        if: steps.key.outputs.there
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          corepack enable && pnpm install --frozen-lockfile
+          (cd src-tauri && cargo test --locked)
+          echo "{\"version\":\"$VERSION\"}" > version.json
+          pnpm tauri build --config version.json
+
+      - name: Add it to the release
+        if: steps.key.outputs.there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          name="KeepTang_${VERSION}_x64-setup.exe"
+          cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe "release/$name"
+          cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig "release/$name.sig"
+          gh release view "v$VERSION" --json body --jq .body > release/notes.md
+          curl -sfL https://raw.githubusercontent.com/thanakorn-official/NOAH/main/scripts/latest-json.mjs -o release/latest-json.mjs
+          node release/latest-json.mjs "$GITHUB_REPOSITORY" "$VERSION" "release/$name" release/notes.md release/latest.json
+          gh release upload "v$VERSION" "release/$name" release/latest.json

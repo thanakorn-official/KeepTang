@@ -228,11 +228,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           icon: Icons.filter_list_rounded,
           title: T.get('tourDashFiltersTitle'),
           text: T.get('tourDashFilters')),
-      CoachStep(
-          target: _tourSlipKey,
-          icon: Icons.document_scanner_rounded,
-          title: T.get('tourDashSlipTitle'),
-          text: T.get('tourDashSlip')),
+      if (SlipReaderService.supported)
+        CoachStep(
+            target: _tourSlipKey,
+            icon: Icons.document_scanner_rounded,
+            title: T.get('tourDashSlipTitle'),
+            text: T.get('tourDashSlip')),
       CoachStep(
           target: _tourAddKey,
           icon: Icons.add_rounded,
@@ -4320,10 +4321,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  bool get _supportsSlipOcr =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+  bool get _supportsSlipOcr => SlipReaderService.supported;
 
   Future<XFile?> _chooseSlipImage(BuildContext context) async {
     final source = await showSafeSheet<ImageSource>(
@@ -6473,15 +6471,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              FloatingActionButton(
-                                key: _tourSlipKey,
-                                heroTag: 'addFromSlipFab',
-                                tooltip: T.get('scanSlip'),
-                                onPressed: _openSlipPage,
-                                child:
-                                    const Icon(Icons.document_scanner_rounded),
-                              ),
-                              const SizedBox(height: 12),
+                              if (SlipReaderService.supported) ...[
+                                FloatingActionButton(
+                                  key: _tourSlipKey,
+                                  heroTag: 'addFromSlipFab',
+                                  tooltip: T.get('scanSlip'),
+                                  onPressed: _openSlipPage,
+                                  child: const Icon(
+                                      Icons.document_scanner_rounded),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               FloatingActionButton(
                                 key: _tourAddKey,
                                 heroTag: 'addTransactionFab',

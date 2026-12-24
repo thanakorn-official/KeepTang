@@ -1,6 +1,7 @@
 import '../utils/legacy_icons.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../widgets/state_message.dart';
@@ -18,6 +19,7 @@ import 'about_screen.dart';
 import 'privacy_screen.dart';
 import '../services/data_export_service.dart';
 import '../services/home_widget_service.dart';
+import '../services/slips/slip_reader_service.dart';
 import 'account_management_screen.dart';
 import '../widgets/app_logo.dart';
 import 'payment_accounts_screen.dart';
@@ -1411,20 +1413,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                   ),
                                   const Divider(height: 1, indent: 72),
-                                  ListTile(
-                                    leading:
-                                        _lead(Icons.document_scanner_rounded),
-                                    title:
-                                        ScrambleText(T.get('obSettingsSlips')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) =>
-                                              const SlipSettingsScreen()),
+                                  if (SlipReaderService.supported) ...[
+                                    ListTile(
+                                      leading:
+                                          _lead(Icons.document_scanner_rounded),
+                                      title: ScrambleText(
+                                          T.get('obSettingsSlips')),
+                                      trailing: const Icon(
+                                          Icons.chevron_right_rounded),
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const SlipSettingsScreen()),
+                                      ),
                                     ),
-                                  ),
-                                  const Divider(height: 1, indent: 72),
+                                    const Divider(height: 1, indent: 72),
+                                  ],
                                   ListTile(
                                     leading: _lead(Icons.psychology_rounded),
                                     title: ScrambleText(T.get('smartMemory')),
@@ -1491,26 +1495,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ],
                               ),
                             ),
-                            _buildSectionHeading('settingsWidget'),
-                            Card(
-                              clipBehavior: Clip.antiAlias,
-                              child: ValueListenableBuilder<bool>(
-                                valueListenable: HomeWidgetService.showAmounts,
-                                builder: (context, show, _) => SwitchListTile(
-                                  key:
-                                      const ValueKey('settings-widget-amounts'),
-                                  secondary: _lead(Icons.widgets_rounded),
-                                  title:
-                                      ScrambleText(T.get('widgetShowAmounts')),
-                                  subtitle: Text(
-                                    '${T.get(show ? 'widgetShowAmountsOn' : 'widgetShowAmountsOff')}\n${T.get('widgetHowTo')}',
+                            // The widget belongs to a phone's home screen.
+                            if (!kIsWeb) ...[
+                              _buildSectionHeading('settingsWidget'),
+                              Card(
+                                clipBehavior: Clip.antiAlias,
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable:
+                                      HomeWidgetService.showAmounts,
+                                  builder: (context, show, _) => SwitchListTile(
+                                    key: const ValueKey(
+                                        'settings-widget-amounts'),
+                                    secondary: _lead(Icons.widgets_rounded),
+                                    title: ScrambleText(
+                                        T.get('widgetShowAmounts')),
+                                    subtitle: Text(
+                                      '${T.get(show ? 'widgetShowAmountsOn' : 'widgetShowAmountsOff')}\n${T.get('widgetHowTo')}',
+                                    ),
+                                    isThreeLine: true,
+                                    value: show,
+                                    onChanged: HomeWidgetService.setShowAmounts,
                                   ),
-                                  isThreeLine: true,
-                                  value: show,
-                                  onChanged: HomeWidgetService.setShowAmounts,
                                 ),
                               ),
-                            ),
+                            ],
                             _buildSectionHeading('settingsPrivacy'),
                             Card(
                               clipBehavior: Clip.antiAlias,

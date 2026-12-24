@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/main.dart' show languageNotifier;
@@ -57,6 +58,16 @@ void main() {
         OnboardingStep.review,
         OnboardingStep.finish,
       ]);
+    });
+
+    test('where slips cannot be read, setup does not ask for any', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final s = OnboardingState(
+          userType: UserType.guest, start: OnboardingStep.categories);
+      expect(s.steps, isNot(contains(OnboardingStep.slips)));
+      expect(s.next(), isTrue);
+      expect(s.step, OnboardingStep.payments);
     });
 
     test('resumed setup (identity exists) skips user type and auth', () {

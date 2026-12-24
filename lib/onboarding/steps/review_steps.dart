@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/pattern_background.dart';
 
 import '../../services/guest_service.dart';
+import '../../services/slips/slip_reader_service.dart';
 import '../../utils/l10n.dart';
 import '../../widgets/glow_badge.dart';
 import '../onboarding_config.dart';
@@ -182,45 +183,46 @@ class ReviewStep extends StatelessWidget {
             editStep: OnboardingStep.payments,
             body: payments.isEmpty ? skipped : AccountDonut(accounts: payments),
           ),
-          _section(
-            context,
-            key: const ValueKey('review-slips'),
-            icon: Icons.document_scanner_rounded,
-            tint: green,
-            title: T.get('obSlipPrefs'),
-            done: state.autoScanEnabled || slips.isNotEmpty,
-            editStep: OnboardingStep.slips,
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  _chip(
-                      Icons.document_scanner_rounded,
-                      '${T.get('obAutoScan')} · ${T.get(state.autoScanEnabled ? 'autoScanOnShort' : 'autoScanOffShort')}',
-                      state.autoScanEnabled ? green : scheme.outline),
-                  if (slips.isNotEmpty)
+          if (SlipReaderService.supported)
+            _section(
+              context,
+              key: const ValueKey('review-slips'),
+              icon: Icons.document_scanner_rounded,
+              tint: green,
+              title: T.get('obSlipPrefs'),
+              done: state.autoScanEnabled || slips.isNotEmpty,
+              editStep: OnboardingStep.slips,
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(spacing: 8, runSpacing: 8, children: [
                     _chip(
-                        Icons.receipt_long_rounded,
-                        T.count(
-                            'obSlipsReady', state.stagedTransactions.length),
-                        scheme.primary),
-                ]),
-                if (slips.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 76,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: slips.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) => SlipThumb(
-                          path: slips[i].imagePath, bank: slips[i].bank),
+                        Icons.document_scanner_rounded,
+                        '${T.get('obAutoScan')} · ${T.get(state.autoScanEnabled ? 'autoScanOnShort' : 'autoScanOffShort')}',
+                        state.autoScanEnabled ? green : scheme.outline),
+                    if (slips.isNotEmpty)
+                      _chip(
+                          Icons.receipt_long_rounded,
+                          T.count(
+                              'obSlipsReady', state.stagedTransactions.length),
+                          scheme.primary),
+                  ]),
+                  if (slips.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 76,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: slips.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) => SlipThumb(
+                            path: slips[i].imagePath, bank: slips[i].bank),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
           if (errorKey != null)
             Semantics(
               liveRegion: true,

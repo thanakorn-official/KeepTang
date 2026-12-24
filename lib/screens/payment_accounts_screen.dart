@@ -8,6 +8,7 @@ import '../models/payment_account.dart';
 import '../services/balance_fill_service.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
+import '../services/slips/slip_reader_service.dart';
 import '../utils/account_style.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
@@ -158,7 +159,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
     // entry, which the user can split up later.
     await BalanceFillService.syncAll([account]);
     if (!mounted) return;
-    await _offerSlipUpload(account);
+    if (SlipReaderService.supported) await _offerSlipUpload(account);
   }
 
   /// After a hand-made account: offer to read its slips, then work out the
@@ -502,8 +503,9 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           // One row at the card's top right: upload slips, edit, history,
           // delete.
           actions: [
-            _cardIcon(Icons.upload_file_rounded, 'uploadSlipsForAccount',
-                () => _uploadSlips(a)),
+            if (SlipReaderService.supported)
+              _cardIcon(Icons.upload_file_rounded, 'uploadSlipsForAccount',
+                  () => _uploadSlips(a)),
             _cardIcon(Icons.edit_rounded, 'obEdit', () => _edit(a)),
             _cardIcon(
                 Icons.history_rounded, 'obAdjustHistory', () => _history(a)),

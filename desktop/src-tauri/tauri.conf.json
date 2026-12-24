@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "KeepTang",
+  "mainBinaryName": "keeptang",
+  "version": "0.0.0",
+  "identifier": "app.noah.keeptang",
+  "build": {
+    "frontendDist": "../../build/web"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; connect-src 'self' blob: data: https://*.googleapis.com https://www.gstatic.com https://fonts.gstatic.com",
+      "dangerousDisableAssetCspModification": ["script-src", "style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/thanakorn-official/KeepTang/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ2M0I5MEI2RDU1MkQ5RUMKUldUczJWTFZ0cEE3Um9vRk1taDRsdnQ2aklWdzNCZGFhcXFCSllQN01hMkdoVlhlbmZPVTdOY3UK",
+      "windows": { "installMode": "quiet" }
+    }
+  }
+}
