@@ -23,6 +23,7 @@ import 'dart:io';
 
 import '../models/transaction_model.dart';
 import '../main.dart';
+import '../services/account_service.dart';
 import '../services/balance_fill_service.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
@@ -6382,7 +6383,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 }
                                 final allTransactions =
                                     _cachedAvailableTransactions;
-                                NoahSyncService.publishSoon(allTransactions);
+                                NoahSyncService.publishSoon(
+                                  allTransactions,
+                                  linked: () => AccountService.user != null,
+                                );
                                 HomeWidgetService.publishSoon(
                                   allTransactions,
                                   session: _widgetSession,

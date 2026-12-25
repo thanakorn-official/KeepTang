@@ -118,4 +118,4 @@ K PLUS, MAKE by KBank, Krungthai NEXT, เป๋าตัง, TrueMoney, Rabbit 
 
 ---
 
-พัฒนาโดย [thanakorn-official](https://github.com/thanakorn-official)
+© 2026 Thanakorn Ruenayu ([thanakorn-official](https://github.com/thanakorn-official))
