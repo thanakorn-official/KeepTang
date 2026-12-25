@@ -819,21 +819,21 @@ class T {
           'ไม่มีโฆษณาและไม่มีระบบติดตามการใช้งาน ไม่ขายหรือแบ่งปันข้อมูลของคุณให้ใคร',
       'privOthersTitle': 'บริการอื่นที่แอปติดต่อ',
       'privOthers':
-          'GitHub ({repo}) เพื่อเช็กเวอร์ชันใหม่ และระบบอ่านข้อความของ Google (ML Kit) ซึ่งอาจส่งสถิติการใช้งานให้ Google แต่ไม่ส่งรูปหรือข้อความในสลิป\n\nใน KeepTang สำหรับ Windows ถ้าคุณเปิด ส่งให้ NOAH ชื่อรายการ จำนวนเงิน วันที่ และหมวดจะไปที่โปรแกรม NOAH บนคอมเครื่องเดียวกัน และอยู่ที่นั่นจนกว่าคุณจะลบใน NOAH',
+          'GitHub ({repo}) เพื่อเช็กเวอร์ชันใหม่ และระบบอ่านข้อความของ Google (ML Kit) ซึ่งอาจส่งสถิติการใช้งานให้ Google แต่ไม่ส่งรูปหรือข้อความในสลิป\n\nใน KeepTang สำหรับ Windows เมื่อเข้าสู่ระบบด้วยบัญชี ชื่อรายการ จำนวนเงิน วันที่ และหมวดจะไปที่โปรแกรม NOAH บนคอมเครื่องเดียวกันถ้ามี และอยู่ที่นั่นจนกว่าคุณจะลบใน NOAH ข้อมูลนี้ไม่ออกจากคอมเครื่องนั้น ปิดได้ที่ ส่งให้ NOAH ในการตั้งค่า ถ้าไม่ได้เข้าสู่ระบบ จะส่งเมื่อคุณเปิดเองเท่านั้น',
       'privKeepTitle': 'เก็บนานแค่ไหน',
       'privKeep':
           'จนกว่าคุณจะลบ รายการในถังขยะที่เกิน 30 วันจะถูกลบถาวรเมื่อเปิดหน้าถังขยะ ข้อมูลที่ลบแล้วกู้คืนไม่ได้',
       'privRightsTitle': 'สิทธิ์ของคุณ',
       'privRights':
           'ดูและแก้ได้ในแอป ดาวน์โหลดข้อมูลทั้งหมดได้ และลบบัญชีพร้อมข้อมูลทั้งหมดได้ที่ จัดการบัญชี สงสัยอะไรติดต่อได้ที่หน้า GitHub ของ KeepTang',
-      'privUpdated': 'ปรับปรุงล่าสุด 25 ธ.ค. 2026',
+      'privUpdated': 'ปรับปรุงล่าสุด 26 ธ.ค. 2026',
       'noahSync': 'ส่งให้ NOAH',
       'noahSyncOff':
           'ดูสรุปการเงินในโปรแกรม NOAH บนคอมเครื่องนี้ ส่งชื่อรายการ จำนวนเงิน วันที่ และหมวด ไม่ส่งชื่อบัญชีหรือเลขอ้างอิง',
       'noahSyncWaiting': 'กำลังส่ง',
       'noahSyncSent': 'ส่งล่าสุดแล้ว ดูได้ใน NOAH ที่ KeepTang',
       'noahSyncAway':
-          'ยังส่งไม่ได้ เปิด NOAH 0.4.0 ขึ้นไปทิ้งไว้ แล้วข้อมูลจะไปเอง',
+          'ยังไม่พบ NOAH ที่เปิดอยู่ในเครื่องนี้ เมื่อเปิด NOAH ข้อมูลจะไปเอง',
       'exportTitle': 'ดาวน์โหลดข้อมูลของฉัน',
       'exportSubtitle': 'บันทึกรายการทั้งหมดเป็นไฟล์',
       'exportChoose': 'เลือกแบบไฟล์',
@@ -1696,21 +1696,21 @@ class T {
           'No ads and no usage tracking. Your data is not sold or shared with anyone',
       'privOthersTitle': 'Other services the app contacts',
       'privOthers':
-          'GitHub ({repo}) to check for a new version, and Google\'s text reader (ML Kit), which may send usage statistics to Google but never the slip pictures or their text\n\nIn KeepTang for Windows, if you switch on Send to NOAH, names, amounts, dates and categories go to the NOAH program on the same computer and stay there until you delete them in NOAH',
+          'GitHub ({repo}) to check for a new version, and Google\'s text reader (ML Kit), which may send usage statistics to Google but never the slip pictures or their text\n\nIn KeepTang for Windows, once you sign in to an account, names, amounts, dates and categories go to the NOAH program on the same computer if there is one, and stay there until you delete them in NOAH. This never leaves that computer. You can switch off Send to NOAH in Settings. Without an account it only happens after you switch it on',
       'privKeepTitle': 'How long',
       'privKeep':
           'Until you delete it. Entries in the trash for over 30 days are removed for good when the trash is opened. Deleted data cannot be recovered',
       'privRightsTitle': 'Your rights',
       'privRights':
           'See and edit it in the app, download all of it, and delete your account with all its data under Manage account. Questions: the KeepTang page on GitHub',
-      'privUpdated': 'Last updated 25 Dec 2026',
+      'privUpdated': 'Last updated 26 Dec 2026',
       'noahSync': 'Send to NOAH',
       'noahSyncOff':
           'See your money summed up in the NOAH program on this computer. Sends names, amounts, dates and categories, not accounts or reference numbers',
       'noahSyncWaiting': 'Sending',
       'noahSyncSent': 'Up to date. See it in NOAH under KeepTang',
       'noahSyncAway':
-          'Not sent yet. Open NOAH 0.4.0 or later and it will go by itself',
+          'NOAH is not open on this computer. When it is, this goes by itself',
       'exportTitle': 'Download my data',
       'exportSubtitle': 'Save all your entries as a file',
       'exportChoose': 'Choose a file type',

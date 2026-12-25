@@ -223,7 +223,9 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
             const SizedBox(height: 24),
             Center(
-              child: Text('© ${DateTime.now().year} KeepTang',
+              child: Text(
+                  '© 2026 Thanakorn Ruenayu (github.com/thanakorn-official)',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: scheme.onSurfaceVariant)),
             ),

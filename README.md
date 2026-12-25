@@ -120,4 +120,4 @@ No. KeepTang is free, with no ads and no in-app purchases.
 
 ---
 
-Made by [thanakorn-official](https://github.com/thanakorn-official)
+© 2026 Thanakorn Ruenayu ([thanakorn-official](https://github.com/thanakorn-official))

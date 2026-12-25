@@ -60,7 +60,40 @@ void main() {
     expect(text, isNot(contains('REF123')));
   });
 
-  testWidgets('nothing goes before it is switched on', (tester) async {
+  testWidgets('with a linked account the entries go by themselves',
+      (tester) async {
+    await NoahSyncService.loadSettings();
+    var linked = true;
+    NoahSyncService.publishSoon([entry('a')], linked: () => linked);
+    // The main page calls this while it is being built.
+    expect(NoahSyncService.state.value, NoahSyncState.off);
+    await tester.pump(const Duration(seconds: 4));
+    expect(sent, hasLength(1));
+    expect(NoahSyncService.state.value, NoahSyncState.sent);
+
+    // Signing out: the page may still show the last list for a moment.
+    await NoahSyncService.clear();
+    NoahSyncService.publishSoon([entry('a')], linked: () => linked);
+    linked = false;
+    await tester.pump(const Duration(minutes: 5));
+    expect(sent, hasLength(1));
+    expect(NoahSyncService.state.value, NoahSyncState.off);
+  });
+
+  testWidgets('switched off stays off, also after a restart', (tester) async {
+    await NoahSyncService.loadSettings();
+    await NoahSyncService.setEnabled(false);
+    NoahSyncService.publishSoon([entry('a')], linked: () => true);
+    await tester.pump(const Duration(minutes: 5));
+    await NoahSyncService.loadSettings();
+    NoahSyncService.publishSoon([entry('b')], linked: () => true);
+    await tester.pump(const Duration(minutes: 5));
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('without an account nothing goes before it is switched on',
+      (tester) async {
+    await NoahSyncService.loadSettings();
     NoahSyncService.publishSoon([entry('a')]);
     await tester.pump(const Duration(minutes: 5));
     expect(sent, isEmpty);
