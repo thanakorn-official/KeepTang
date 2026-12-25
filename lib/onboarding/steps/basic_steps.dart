@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/pattern_background.dart';
 
 import '../../main.dart' show themeNotifier, accentNotifier;
+import '../../services/slips/slip_reader_service.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/l10n.dart';
 import '../../widgets/theme_mode_tile.dart';
@@ -103,9 +104,11 @@ class WelcomeStep extends StatelessWidget {
                           child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _feature(context, Icons.document_scanner_rounded,
-                              T.get('obFeatSlip')),
-                          const SizedBox(width: 10),
+                          if (SlipReaderService.supported) ...[
+                            _feature(context, Icons.document_scanner_rounded,
+                                T.get('obFeatSlip')),
+                            const SizedBox(width: 10),
+                          ],
                           _feature(context, Icons.donut_large_rounded,
                               T.get('obFeatChart')),
                           const SizedBox(width: 10),

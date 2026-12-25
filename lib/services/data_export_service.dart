@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:intl/intl.dart';
 
 import '../utils/l10n.dart';
@@ -161,10 +162,14 @@ class DataExport {
   }
 
   /// Opens Android's "save as" screen; the bytes go only where the user
-  /// chooses.
+  /// chooses. A browser downloads the file, to its own download folder.
   static Future<ExportResult> save(
       String name, String mime, Uint8List bytes) async {
     try {
+      if (kIsWeb) {
+        await XFile.fromData(bytes, name: name, mimeType: mime).saveTo(name);
+        return ExportResult.saved;
+      }
       final saved = await _channel.invokeMethod<bool>(
           'save', {'name': name, 'mime': mime, 'bytes': bytes});
       return saved == true ? ExportResult.saved : ExportResult.cancelled;

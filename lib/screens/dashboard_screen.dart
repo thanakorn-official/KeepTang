@@ -30,6 +30,7 @@ import '../services/payment_chart_data.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_inbox_service.dart';
 import '../services/home_widget_service.dart';
+import '../services/noah_sync_service.dart';
 import '../widgets/notice_bell.dart';
 import '../widgets/widget_launch_listener.dart';
 import '../widgets/slip_preview.dart';
@@ -228,11 +229,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           icon: Icons.filter_list_rounded,
           title: T.get('tourDashFiltersTitle'),
           text: T.get('tourDashFilters')),
-      CoachStep(
-          target: _tourSlipKey,
-          icon: Icons.document_scanner_rounded,
-          title: T.get('tourDashSlipTitle'),
-          text: T.get('tourDashSlip')),
+      if (SlipReaderService.supported)
+        CoachStep(
+            target: _tourSlipKey,
+            icon: Icons.document_scanner_rounded,
+            title: T.get('tourDashSlipTitle'),
+            text: T.get('tourDashSlip')),
       CoachStep(
           target: _tourAddKey,
           icon: Icons.add_rounded,
@@ -4320,10 +4322,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  bool get _supportsSlipOcr =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+  bool get _supportsSlipOcr => SlipReaderService.supported;
 
   Future<XFile?> _chooseSlipImage(BuildContext context) async {
     final source = await showSafeSheet<ImageSource>(
@@ -6383,6 +6382,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 }
                                 final allTransactions =
                                     _cachedAvailableTransactions;
+                                NoahSyncService.publishSoon(allTransactions);
                                 HomeWidgetService.publishSoon(
                                   allTransactions,
                                   session: _widgetSession,
@@ -6473,15 +6473,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              FloatingActionButton(
-                                key: _tourSlipKey,
-                                heroTag: 'addFromSlipFab',
-                                tooltip: T.get('scanSlip'),
-                                onPressed: _openSlipPage,
-                                child:
-                                    const Icon(Icons.document_scanner_rounded),
-                              ),
-                              const SizedBox(height: 12),
+                              if (SlipReaderService.supported) ...[
+                                FloatingActionButton(
+                                  key: _tourSlipKey,
+                                  heroTag: 'addFromSlipFab',
+                                  tooltip: T.get('scanSlip'),
+                                  onPressed: _openSlipPage,
+                                  child: const Icon(
+                                      Icons.document_scanner_rounded),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               FloatingActionButton(
                                 key: _tourAddKey,
                                 heroTag: 'addTransactionFab',

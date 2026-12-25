@@ -9,6 +9,7 @@ import '../services/account_service.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../services/guest_service.dart';
 import '../services/home_widget_service.dart';
+import '../services/noah_sync_service.dart';
 import '../main.dart' show languageNotifier;
 import '../services/onboarding_service.dart';
 import '../services/payment_chart_data.dart';
@@ -72,6 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
         // Nobody's data is open: the home-screen widget must not show any
         // (it may still hold figures from before, say after a crash).
         unawaited(HomeWidgetService.clear());
+        unawaited(NoahSyncService.clear());
       }
       final Widget destination;
       if (_resumeOnboarding) {
