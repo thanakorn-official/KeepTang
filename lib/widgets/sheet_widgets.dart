@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../utils/app_tokens.dart';
 import 'scramble_text.dart';
 
 /// Title block shared by every bottom sheet: a tinted icon badge, a title and
@@ -25,7 +27,7 @@ class SheetHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final tint = color ?? scheme.primary;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Row(
         children: [
           Container(
@@ -33,28 +35,32 @@ class SheetHeader extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: tint.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: AppRadius.circularSm,
             ),
             child: Icon(icon, color: tint),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ScrambleText(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ScrambleText(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
                     style: Theme.of(context)
                         .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                if (subtitle != null)
-                  Text(subtitle!,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
               ],
             ),
           ),
@@ -86,47 +92,65 @@ class SheetChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final tint = color ?? scheme.primary;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: scheme.surfaceContainerHighest.withValues(alpha: .55),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.circularMd,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: .15),
-                    shape: BoxShape.circle,
+          borderRadius: AppRadius.circularMd,
+          splashColor: tint.withValues(alpha: .16),
+          highlightColor: tint.withValues(alpha: .08),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSizes.minTap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: .15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: tint),
                   ),
-                  child: Icon(icon, color: tint),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ScrambleText(title,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                      if (subtitle != null)
-                        Text(subtitle!,
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                color: scheme.onSurfaceVariant)),
-                    ],
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ScrambleText(
+                          title,
+                          style: textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (subtitle != null)
+                          Text(
+                            subtitle!,
+                            style: textTheme.bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant),
-              ],
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -147,7 +171,11 @@ class SheetBody extends StatelessWidget {
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
-          20, 4, 20, 16 + media.viewInsets.bottom + media.viewPadding.bottom),
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.lg + media.viewInsets.bottom + media.viewPadding.bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

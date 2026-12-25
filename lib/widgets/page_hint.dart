@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+
 /// A page's one hint: a single short line right under its heading. Every
 /// page keeps its help in this one spot instead of scattering it about.
 class PageHint extends StatelessWidget {
@@ -7,7 +9,7 @@ class PageHint extends StatelessWidget {
     this.text, {
     super.key,
     this.icon = Icons.lightbulb_outline_rounded,
-    this.padding = const EdgeInsets.only(bottom: 12),
+    this.padding = const EdgeInsets.only(bottom: AppSpacing.md),
   });
 
   final String text;
@@ -21,15 +23,17 @@ class PageHint extends StatelessWidget {
       padding: padding,
       child: Row(children: [
         Icon(icon, size: 17, color: scheme.primary),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: Text(text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 14,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
-                  color: scheme.onSurfaceVariant)),
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
         ),
       ]),
     );
@@ -43,7 +47,7 @@ class SectionTitle extends StatelessWidget {
     this.title, {
     super.key,
     this.trailing,
-    this.padding = const EdgeInsets.fromLTRB(2, 16, 2, 10),
+    this.padding = const EdgeInsets.fromLTRB(2, AppSpacing.lg, 2, 10),
   });
 
   final String title;
@@ -57,20 +61,21 @@ class SectionTitle extends StatelessWidget {
       padding: padding,
       child: Row(children: [
         Container(
-          width: 4,
+          width: AppSpacing.xs,
           height: 18,
           decoration: BoxDecoration(
             color: scheme.primary,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
-          child: Text(title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.title(scheme.onSurface, fontSize: 16),
+          ),
         ),
         if (trailing != null) trailing!,
       ]),

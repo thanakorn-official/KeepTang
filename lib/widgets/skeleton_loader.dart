@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+
 /// A single pulse drives every placeholder in a loading section.
 class SkeletonPulse extends StatefulWidget {
   const SkeletonPulse({super.key, required this.child});
@@ -14,14 +16,14 @@ class _SkeletonPulseState extends State<SkeletonPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
+    duration: AppMotion.long * 2,
+  );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // "Remove animations" in system settings: a still placeholder.
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
+    if (AppMotion.reduced(context)) {
       _controller
         ..stop()
         ..value = 1;
@@ -37,17 +39,22 @@ class _SkeletonPulseState extends State<SkeletonPulse>
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: _controller,
-          child: widget.child,
-          builder: (context, child) => Opacity(
-            opacity: 0.55 +
-                0.45 * Curves.easeInOutCubic.transform(_controller.value),
-            child: child,
-          ),
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) {
+      return ExcludeSemantics(child: widget.child);
+    }
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) => Opacity(
+          opacity: 0.55 +
+              0.45 * AppMotion.emphasized.transform(_controller.value),
+          child: child,
         ),
-      );
+      ),
+    );
+  }
 }
 
 class SkeletonBlock extends StatelessWidget {
@@ -55,7 +62,7 @@ class SkeletonBlock extends StatelessWidget {
     super.key,
     this.width,
     required this.height,
-    this.radius = 8,
+    this.radius = AppRadius.sm,
   });
 
   final double? width;
@@ -80,30 +87,31 @@ class SkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           const SkeletonBlock(width: 150, height: 20),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpacing.lg),
           for (var index = 0; index < itemCount; index++)
             const Card(
-              margin: EdgeInsets.only(bottom: 12),
+              margin: EdgeInsets.only(bottom: AppSpacing.md),
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.circularLg),
               child: Padding(
-                padding: EdgeInsets.all(14),
+                padding: EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   children: [
-                    SkeletonBlock(width: 42, height: 42, radius: 21),
-                    SizedBox(width: 12),
+                    SkeletonBlock(width: 42, height: 42, radius: AppRadius.lg),
+                    SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           SkeletonBlock(width: 150, height: 15),
-                          SizedBox(height: 8),
+                          SizedBox(height: AppSpacing.sm),
                           SkeletonBlock(width: 95, height: 11),
                         ],
                       ),
                     ),
-                    SizedBox(width: 12),
+                    SizedBox(width: AppSpacing.md),
                     SkeletonBlock(width: 40, height: 14),
                   ],
                 ),
