@@ -98,6 +98,21 @@
 
 ตัวอ่านปรับจูนกับสลิปชุดเดียวกับที่ใช้วัด สลิปที่แอปไม่เคยเห็นอาจแม่นน้อยกว่านี้
 
+## การพัฒนาและระบบ Design / Motion Tokens
+
+ค่ากลางด้านดีไซน์และแอนิเมชันอยู่ใน `lib/utils/app_tokens.dart` และผูกเข้ากับ `lib/utils/app_theme.dart`:
+- `AppSpacing`, `AppRadius`, `AppElevation`, `AppShadows`, `AppTypography` และ `AppSizes.minTap` (`48dp`)
+- `AppMotion` (`short`, `medium`, `long`, `stagger`, curves และ `AppMotion.duration(context, d)` ที่เคารพ `MediaQuery.disableAnimationsOf(context)`)
+- ใช้ `SharedAxisPageTransitionsBuilder` ผ่าน `PageTransitionsTheme` เพื่อการเปลี่ยนหน้าสม่ำเสมอทั้งแอป
+
+คำสั่งสำหรับพัฒนาและตรวจสอบ:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
 ## คำถามที่พบบ่อย
 
 **ต้องสมัครก่อนไหม**

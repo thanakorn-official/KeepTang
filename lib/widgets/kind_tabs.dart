@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
 import 'scramble_text.dart';
 
@@ -29,42 +30,60 @@ class KindTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final animDuration = AppMotion.duration(context, AppMotion.medium);
+
     Widget tab(TxKind k, IconData icon, String key) {
       final selected = kind == k;
       final c = kindColor(k);
+      final foreground = selected ? Colors.white : scheme.onSurfaceVariant;
       return Expanded(
         child: Semantics(
           button: true,
           selected: selected,
           child: GestureDetector(
             key: ValueKey('kind-${k.name}'),
-            onTap: onChanged == null ? null : () => onChanged!(k),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: selected ? c : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon,
-                      size: 18,
-                      color: selected ? Colors.white : scheme.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: ScrambleText(T.get(key),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            behavior: HitTestBehavior.opaque,
+            onTap: onChanged == null
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onChanged!(k);
+                  },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSizes.minTap),
+              child: AnimatedContainer(
+                duration: animDuration,
+                curve: AppMotion.standard,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? c : Colors.transparent,
+                  borderRadius: AppRadius.circularSm,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 18, color: foreground),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: AnimatedDefaultTextStyle(
+                        duration: animDuration,
+                        curve: AppMotion.standard,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color:
-                              selected ? Colors.white : scheme.onSurfaceVariant,
-                        )),
-                  ),
-                ],
+                          color: foreground,
+                        ),
+                        child: ScrambleText(
+                          T.get(key),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -73,10 +92,10 @@ class KindTabs extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.circularMd,
       ),
       child: Row(children: [
         tab(TxKind.expense, Icons.arrow_upward_rounded, 'expense'),
@@ -218,10 +237,10 @@ class _KindSwipeState extends State<KindSwipe> {
           return false;
         },
         child: AnimatedContainer(
-          duration: _dragging || MediaQuery.disableAnimationsOf(context)
+          duration: _dragging
               ? Duration.zero
-              : const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
+              : AppMotion.duration(context, AppMotion.medium),
+          curve: AppMotion.standard,
           transform: Matrix4.translationValues(_dx, 0, 0),
           child: widget.child,
         ),

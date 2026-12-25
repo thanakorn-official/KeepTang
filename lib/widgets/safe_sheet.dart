@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+
 /// [showModalBottomSheet] that keeps its content clear of the system
 /// navigation bar (three-button or gesture bar).
 ///
@@ -18,6 +20,7 @@ Future<T?> showSafeSheet<T>({
   bool enableDrag = true,
   ShapeBorder? shape,
 }) {
+  final reduceMotion = AppMotion.reduced(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
@@ -26,6 +29,13 @@ Future<T?> showSafeSheet<T>({
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     shape: shape,
+    sheetAnimationStyle: reduceMotion
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: AppMotion.medium,
+            reverseDuration: AppMotion.short,
+            curve: AppMotion.emphasized,
+          ),
     builder: (sheetContext) => SafeArea(
       top: false,
       child: Builder(builder: builder),
