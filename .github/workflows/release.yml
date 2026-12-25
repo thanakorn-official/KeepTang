@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Check out (with tags, for the version number)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -188,7 +188,7 @@ jobs:
       FLUTTER_VERSION: "3.47.8"
       VERSION: ${{ needs.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check for the update key
         id: key
