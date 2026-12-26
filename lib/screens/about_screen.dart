@@ -213,6 +213,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     context: context,
                     applicationName: T.get('appTitle'),
                     applicationVersion: _versionLabel,
+                    applicationLegalese: T.get('aboutCopyright'),
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(12),
                       child: AppLogo(size: 56),
@@ -223,7 +224,8 @@ class _AboutScreenState extends State<AboutScreen> {
             ),
             const SizedBox(height: 24),
             Center(
-              child: Text('© ${DateTime.now().year} KeepTang',
+              child: Text(T.get('aboutCopyright'),
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: scheme.onSurfaceVariant)),
             ),

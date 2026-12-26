@@ -638,6 +638,8 @@ class T {
       'aboutCheckUpdate': 'ตรวจหาอัปเดต',
       'aboutMadeWith': 'สร้างด้วย Flutter และ Firebase',
       'aboutLicenses': 'สัญญาอนุญาตโอเพนซอร์ส',
+      'aboutCopyright':
+          '© 2026 Thanakorn Ruenayu\nออกแบบและพัฒนาโดย github.com/thanakorn-official',
       'updateAvailableTitle': 'มีเวอร์ชันใหม่ {v}',
       'updateCurrent': 'เวอร์ชันที่ใช้อยู่ {v}',
       'updateWhatsNew': 'มีอะไรใหม่',
@@ -1515,6 +1517,8 @@ class T {
       'aboutCheckUpdate': 'Check for updates',
       'aboutMadeWith': 'Built with Flutter and Firebase',
       'aboutLicenses': 'Open-source licences',
+      'aboutCopyright':
+          '© 2026 Thanakorn Ruenayu\nDesigned and built by github.com/thanakorn-official',
       'updateAvailableTitle': 'Version {v} is here',
       'updateCurrent': 'You have {v}',
       'updateWhatsNew': 'What\'s new',
