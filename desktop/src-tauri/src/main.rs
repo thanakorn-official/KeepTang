@@ -8,6 +8,7 @@
 mod noah;
 
 use noah_kit::selfupdate::{self, After, SelfUpdate};
+use noah_kit::window;
 use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 /// Whether the window may go to `url`: only the app itself.
@@ -31,13 +32,15 @@ fn main() {
         .manage(SelfUpdate::default())
         .invoke_handler(tauri::generate_handler![noah::send_to_noah])
         .setup(|app| {
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("KeepTang")
-                .inner_size(480.0, 860.0)
-                .min_inner_size(380.0, 560.0)
-                .center()
-                .on_navigation(is_ours)
-                .build()?;
+            window::open(|| {
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+                    .title("KeepTang")
+                    .inner_size(480.0, 860.0)
+                    .min_inner_size(380.0, 560.0)
+                    .center()
+                    .on_navigation(is_ours)
+                    .build()
+            })?;
             selfupdate::watch(app.handle(), |_| true);
             Ok(())
         })
