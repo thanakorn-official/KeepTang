@@ -120,4 +120,4 @@ No. KeepTang is free, with no ads and no in-app purchases.
 
 ---
 
-Made by [thanakorn-official](https://github.com/thanakorn-official)
+Made by [thanakorn-official](https://github.com/thanakorn-official). © 2026 Thanakorn Ruenayu. The code is under the [MIT](LICENSE) license: use it as you like, and keep the name of its author. The names and logos of the banks belong to the banks.
