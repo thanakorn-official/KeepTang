@@ -1,4 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+
+import 'app_tokens.dart';
 
 class AppThemes {
   /// Accent colours offered in settings. Index 0 is the original blue.
@@ -112,11 +115,31 @@ class AppThemes {
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffold,
 
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+          ),
+          TargetPlatform.iOS: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+          ),
+          TargetPlatform.windows: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+          ),
+          TargetPlatform.macOS: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+          ),
+          TargetPlatform.linux: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+          ),
+        },
+      ),
+
       // ใช้ฟอนต์ระบบที่ Flutter เลือกให้
       // เพื่อรองรับ fallback ของภาษาไทยบนแต่ละแพลตฟอร์ม
-      textTheme: baseTextTheme.apply(
-        bodyColor: scheme.onSurface,
-        displayColor: scheme.onSurface,
+      textTheme: AppTypography.applyThaiMetrics(
+        baseTextTheme,
+        color: scheme.onSurface,
       ),
 
       appBarTheme: AppBarTheme(
@@ -124,36 +147,36 @@ class AppThemes {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
+        elevation: AppElevation.none,
+        scrolledUnderElevation: AppElevation.none,
         centerTitle: true,
-        titleTextStyle: TextStyle(
-          color: scheme.onSurface,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
+        titleTextStyle: AppTypography.title(scheme.onSurface),
       ),
 
       cardTheme: CardThemeData(
         color: card,
         // Light cards float on a soft blue-grey shadow; dark cards are
         // separated by their hairline border instead.
-        elevation: scheme.brightness == Brightness.light ? 2 : 0,
-        shadowColor: const Color(0x1F2A3A6B),
+        elevation: AppElevation.card(scheme.brightness),
+        shadowColor: AppShadows.cardShadowColor,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: border.withValues(alpha: .7), width: 0.8),
+          borderRadius: AppRadius.circularLg,
+          side: BorderSide(
+            color: border.withValues(alpha: .7),
+            width: AppElevation.hairlineWidth,
+          ),
         ),
       ),
 
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.circularSm),
         side: BorderSide(color: border),
         // A labelStyle here replaces Material's default one, colour included;
         // without a colour the labels came out white on light chips.
         labelStyle: TextStyle(
           fontWeight: FontWeight.w600,
+          height: 1.35,
           color: WidgetStateColor.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
               return scheme.onSurface.withValues(alpha: .38);
@@ -172,75 +195,78 @@ class AppThemes {
             states.contains(WidgetState.selected) ? scheme.primary : null),
       ),
 
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: AppSizes.minTapSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          minimumSize: AppSizes.minTapSize,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.circularSm,
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, height: 1.35),
         ),
       ),
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          minimumSize: AppSizes.minButtonSize,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.circularMd,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, height: 1.35),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
+          minimumSize: AppSizes.minButtonSize,
           side: BorderSide(color: border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.circularMd,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, height: 1.35),
         ),
       ),
 
       listTileTheme: ListTileThemeData(
         iconColor: scheme.primary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+        minVerticalPadding: AppSpacing.md,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.circularSm,
         ),
       ),
 
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: inputFill,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+        contentPadding: AppSpacing.inputPadding,
+        border: const OutlineInputBorder(
+          borderRadius: AppRadius.circularMd,
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.circularMd,
           borderSide: BorderSide(color: border.withValues(alpha: .8)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.circularMd,
           borderSide: BorderSide(
             color: scheme.primary,
-            width: 1.6,
+            width: AppElevation.focusedBorderWidth,
           ),
         ),
       ),
 
       dialogTheme: DialogThemeData(
         backgroundColor: dialog,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.circularDialog,
         ),
-        titleTextStyle: TextStyle(
-          color: scheme.onSurface,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
+        titleTextStyle: AppTypography.title(scheme.onSurface),
       ),
 
       // Every modal bottom sheet shares one look: soft rounded top, a
@@ -251,15 +277,15 @@ class AppThemes {
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: dialog,
         modalBarrierColor: Colors.black.withValues(alpha: 0.42),
-        elevation: 0,
-        modalElevation: 0,
+        elevation: AppElevation.none,
+        modalElevation: AppElevation.none,
         showDragHandle: true,
         dragHandleColor: scheme.outlineVariant,
-        dragHandleSize: const Size(44, 5),
+        dragHandleSize: AppSizes.dragHandleSize,
         clipBehavior: Clip.antiAlias,
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: AppSizes.sheetMaxWidth),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: AppRadius.sheetTop,
         ),
       ),
 
@@ -269,20 +295,21 @@ class AppThemes {
         contentTextStyle: TextStyle(
           color: scheme.onInverseSurface,
           fontSize: 14,
+          height: 1.4,
         ),
         actionTextColor: scheme.inversePrimary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.circularSm,
         ),
       ),
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: fabBg,
         foregroundColor: fabFg,
-        elevation: 4,
-        highlightElevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+        elevation: AppElevation.fab,
+        highlightElevation: AppElevation.fabHighlight,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.circularFab,
         ),
       ),
 

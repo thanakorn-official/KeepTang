@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+import 'motion.dart';
+
 enum StateKind { empty, error, success }
 
 /// The one way a page says "nothing here yet", "that did not work" or
@@ -32,6 +35,7 @@ class StateMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final tint = switch (kind) {
       StateKind.empty => scheme.primary,
       StateKind.error => scheme.error,
@@ -47,43 +51,79 @@ class StateMessage extends StatelessWidget {
     return Semantics(
       liveRegion: kind != StateKind.empty,
       child: Padding(
-        padding:
-            EdgeInsets.symmetric(horizontal: 32, vertical: compact ? 20 : 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: circle,
-              height: circle,
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: .12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(glyph, size: circle * .46, color: tint),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: compact ? AppSpacing.lg : AppSpacing.xxl,
+        ),
+        child: FadeSwitcher(
+          child: KeyedSubtree(
+            key: ValueKey('${kind.name}:$title:${message ?? ''}'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                StaggeredEntrance(
+                  index: 0,
+                  child: Container(
+                    width: circle,
+                    height: circle,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: .12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(glyph, size: circle * .46, color: tint),
+                  ),
+                ),
+                SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
+                StaggeredEntrance(
+                  index: 1,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleMedium?.copyWith(
+                          fontSize: compact ? 16 : 18,
+                          fontWeight: FontWeight.w800,
+                        ) ??
+                        TextStyle(
+                          fontSize: compact ? 16 : 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                ),
+                if (message != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  StaggeredEntrance(
+                    index: 2,
+                    child: Text(
+                      message!,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ) ??
+                          TextStyle(
+                            fontSize: 14,
+                            height: 1.42,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  StaggeredEntrance(
+                    index: 3,
+                    child: FilledButton.tonalIcon(
+                      onPressed: onAction,
+                      style: FilledButton.styleFrom(
+                        minimumSize: AppSizes.minButtonSize,
+                      ),
+                      icon: Icon(actionIcon ?? Icons.refresh_rounded),
+                      label: Text(actionLabel!),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            SizedBox(height: compact ? 12 : 16),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: compact ? 16 : 18, fontWeight: FontWeight.w800)),
-            if (message != null) ...[
-              const SizedBox(height: 6),
-              Text(message!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 14,
-                      height: 1.35,
-                      color: scheme.onSurfaceVariant)),
-            ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.tonalIcon(
-                onPressed: onAction,
-                icon: Icon(actionIcon ?? Icons.refresh_rounded),
-                label: Text(actionLabel!),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

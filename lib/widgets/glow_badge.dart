@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+
 /// A round soft glow in the accent colour behind [child]; the hero of the
 /// start-up pages.
 class GlowBadge extends StatelessWidget {
@@ -63,13 +65,14 @@ class RiseIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true) return child;
-    final total = const Duration(milliseconds: 460) + delay;
-    final start = delay.inMilliseconds / total.inMilliseconds;
+    if (AppMotion.reduced(context)) return child;
+    final total = AppMotion.long + delay;
+    final start =
+        total == Duration.zero ? 0.0 : delay.inMilliseconds / total.inMilliseconds;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: total,
-      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+      curve: Interval(start, 1, curve: AppMotion.standard),
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(

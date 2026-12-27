@@ -100,6 +100,21 @@ Measured with the app's own reader on sample slips with known answers:
 
 The reader was tuned on these same slips, so slips it has never seen may be read less accurately.
 
+## Development & Design System
+
+Shared design and motion tokens live in `lib/utils/app_tokens.dart` and are wired into `lib/utils/app_theme.dart`:
+- `AppSpacing`, `AppRadius`, `AppElevation`, `AppShadows`, `AppTypography`, and `AppSizes.minTap` (`48dp`).
+- `AppMotion` (`short`, `medium`, `long`, `stagger`, curves, and `AppMotion.duration(context, d)` respecting `MediaQuery.disableAnimationsOf(context)`).
+- Consistent `SharedAxisPageTransitionsBuilder` page transitions via `PageTransitionsTheme`.
+
+Run locally with:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
 ## Questions
 
 **Do I need an account?**

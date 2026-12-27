@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'pattern_background.dart';
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
 import 'scramble_text.dart';
 
@@ -40,23 +41,30 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..forward();
+    duration: AppMotion.long * 3,
+  );
   late final AnimationController _loop = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  )..repeat();
+    duration: AppMotion.long * 4,
+  );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) == true) {
-      _enter.value = 1;
+    if (AppMotion.reduced(context)) {
+      _enter
+        ..stop()
+        ..value = 1;
       _loop
         ..stop()
         ..value = 0;
-    } else if (!_loop.isAnimating) {
-      _loop.repeat();
+    } else {
+      if (!_enter.isAnimating && _enter.value < 1) {
+        _enter.forward();
+      }
+      if (!_loop.isAnimating) {
+        _loop.repeat();
+      }
     }
   }
 
@@ -71,12 +79,13 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   /// changes: every placeholder sits exactly where the real page puts it,
   /// so nothing moves when the data arrives.
   Widget _section(int i, Widget child, {int n = 5}) {
+    if (AppMotion.reduced(context)) return child;
     final start = i / (n + 2);
     return FadeTransition(
       opacity: CurvedAnimation(
         parent: _enter,
         curve: Interval(start, math.min(1, start + .4),
-            curve: Curves.easeOutCubic),
+            curve: AppMotion.standard),
       ),
       child: child,
     );
@@ -85,51 +94,56 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final reduced = AppMotion.reduced(context);
     final sheen = Theme.of(context).brightness == Brightness.dark
         ? Colors.white.withValues(alpha: .16)
         : Colors.white.withValues(alpha: .75);
+    final body = SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _section(0, _profile(scheme)),
+          _section(1, _overview(scheme, reduced)),
+          _section(2, _historyHeader(scheme)),
+          _section(3, _list(scheme)),
+        ],
+      ),
+    );
     return Semantics(
       label: T.get('loading'),
       child: ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: _loop,
-          builder: (context, child) => ShaderMask(
-            blendMode: BlendMode.srcATop,
-            shaderCallback: (rect) {
-              final t = _loop.value * 2.4 - .7;
-              return LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Colors.transparent, sheen, Colors.transparent],
-                stops: [
-                  (t - .18).clamp(0.0, 1.0),
-                  t.clamp(0.0, 1.0),
-                  (t + .18).clamp(0.0, 1.0),
-                ],
-              ).createShader(rect);
-            },
-            child: child,
-          ),
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _section(0, _profile(scheme)),
-                _section(1, _overview(scheme)),
-                _section(2, _historyHeader(scheme)),
-                _section(3, _list(scheme)),
-              ],
-            ),
-          ),
-        ),
+        child: reduced
+            ? body
+            : AnimatedBuilder(
+                animation: _loop,
+                builder: (context, child) => ShaderMask(
+                  blendMode: BlendMode.srcATop,
+                  shaderCallback: (rect) {
+                    final t = _loop.value * 2.4 - .7;
+                    return LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Colors.transparent, sheen, Colors.transparent],
+                      stops: [
+                        (t - .18).clamp(0.0, 1.0),
+                        t.clamp(0.0, 1.0),
+                        (t + .18).clamp(0.0, 1.0),
+                      ],
+                    ).createShader(rect);
+                  },
+                  child: child,
+                ),
+                child: body,
+              ),
       ),
     );
   }
 
   /// [text] laid out but invisible, with a placeholder bar over it: the bar
   /// takes exactly the room the real text will.
-  Widget _ghost(Widget text, {Color? color, double radius = 6}) => Stack(
+  Widget _ghost(Widget text, {Color? color, double radius = AppSpacing.sm}) =>
+      Stack(
         children: [
           Opacity(opacity: 0, child: text),
           Positioned.fill(
@@ -147,11 +161,13 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   /// The balance card exactly as the main page draws it (all accounts,
   /// the app's accent); only the amount is a placeholder.
   Widget _profile(ColorScheme scheme) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.lg, AppSpacing.md, AppSpacing.lg),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: AppRadius.circularXl,
             gradient: LinearGradient(
               colors: [scheme.primary, scheme.secondary],
               begin: Alignment.topLeft,
@@ -173,7 +189,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                 child:
                     const Icon(Icons.account_balance_wallet_rounded, size: 24),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,7 +200,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                             color: Colors.white,
                             fontSize: 15,
                             fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(T.get('currentBalance'),
                         style: TextStyle(
                             color: Colors.white.withValues(alpha: .8),
@@ -201,11 +217,11 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Material(
                 color: scheme.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppRadius.circularMd,
                   side: BorderSide(
                       color: scheme.outlineVariant.withValues(alpha: .8)),
                 ),
@@ -232,10 +248,11 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
           ColorScheme scheme, String title, Color color, IconData icon) =>
       Expanded(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.md),
           decoration: BoxDecoration(
             color: color.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadius.circularLg,
             border: Border.all(color: color.withValues(alpha: .22)),
           ),
           child: Row(
@@ -245,11 +262,11 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                 height: 36,
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.circularSm,
                 ),
                 child: Icon(icon, size: 20, color: color),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,31 +292,37 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
 
   /// Chart (220 + 16), the totals caption and the two total tiles, then
   /// the divider: the real page's overview, measure for measure.
-  Widget _overview(ColorScheme scheme) => Column(
+  Widget _overview(ColorScheme scheme, bool reduced) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
           Center(
             child: SizedBox.square(
               dimension: 220,
               child: widget.chart ??
-                  AnimatedBuilder(
-                    animation: _loop,
-                    builder: (context, _) => CustomPaint(
-                      size: const Size.square(220),
-                      painter: _RingPainter(
-                          _loop.value, scheme.surfaceContainerHighest),
-                    ),
-                  ),
+                  (reduced
+                      ? CustomPaint(
+                          size: const Size.square(220),
+                          painter:
+                              _RingPainter(0.0, scheme.surfaceContainerHighest),
+                        )
+                      : AnimatedBuilder(
+                          animation: _loop,
+                          builder: (context, _) => CustomPaint(
+                            size: const Size.square(220),
+                            painter: _RingPainter(
+                                _loop.value, scheme.surfaceContainerHighest),
+                          ),
+                        )),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: _ghost(const Text('00000000000',
                       style: TextStyle(
                           fontSize: 12, fontWeight: FontWeight.w600))),
@@ -308,7 +331,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                   children: [
                     _summaryTile(scheme, T.get('totalIncome'),
                         const Color(0xFF1FA463), Icons.south_west_rounded),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     _summaryTile(scheme, T.get('totalExpense'),
                         const Color(0xFFE5484D), Icons.north_east_rounded),
                   ],
@@ -316,7 +339,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
               ],
             ),
           ),
-          const Divider(height: 24),
+          const Divider(height: AppSpacing.xl),
         ],
       );
 
@@ -324,16 +347,17 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   Widget _historyHeader(ColorScheme scheme) {
     final chipColor = scheme.surfaceContainerHighest.withValues(alpha: 0.5);
     Widget dropdown(IconData icon, String label) => Container(
-          margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          margin: const EdgeInsets.only(right: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md, vertical: AppSpacing.xs),
           decoration: BoxDecoration(
             color: chipColor,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadius.circularLg,
             border: Border.all(color: Colors.transparent),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(label,
                 style:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -345,29 +369,30 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Text(T.get('history'),
               style:
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Row(children: [
             dropdown(Icons.date_range_rounded, T.get('monthly')),
             dropdown(Icons.sort_rounded, T.get('newest')),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: 9),
               decoration: BoxDecoration(
                 color: chipColor,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: AppRadius.circularLg,
                 border: Border.all(color: Colors.transparent),
               ),
               child: Row(children: [
                 const Icon(Icons.tune_rounded, size: 16),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Text(T.get('filters'),
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.bold)),
@@ -377,26 +402,26 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
             ),
           ]),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: AppSizes.minTap,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.circularMd,
               border: Border.all(color: scheme.outlineVariant),
             ),
             child: Row(children: [
               Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Text(T.get('search'),
                   style: TextStyle(color: scheme.onSurfaceVariant)),
             ]),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
       ],
     );
   }
@@ -407,33 +432,34 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding:
-                const EdgeInsets.only(left: 22, right: 16, top: 18, bottom: 6),
+            padding: const EdgeInsets.only(
+                left: 22, right: AppSpacing.lg, top: 18, bottom: 6),
             child: Row(children: [
               Container(
-                width: 4,
-                height: 16,
+                width: AppSpacing.xs,
+                height: AppSpacing.lg,
                 decoration: BoxDecoration(
                     color: scheme.primary,
                     borderRadius: BorderRadius.circular(2)),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               _ghost(const Text('00000000000',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
             ]),
           ),
           for (var i = 0; i < 6; i++)
             Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+              margin: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg, vertical: 5),
+              shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.circularLg),
               child: ListTile(
                 contentPadding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
                 leading: Container(
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: AppRadius.circularMd,
                     color: scheme.surfaceContainerHighest,
                   ),
                 ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../main.dart' show languageNotifier;
+import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
 
 /// The language switch as an icon button. The change is animated by the
@@ -16,27 +18,44 @@ class PreferenceButtons extends StatelessWidget {
       children: [
         ValueListenableBuilder<String>(
           valueListenable: languageNotifier,
-          builder: (context, lang, _) => Tooltip(
-            message: T.get('language'),
-            child: InkResponse(
-              radius: 24,
-              onTap: () => languageNotifier.value = lang == 'th' ? 'en' : 'th',
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(Icons.translate_rounded, size: 26),
-                    Positioned(
-                      right: -10,
-                      bottom: -6,
-                      child: Text(
-                        lang == 'th' ? 'TH' : 'EN',
-                        style: const TextStyle(
-                            fontSize: 10, fontWeight: FontWeight.w800),
+          builder: (context, lang, _) => Semantics(
+            button: true,
+            label: T.get('language'),
+            child: Tooltip(
+              message: T.get('language'),
+              child: InkResponse(
+                radius: AppSizes.minTap / 2,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  languageNotifier.value = lang == 'th' ? 'en' : 'th';
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSizes.minTap,
+                    minHeight: AppSizes.minTap,
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.translate_rounded, size: 26),
+                          Positioned(
+                            right: -10,
+                            bottom: -6,
+                            child: Text(
+                              lang == 'th' ? 'TH' : 'EN',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

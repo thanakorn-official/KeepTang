@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../utils/app_tokens.dart';
 
 /// A little preview card for choosing the light or dark theme.
 class ThemeModeTile extends StatelessWidget {
@@ -26,56 +29,63 @@ class ThemeModeTile extends StatelessWidget {
       selected: selected,
       label: label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-          child: Column(children: [
-            Container(
-              height: 64,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.circularMd,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTap),
+          child: AnimatedContainer(
+            duration: AppMotion.duration(context, AppMotion.short),
+            curve: AppMotion.standard,
+            padding: const EdgeInsets.all(AppSpacing.sm + 2),
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.circularMd,
+              border: Border.all(
+                color: selected ? scheme.primary : scheme.outlineVariant,
+                width: selected ? 2.5 : AppElevation.hairlineWidth,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                      width: 34,
-                      height: 6,
-                      decoration: BoxDecoration(
-                          color: ink.withValues(alpha: .7),
-                          borderRadius: BorderRadius.circular(3))),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                          color: card, borderRadius: BorderRadius.circular(6)),
+            ),
+            child: Column(children: [
+              Container(
+                height: 64,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: AppRadius.circularSm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                        width: 34,
+                        height: 6,
+                        decoration: BoxDecoration(
+                            color: ink.withValues(alpha: .7),
+                            borderRadius: BorderRadius.circular(3))),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                            color: card, borderRadius: BorderRadius.circular(6)),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                  size: 16, color: selected ? scheme.primary : null),
-              const SizedBox(width: 6),
-              Text(label,
-                  style: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.w800 : FontWeight.w600)),
+              const SizedBox(height: AppSpacing.sm),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                    size: 16, color: selected ? scheme.primary : null),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600)),
+              ]),
             ]),
-          ]),
+          ),
         ),
       ),
     );

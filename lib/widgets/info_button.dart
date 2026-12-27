@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
 
 /// A small round "i": the explanation a screen does not need to show
@@ -16,17 +18,26 @@ class InfoButton extends StatelessWidget {
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.circularDialog,
+          ),
           icon: Icon(Icons.info_rounded,
               size: 30, color: Theme.of(ctx).colorScheme.primary),
           title: title == null ? null : Text(title),
-          content: Text(text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, height: 1.4)),
+          content: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(ctx).textTheme.bodyLarge?.copyWith(height: 1.45),
+          ),
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(T.get('tourDone'))),
+              style: FilledButton.styleFrom(
+                minimumSize: AppSizes.minButtonSize,
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(T.get('tourDone')),
+            ),
           ],
         ),
       );
@@ -36,8 +47,14 @@ class InfoButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
       tooltip: T.get('moreInfo'),
-      visualDensity: VisualDensity.compact,
-      onPressed: () => show(context, text, title: title),
+      constraints: const BoxConstraints(
+        minWidth: AppSizes.minTap,
+        minHeight: AppSizes.minTap,
+      ),
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        show(context, text, title: title);
+      },
       icon: Icon(Icons.info_outline_rounded, size: size, color: scheme.primary),
     );
   }
