@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The app logo: assets/LogoStone.png (the stone head on its own stone-grey
-/// plate), the same picture as the launcher icon, with rounded corners.
+/// The app logo: assets/LogoStone.png (the wallet on its own green plate), the same picture as the launcher icon, with rounded corners.
 class AppLogo extends StatelessWidget {
   static const assetName = 'assets/LogoStone.png';
 

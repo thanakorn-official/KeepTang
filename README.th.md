@@ -133,4 +133,4 @@ K PLUS, MAKE by KBank, Krungthai NEXT, เป๋าตัง, TrueMoney, Rabbit 
 
 ---
 
-พัฒนาโดย [thanakorn-official](https://github.com/thanakorn-official)
+© 2026 Thanakorn Ruenayu ([@thanakorn-official](https://github.com/thanakorn-official)) โค้ดใช้สัญญาอนุญาต [MIT](LICENSE) ซึ่งให้นำไปใช้ต่อได้ แต่ต้องคงชื่อผู้สร้างไว้ ชื่อและโลโก้ธนาคารเป็นของธนาคารแต่ละแห่ง
