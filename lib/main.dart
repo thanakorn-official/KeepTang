@@ -14,6 +14,7 @@ import 'screens/splash_screen.dart';
 import 'services/home_widget_service.dart';
 import 'services/noah_sync_service.dart';
 import 'utils/app_theme.dart';
+import 'widgets/focus_frame.dart';
 import 'widgets/theme_transition.dart';
 
 final ValueNotifier<String> themeNotifier = ValueNotifier<String>('light');
@@ -116,7 +117,8 @@ class KeepTangApp extends StatelessWidget {
                         GlobalWidgetsLocalizations.delegate,
                         GlobalCupertinoLocalizations.delegate,
                       ],
-                      builder: (context, child) => ThemeTransition.wrap(child),
+                      builder: (context, child) => ThemeTransition.wrap(
+                          FocusFrame(child: child ?? const SizedBox.shrink())),
                       theme: AppThemes.getTheme(currentThemeKey, accent),
                       home: const SplashScreen(),
                     ));

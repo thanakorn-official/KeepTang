@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/readable.dart';
+
 /// A payment account drawn like a bank card: the account's colour as a
 /// gradient, a chip, the name and icon on top and the balance at the bottom.
 class AccountCreditCard extends StatelessWidget {
@@ -47,12 +49,23 @@ class AccountCreditCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Any colour can be picked for an account; the card takes it dark enough
+    // for its white text.
+    final color = Readable.underWhite(this.color);
     final to = shade(color);
+    // Larger system text needs a taller card, or the balance is cut off.
+    final scaler = MediaQuery.textScalerOf(context);
+    final grown = [
+      17.0,
+      11.0,
+      24.0
+    ].fold<double>(0, (sum, size) => sum + (scaler.scale(size) - size) * 1.5);
+    final large = Readable.largeText(context);
     final scheme = Theme.of(context).colorScheme;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      height: height,
+      height: height + (grown > 0 ? grown : 0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
@@ -148,9 +161,14 @@ class AccountCreditCard extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    caption,
+                                    large && footnote != null
+                                        ? '$caption · $footnote'
+                                        : caption,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: .8),
+                                      color:
+                                          Colors.white.withValues(alpha: .95),
                                       fontSize: 11,
                                     ),
                                   ),
@@ -171,14 +189,14 @@ class AccountCreditCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            if (footnote != null)
+                            if (footnote != null && !large)
                               Padding(
                                 padding:
                                     const EdgeInsets.only(left: 8, right: 6),
                                 child: Text(
                                   footnote!,
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .85),
+                                    color: Colors.white.withValues(alpha: .95),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),

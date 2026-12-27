@@ -2,6 +2,7 @@ import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 
 import 'app_tokens.dart';
+import 'readable.dart';
 
 class AppThemes {
   /// Accent colours offered in settings. Index 0 is the original blue.
@@ -17,7 +18,7 @@ class AppThemes {
   ];
 
   static ThemeData lightTheme([int accent = 0]) {
-    final primary = accents[accent.clamp(0, accents.length - 1)];
+    final primary = _fill(accents[accent.clamp(0, accents.length - 1)]);
     final secondary =
         accent == 0 ? const Color(0xFF5856D6) : _shiftHue(primary, 40);
 
@@ -26,7 +27,7 @@ class AppThemes {
       brightness: Brightness.light,
     ).copyWith(
       primary: primary,
-      onPrimary: Colors.white,
+      onPrimary: Readable.inkOn(primary),
       secondary: secondary,
       surface: Colors.white,
     );
@@ -39,7 +40,7 @@ class AppThemes {
       inputFill: const Color(0xFFEEF1F8),
       dialog: Colors.white,
       fabBg: primary,
-      fabFg: Colors.white,
+      fabFg: Readable.inkOn(primary),
     );
   }
 
@@ -55,7 +56,7 @@ class AppThemes {
       brightness: Brightness.dark,
     ).copyWith(
       primary: primary,
-      onPrimary: Colors.white,
+      onPrimary: Readable.inkOn(primary),
       secondary: secondary,
       surface: const Color(0xFF171A20),
       surfaceContainerLowest: const Color(0xFF0E1013),
@@ -74,9 +75,17 @@ class AppThemes {
       inputFill: const Color(0xFF13161B),
       dialog: const Color(0xFF1D2128),
       fabBg: primary,
-      fabFg: Colors.white,
+      fabFg: Readable.inkOn(primary),
     );
   }
+
+  /// The accent as a button's colour: a little darker where that is enough
+  /// for white text; the bright ones (orange, cyan) keep their colour and
+  /// take dark text instead.
+  static Color _fill(Color accent) =>
+      Readable.contrast(accent, Colors.white) >= 3.5
+          ? Readable.underWhite(accent)
+          : accent;
 
   static Color _shiftHue(Color c, double degrees) {
     final hsl = HSLColor.fromColor(c);

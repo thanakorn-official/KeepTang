@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../widgets/safe_sheet.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../widgets/slip_preview.dart';
 import '../services/slips/receipt_items_parser.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
+import '../utils/shown_name.dart';
 import '../utils/money.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/skeleton_loader.dart';
@@ -604,8 +606,11 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     return Semantics(
       button: true,
       selected: selected,
-      label: o.name,
-      child: GestureDetector(
+      label: shownName(o.name),
+      excludeSemantics: true,
+      onTap: _saving ? null : onTap,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
         onTap: _saving ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -630,10 +635,12 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     size: 15, color: selected ? Colors.white : o.color),
               ),
               const SizedBox(width: 8),
-              Text(o.name,
-                  style: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500)),
+              Flexible(
+                child: Text(shownName(o.name),
+                    style: TextStyle(
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500)),
+              ),
             ],
           ),
         ),
@@ -693,7 +700,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 40,
+            height: math.max(
+                44, MediaQuery.textScalerOf(context).scale(13) * 1.5 + 16),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _shortcuts.length,
@@ -702,8 +710,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 final sc = _shortcuts[i];
                 return Semantics(
                   button: true,
-                  label: sc.entry.title,
-                  child: GestureDetector(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
                     onTap: _saving ? null : () => _applyEntry(sc.entry),
                     onLongPress: () {
                       setState(() {
@@ -729,8 +737,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                             style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 6),
-                        Text(
-                            '${Money.symbol}${(sc.entry.lastAmountSatang / 100).toStringAsFixed(0)}',
+                        Text(Money.short(sc.entry.lastAmountSatang),
                             style: TextStyle(
                                 fontSize: 12, color: scheme.onSurfaceVariant)),
                       ]),
@@ -776,12 +783,11 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 if (e.category != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Text(e.category!,
+                    child: Text(shownName(e.category!),
                         style: TextStyle(
                             fontSize: 11, color: scheme.onSurfaceVariant)),
                   ),
-                Text(
-                    '${Money.symbol}${(e.lastAmountSatang / 100).toStringAsFixed(0)}',
+                Text(Money.short(e.lastAmountSatang),
                     style: const TextStyle(fontWeight: FontWeight.w800)),
               ]),
             ),
@@ -804,8 +810,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
 
     Widget price(String labelKey, int satang) => ActionChip(
           visualDensity: VisualDensity.compact,
-          label: Text(
-              '${T.get(labelKey)} ${Money.symbol}${(satang / 100).toStringAsFixed(satang % 100 == 0 ? 0 : 2)}',
+          label: Text('${T.get(labelKey)} ${Money.short(satang)}',
               style: TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w700, color: _color)),
           side: BorderSide(color: _color.withValues(alpha: .35)),
@@ -837,8 +842,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                       .get(check.verdict == PriceVerdict.high
                           ? 'priceHigh'
                           : 'priceLow')
-                      .replaceAll('{amount}',
-                          '${Money.symbol}${(check.typicalSatang / 100).toStringAsFixed(0)}'),
+                      .replaceAll('{amount}', Money.short(check.typicalSatang)),
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1036,9 +1040,12 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
             Icon(icon, size: 18, color: _color),
             const SizedBox(width: 8),
             Expanded(
-                child: Text(text,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600))),
+                // A date is no use cut short: with large text it gets smaller.
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(text,
+                        style: const TextStyle(fontWeight: FontWeight.w600)))),
           ]),
         ),
       ),

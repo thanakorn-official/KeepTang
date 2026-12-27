@@ -46,6 +46,8 @@ class PreferenceButtons extends StatelessWidget {
                             bottom: -6,
                             child: Text(
                               lang == 'th' ? 'TH' : 'EN',
+                              // Part of the icon, like the letters in it.
+                              textScaler: TextScaler.noScaling,
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,

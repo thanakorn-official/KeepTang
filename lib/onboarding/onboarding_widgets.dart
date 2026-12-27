@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../widgets/info_button.dart';
 
 import '../models/payment_account.dart';
+import '../utils/category_style.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
 import '../widgets/glow_badge.dart';
 import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
@@ -347,7 +349,7 @@ class ChoiceCard extends StatelessWidget {
                     child: Icon(
                         selected
                             ? Icons.check_circle_rounded
-                            : Icons.circle_rounded,
+                            : Icons.circle_outlined,
                         key: ValueKey(selected),
                         color: selected ? scheme.primary : scheme.outline),
                   ),
@@ -377,26 +379,6 @@ InputDecoration obDecoration(String label,
       helperMaxLines: 3,
       errorMaxLines: 3,
     );
-
-/// Brand colours for the banks/wallets the slip reader recognises.
-const _bankColors = <String, Color>{
-  'KBank': Color(0xFF138F2D),
-  'SCB': Color(0xFF4E2E7F),
-  'Krungthai': Color(0xFF1BA5E0),
-  'Bangkok Bank': Color(0xFF1E4598),
-  'Krungsri': Color(0xFFC99700),
-  'TTB': Color(0xFFEF6C00),
-  'GSB': Color(0xFFEB198D),
-  'CIMB': Color(0xFF7B1E2B),
-  'UOB': Color(0xFF0B3A82),
-  'KKP': Color(0xFF2E7D93),
-  'TrueMoney': Color(0xFFFF7A00),
-  'PromptPay': Color(0xFF1D4F91),
-  'LINE Pay': Color(0xFF06A94D),
-  'ShopeePay': Color(0xFFEE4D2D),
-  'PaoTang': Color(0xFF0E8FA3),
-  'Rabbit': Color(0xFFE5398B),
-};
 
 /// One-tap bank shortcuts offered when adding an account.
 const quickBankNames = <String>[
@@ -500,7 +482,7 @@ class BankShortcutGroups extends StatelessWidget {
   Widget _pill(BuildContext context, String name, PaymentAccountType type,
       bool isSelected) {
     final scheme = Theme.of(context).colorScheme;
-    final brand = accountColor(type, name);
+    final brand = Readable.underWhite(accountColor(type, name));
     return Semantics(
       button: true,
       selected: isSelected,
@@ -556,12 +538,12 @@ class BankShortcutGroups extends StatelessWidget {
 }
 
 Color accountColor(PaymentAccountType type, String? bank) {
-  final fromBank = bank == null ? null : _bankColors[bank];
+  final fromBank = bank == null ? null : CategoryStyle.bankColors[bank];
   if (fromBank != null) return fromBank;
   return switch (type) {
     PaymentAccountType.bank => const Color(0xFF1565C0),
     PaymentAccountType.eWallet => const Color(0xFF6A1B9A),
-    PaymentAccountType.cash => const Color(0xFF2E7D32),
+    PaymentAccountType.cash => CategoryStyle.cashColor,
   };
 }
 
@@ -605,7 +587,7 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = colorOverride ?? accountColor(type, bank);
+    final base = Readable.underWhite(colorOverride ?? accountColor(type, bank));
     final hsl = HSLColor.fromColor(base);
     final dark =
         hsl.withLightness((hsl.lightness - .16).clamp(0.0, 1.0)).toColor();

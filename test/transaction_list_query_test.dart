@@ -152,9 +152,13 @@ void main() {
           Icons.account_balance_rounded);
       expect(CategoryStyle.paymentIcon('TrueMoney Wallet'),
           Icons.account_balance_wallet_rounded);
-      expect(CategoryStyle.paymentColor('KBank'), Colors.green);
-      expect(CategoryStyle.paymentColor('paotang'), Colors.lightBlue);
-      expect(CategoryStyle.paymentColor('???'), Colors.blueGrey);
+      // The bank's own colour, however its name is written.
+      final kbank = CategoryStyle.bankColors['KBank'];
+      expect(CategoryStyle.paymentColor('KBank'), kbank);
+      expect(CategoryStyle.paymentColor('ธนาคารกสิกรไทย'), kbank);
+      expect(CategoryStyle.paymentColor('paotang'),
+          CategoryStyle.bankColors['PaoTang']);
+      expect(CategoryStyle.paymentColor('ไม่ระบุ'), Colors.grey);
     });
   });
 }

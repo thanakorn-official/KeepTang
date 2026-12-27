@@ -37,6 +37,14 @@ class Money {
     return negative ? -satang : satang;
   }
 
+  /// `189000` -> `฿1,890`, `184575` -> `฿1,845.75`: satang only when there
+  /// are any, never rounded away.
+  static String short(int satang) {
+    final full = format(satang.abs());
+    return '${satang < 0 ? '-' : ''}$symbol'
+        '${full.endsWith('.00') ? full.substring(0, full.length - 3) : full}';
+  }
+
   /// `1234567` -> `12,345.67`
   static String format(int satang, {bool withSymbol = false}) {
     final negative = satang < 0;
@@ -47,6 +55,6 @@ class Money {
       (_) => ',',
     );
     final text = '$grouped.${(abs % 100).toString().padLeft(2, '0')}';
-    return '${negative ? '-' : ''}${withSymbol ? '$symbol ' : ''}$text';
+    return '${negative ? '-' : ''}${withSymbol ? symbol : ''}$text';
   }
 }

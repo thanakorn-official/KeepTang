@@ -11,6 +11,7 @@ import '../services/payment_account_store.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../utils/account_style.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
 import '../utils/money.dart';
 import '../onboarding/onboarding_state.dart';
 import '../onboarding/onboarding_widgets.dart';
@@ -390,7 +391,10 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
-          colors: [scheme.primary, scheme.tertiary],
+          colors: [
+            Readable.underWhite(scheme.primary),
+            Readable.underWhite(scheme.tertiary),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

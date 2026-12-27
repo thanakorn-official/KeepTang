@@ -350,7 +350,7 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
                 ? d.bankName
                 : _names[i].text.trim(),
             balanceText: balance == null
-                ? '฿ —'
+                ? '฿—'
                 : Money.format(balance, withSymbol: true),
           ),
           const SizedBox(height: 12),

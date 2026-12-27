@@ -262,7 +262,7 @@ class _CategoryCard extends StatelessWidget {
                     Icon(
                       selected
                           ? Icons.check_circle_rounded
-                          : Icons.circle_rounded,
+                          : Icons.circle_outlined,
                       size: 22,
                       color: selected ? color : scheme.outline,
                     ),
