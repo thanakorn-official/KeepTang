@@ -41,7 +41,10 @@ import '../services/slips/slip_reader_service.dart';
 import '../services/slips/slip_ocr_parser.dart';
 import '../services/transaction_list_query.dart';
 import '../utils/category_style.dart';
+import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
+import '../utils/shown_name.dart';
 import '../utils/money.dart';
 import 'settings_screen.dart';
 import '../widgets/scramble_text.dart';
@@ -165,8 +168,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// side's money, by category. Tapping the same total again clears it.
   bool? _pieShowsExpense;
 
-  static const _incomeColor = Color(0xFF1FA463);
-  static const _expenseColor = Color(0xFFE5484D);
+  Color get _incomeColor => Readable.income(Theme.of(context).brightness);
+  Color get _expenseColor => Readable.expense(Theme.of(context).brightness);
 
   // What the first-run tour points at.
   final _tourBalanceKey = GlobalKey();
@@ -2360,46 +2363,44 @@ class _DashboardScreenState extends State<DashboardScreen>
       {bool isActive = false}) {
     final currentValue = items.contains(value) ? value : items.first;
     final colors = Theme.of(context).colorScheme;
+    const style = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
     return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: isActive
             ? colors.primaryContainer
             : colors.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isActive ? colors.primary : Colors.transparent,
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon,
-              size: 16,
-              color: isActive ? colors.primary : colors.onSurfaceVariant),
-          const SizedBox(width: 8),
-          DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: currentValue,
-              isDense: true,
-              borderRadius: BorderRadius.circular(16),
-              menuMaxHeight: 360,
-              icon: Icon(Icons.keyboard_arrow_down_rounded,
-                  color: colors.onSurfaceVariant),
-              style: TextStyle(
-                fontSize: 13,
-                color: colors.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-              items: items
-                  .map((val) => DropdownMenuItem(
-                      value: val, child: ScrambleText(T.get(val))))
-                  .toList(),
-              onChanged: onChanged,
-            ),
-          ),
-        ],
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: currentValue,
+          // The icon and the padding are part of the button, so all of the
+          // chip answers a tap.
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          borderRadius: BorderRadius.circular(16),
+          menuMaxHeight: 360,
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 20, color: colors.onSurfaceVariant),
+          style: style.copyWith(color: colors.onSurface),
+          selectedItemBuilder: (context) => [
+            for (final val in items)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon,
+                    size: 16,
+                    color: isActive ? colors.primary : colors.onSurfaceVariant),
+                const SizedBox(width: 6),
+                ScrambleText(T.get(val)),
+              ]),
+          ],
+          items: [
+            for (final val in items)
+              DropdownMenuItem(value: val, child: ScrambleText(T.get(val))),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     );
   }
@@ -2411,13 +2412,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     bool isActive = false,
     int selectedCount = 0,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
+    return Semantics(
+      button: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
               color: isActive
                   ? Theme.of(context).colorScheme.primaryContainer
@@ -2425,7 +2427,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       .colorScheme
                       .surfaceContainerHighest
                       .withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: isActive
                     ? Theme.of(context).colorScheme.primary
@@ -2433,6 +2435,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 width: 1,
               )),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon,
                   size: 16,
@@ -2448,7 +2451,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                   )),
               const SizedBox(width: 4),
               if (isActive) ...[
-                const SizedBox(width: 6),
                 Container(
                   constraints: const BoxConstraints(minWidth: 18),
                   padding:
@@ -2468,11 +2470,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ),
               ],
-              const SizedBox(width: 2),
-              Icon(Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color:
-                      isActive ? Theme.of(context).colorScheme.primary : null),
+              // The count takes the arrow's place, so the chip keeps its width
+              // and the row does not jump when a filter is on.
+              if (!isActive)
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: isActive
+                        ? Theme.of(context).colorScheme.primary
+                        : null),
             ],
           ),
         ),
@@ -2526,11 +2531,11 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _showFilterPanel() {
     final categoryItems = <String, String>{
-      for (final category in _categoryIcons.keys) category: category,
+      for (final category in _categoryIcons.keys) category: shownName(category),
       'transfer': T.get('transfer'),
     };
     final paymentItems = <String, String>{
-      for (final payment in _paymentIcons.keys) payment: payment,
+      for (final payment in _paymentIcons.keys) payment: shownName(payment),
     };
     var draftTypes = Set<String>.from(_selectedTypes);
     var draftCategories = Set<String>.from(_selectedCategories);
@@ -2585,11 +2590,21 @@ class _DashboardScreenState extends State<DashboardScreen>
             final visibleItems = items.entries.toList();
             final allSelected =
                 items.isNotEmpty && selectedItems.length == items.length;
-            final selectedCount = !filterActive || allSelected
-                ? items.length
-                : selectedItems.length;
-            final optionWidth =
-                (MediaQuery.sizeOf(sheetContext).width - 50) / 2;
+            // Everything is shown until something is picked, so "all" has
+            // no ticks; taking the last tick away brings "all" back.
+            final picked =
+                !filterActive || allSelected ? const <String>{} : selectedItems;
+            void pick(Set<String> next) {
+              final all = next.isEmpty || next.length == items.length;
+              onSelectionChanged(all ? Set<String>.from(items.keys) : next);
+              onFilterActiveChanged(!all);
+            }
+
+            final sheetWidth = math.min(
+                MediaQuery.sizeOf(sheetContext).width, AppSizes.sheetMaxWidth);
+            final optionWidth = Readable.largeText(sheetContext)
+                ? sheetWidth - 40
+                : (sheetWidth - 50) / 2;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -2622,9 +2637,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 5),
                           child: Text(
-                            !filterActive || allSelected
+                            picked.isEmpty
                                 ? T.get('all')
-                                : '$selectedCount ${T.get('selected')}',
+                                : '${picked.length} ${T.get('selected')}',
                             style: Theme.of(sheetContext)
                                 .textTheme
                                 .labelSmall
@@ -2632,20 +2647,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () {
-                          onSelectionChanged(allSelected
-                              ? <String>{}
-                              : Set<String>.from(items.keys));
-                          onFilterActiveChanged(true);
-                        },
-                        child: ScrambleText(
-                            T.get(allSelected ? 'clearAll' : 'selectAll')),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: picked.isEmpty
+                            ? Text(T.get('filterPick'),
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(color: colors.onSurfaceVariant))
+                            : Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                  ),
+                                  onPressed: () => pick(const {}),
+                                  child: Text(T.get('clearAll')),
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -2658,95 +2678,101 @@ class _DashboardScreenState extends State<DashboardScreen>
                         SizedBox(
                           width: optionWidth,
                           child: Builder(builder: (context) {
-                            final isSelected =
-                                selectedItems.contains(entry.key);
+                            final isSelected = picked.contains(entry.key);
                             final itemColor = colorForItem(entry.key);
-                            return Material(
-                              color: isSelected
-                                  ? colors.primaryContainer
-                                      .withValues(alpha: 0.5)
-                                  : colors.surfaceContainerLow,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: BorderSide(
+                            return Semantics(
+                                checked: isSelected,
+                                child: Material(
                                   color: isSelected
-                                      ? colors.primary.withValues(alpha: 0.45)
-                                      : colors.outlineVariant
-                                          .withValues(alpha: 0.55),
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () {
-                                  final next = Set<String>.from(selectedItems);
-                                  if (next.contains(entry.key)) {
-                                    next.remove(entry.key);
-                                  } else {
-                                    next.add(entry.key);
-                                  }
-                                  onSelectionChanged(next);
-                                  onFilterActiveChanged(true);
-                                },
-                                child: SizedBox(
-                                  height: 62,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 34,
-                                          height: 34,
-                                          decoration: BoxDecoration(
-                                            color: itemColor.withValues(
-                                                alpha: 0.12),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Icon(iconForItem(entry.key),
-                                              size: 18, color: itemColor),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            entry.value,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(sheetContext)
-                                                .textTheme
-                                                .labelMedium
-                                                ?.copyWith(
-                                                    color: colors.onSurface,
-                                                    height: 1.15),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        if ((counts[entry.key] ?? 0) > 0)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(right: 4),
-                                            child: Text('${counts[entry.key]}',
-                                                style: Theme.of(sheetContext)
-                                                    .textTheme
-                                                    .labelSmall
-                                                    ?.copyWith(
-                                                        color: colors
-                                                            .onSurfaceVariant)),
-                                          ),
-                                        Icon(
-                                          isSelected
-                                              ? Icons.check_circle_rounded
-                                              : Icons.circle_rounded,
-                                          size: 18,
-                                          color: isSelected
-                                              ? colors.primary
-                                              : colors.outlineVariant,
-                                        ),
-                                      ],
+                                      ? colors.primaryContainer
+                                          .withValues(alpha: 0.5)
+                                      : colors.surfaceContainerLow,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    side: BorderSide(
+                                      color: isSelected
+                                          ? colors.primary
+                                              .withValues(alpha: 0.45)
+                                          : colors.outlineVariant
+                                              .withValues(alpha: 0.55),
                                     ),
                                   ),
-                                ),
-                              ),
-                            );
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () {
+                                      final next = Set<String>.from(picked);
+                                      if (next.contains(entry.key)) {
+                                        next.remove(entry.key);
+                                      } else {
+                                        next.add(entry.key);
+                                      }
+                                      pick(next);
+                                    },
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 62),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: itemColor.withValues(
+                                                    alpha: 0.12),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(
+                                                  iconForItem(entry.key),
+                                                  size: 18,
+                                                  color: itemColor),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                entry.value,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(sheetContext)
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                        color: colors.onSurface,
+                                                        height: 1.15),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            if ((counts[entry.key] ?? 0) > 0)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    right: 4),
+                                                child: Text(
+                                                    '${counts[entry.key]}',
+                                                    style: Theme.of(
+                                                            sheetContext)
+                                                        .textTheme
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                            color: colors
+                                                                .onSurfaceVariant)),
+                                              ),
+                                            Icon(
+                                              isSelected
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.circle_outlined,
+                                              size: 18,
+                                              color: isSelected
+                                                  ? colors.primary
+                                                  : colors.outline,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ));
                           }),
                         ),
                     ],
@@ -2795,8 +2821,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                           onShowAllChanged: (_) {},
                           onFilterActiveChanged: (_) {},
                           iconForItem: (type) => switch (type) {
-                            'income' => Icons.arrow_upward_rounded,
-                            'expense' => Icons.arrow_downward_rounded,
+                            'income' => Icons.arrow_downward_rounded,
+                            'expense' => Icons.arrow_upward_rounded,
                             _ => Icons.swap_horiz_rounded,
                           },
                           colorForItem: (type) => switch (type) {
@@ -2909,10 +2935,14 @@ class _DashboardScreenState extends State<DashboardScreen>
         (_selectedTypes.length == 3 ? 0 : _selectedTypes.length) +
             (_categoryFilterActive ? 1 : 0) +
             (_selectedPaymentPage == 0 && _paymentFilterActive ? 1 : 0);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Goes on to a second line where it has to: the filter button used to
+    // sit outside a narrow screen with nothing to say it was there.
+    return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
           _buildDropdown(
             _groupType,
@@ -2953,7 +2983,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(_iconOf(cat), color: _colorOf(cat), size: 20),
             const SizedBox(width: 8),
-            Flexible(child: Text(cat, overflow: TextOverflow.ellipsis)),
+            Flexible(
+                child: Text(shownName(cat), overflow: TextOverflow.ellipsis)),
           ],
         ),
       );
@@ -3028,7 +3059,9 @@ class _DashboardScreenState extends State<DashboardScreen>
             Icon(_paymentIconOf(method),
                 color: _paymentColorOf(method), size: 20),
             const SizedBox(width: 8),
-            Flexible(child: Text(method, overflow: TextOverflow.ellipsis)),
+            Flexible(
+                child:
+                    Text(shownName(method), overflow: TextOverflow.ellipsis)),
           ],
         ),
       );
@@ -3335,6 +3368,45 @@ class _DashboardScreenState extends State<DashboardScreen>
                           ),
                         ],
                         const SizedBox(height: 10),
+                        // The same as swiping the entry in the list, for
+                        // those who never found that, or have no touch screen.
+                        if (!tx.isBalanceFill)
+                          Wrap(spacing: 8, children: [
+                            TextButton.icon(
+                              onPressed: isSaving
+                                  ? null
+                                  : () {
+                                      Navigator.pop(ctx);
+                                      _hideTransactionFromDashboard(
+                                          this.context, tx,
+                                          hidden: !tx.hiddenFromDashboard);
+                                    },
+                              icon: Icon(
+                                  tx.hiddenFromDashboard
+                                      ? Icons.visibility_rounded
+                                      : Icons.visibility_off_rounded,
+                                  size: 20),
+                              label: Text(T.get(tx.hiddenFromDashboard
+                                  ? 'showOnDashboard'
+                                  : 'hideFromDashboard')),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                  foregroundColor: _expenseColor),
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      if (await _confirmDelete(ctx) != true ||
+                                          !ctx.mounted) {
+                                        return;
+                                      }
+                                      Navigator.pop(ctx);
+                                      _handleDelete(tx);
+                                    },
+                              icon: const Icon(Icons.delete_rounded, size: 20),
+                              label: Text(T.get('delete')),
+                            ),
+                          ]),
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: SelectableText(
@@ -3450,8 +3522,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ));
     addPart();
     var saving = false;
-    final kindColor =
-        tx.isExpense ? const Color(0xFFE5484D) : const Color(0xFF1FA463);
+    final kindColor = tx.isExpense ? _expenseColor : _incomeColor;
 
     final done = await showSafeSheet<bool>(
       context: context,
@@ -3652,7 +3723,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                 color: _colorOf(c), size: 19),
                                             const SizedBox(width: 8),
                                             Expanded(
-                                                child: Text(c,
+                                                child: Text(shownName(c),
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis)),
@@ -3897,9 +3968,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         .fold<double>(
             0, (t, tx) => t + (tx.isExpense ? -tx.amount : tx.amount));
     final netColor = net < 0
-        ? const Color(0xFFE5484D)
+        ? _expenseColor
         : net > 0
-            ? const Color(0xFF1FA463)
+            ? _incomeColor
             : colors.onSurfaceVariant;
     final netLabel = NumberFormat.currency(
       locale: languageNotifier.value == 'th' ? 'th' : 'en',
@@ -4016,7 +4087,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        backgroundColor: const Color(0xFFE5484D),
+                        backgroundColor: const Color(0xFFC42B32),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16)),
@@ -4719,11 +4790,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(iconOf(entry.key), color: Colors.white, size: 18),
+                  Icon(iconOf(entry.key),
+                      color: Readable.inkOn(colorOf(entry.key)), size: 18),
                   const SizedBox(height: 2),
                   if (showLabel)
                     SizedBox(
-                      width: (arcWidth - 8).clamp(0.0, 76.0),
+                      // Never wider than the ring itself (65).
+                      width: (arcWidth - 8).clamp(0.0, 60.0),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -4731,10 +4804,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ? fullAmount
                                     .format(signedBalances[entry.key] ?? 0)
                                 : '${percentage.toStringAsFixed(0)}%',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white)),
+                                color: Readable.inkOn(colorOf(entry.key)))),
                       ),
                     ),
                 ],
@@ -4803,6 +4876,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
 
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
+    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    // What the ring shows, in words, for screen readers.
+    final spoken = [
+      T.get(byAccount ? 'chartByAccount' : 'chartByCategory'),
+      for (final entry in categoryTotals.entries)
+        '${entry.key == 'transfer' ? T.get('transfer') : shownName(_sliceLabel(entry.key))} '
+            '${byAccount ? '฿${fullAmount.format(signedBalances[entry.key] ?? 0)}' : '${(totalSum > 0 ? entry.value / totalSum * 100 : 0).toStringAsFixed(0)}%'}',
+    ].join(', ');
     final centerContent = _selectedTransactionIds.isNotEmpty
         ? Column(
             mainAxisSize: MainAxisSize.min,
@@ -4811,7 +4892,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 T.get('selectedNet'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: quiet),
               ),
               const SizedBox(height: 4),
               FittedBox(
@@ -4847,10 +4928,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                         T.get(showsExpense ? 'totalExpense' : 'totalIncome'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Colors.grey),
+                            color: quiet),
                       ),
                       const SizedBox(height: 4),
                       FittedBox(
@@ -4877,10 +4958,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                             T.get('allAccounts'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.grey),
+                                color: quiet),
                           ),
                           const SizedBox(height: 4),
                           FittedBox(
@@ -4903,14 +4984,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            scopeName ?? '',
+                            shownName(scopeName ?? ''),
                             maxLines: 2,
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.grey),
+                                color: quiet),
                           ),
                           const SizedBox(height: 4),
                           FittedBox(
@@ -4938,7 +5019,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                       size: 16, color: colorOf(selectedCategory)),
                   const SizedBox(height: 2),
                   Text(
-                    _sliceLabel(selectedCategory),
+                    selectedCategory == 'transfer'
+                        ? T.get('transfer')
+                        : shownName(_sliceLabel(selectedCategory)),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -4956,7 +5039,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         symbol: '฿',
                         decimalDigits: 2,
                       ).format(byAccount ? signedBalances[selectedCategory] : selectedTotal)} · ${selectedPercentage.toStringAsFixed(1)}%',
-                      style: const TextStyle(fontSize: 9, color: Colors.grey),
+                      style: TextStyle(fontSize: 11, color: quiet),
                     ),
                   ),
                 ],
@@ -4981,8 +5064,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
+                      Positioned.fill(
+                        child: Semantics(
+                            image: true,
+                            label: spoken,
+                            child: const SizedBox.expand()),
+                      ),
                       _sweep(GestureDetector(
                         behavior: HitTestBehavior.translucent,
+                        // Pointing at a slice needs eyes; the ring is
+                        // read out as a whole instead.
+                        excludeFromSemantics: true,
                         onTapUp: (details) {
                           final category = _pieCategoryAt(
                               details.localPosition,
@@ -5061,7 +5153,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   ? 'selected-net'
                                   : '${byAccount ? 'account' : 'category'}-${showsExpense ?? 'both'}-${selectedCategory ?? 'all'}',
                             ),
-                            width: 104,
+                            width: 92,
                             child: centerContent,
                           ),
                         ),
@@ -5353,6 +5445,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               TextButton(
+                style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.inversePrimary),
                 onPressed: _undoPendingDeletion,
                 child: ScrambleText(T.get('undo')),
               ),
@@ -5382,13 +5476,30 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
+  Future<bool?> _confirmDelete(BuildContext context) => showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: ScrambleText(T.get('deleteConfirmTitle')),
+          content: ScrambleText(T.get('deleteConfirmContent')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: ScrambleText(T.get('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: ScrambleText(T.get('moveToTrash')),
+            ),
+          ],
+        ),
+      );
+
   Widget _buildTransactionItem(BuildContext context, TransactionModel tx) {
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
     final formattedAmount = NumberFormat('#,##0.00', locale).format(tx.amount);
     final formattedDate =
         DateFormat('dd/MM/yyyy HH:mm', locale).format(tx.date);
-    final amountColor =
-        tx.isExpense ? const Color(0xFFE5484D) : const Color(0xFF1FA463);
+    final amountColor = tx.isExpense ? _expenseColor : _incomeColor;
 
     final isCategoryValid =
         _categoryIcons.containsKey(tx.category) || tx.category == 'transfer';
@@ -5406,7 +5517,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final isHidden = tx.hiddenFromDashboard;
     final isSelecting = _selectedTransactionIds.isNotEmpty;
     final colors = Theme.of(context).colorScheme;
-    final mutedColor = colors.onSurfaceVariant.withValues(alpha: 0.68);
+    final mutedColor = colors.onSurfaceVariant.withValues(alpha: 0.85);
 
     // The carried-balance entry is worked out by the app from the balance
     // the user typed, so it is split (as its badge says), never swiped away,
@@ -5462,29 +5573,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           );
           return false;
         }
-        return await showDialog<bool>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: ScrambleText(T.get('deleteConfirmTitle')),
-                content: ScrambleText(T.get('deleteConfirmContent')),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, false),
-                    child: ScrambleText(T.get('cancel')),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    child: ScrambleText(T.get('delete')),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
+        return await _confirmDelete(context) ?? false;
       },
       onDismissed: (_) => _handleDelete(tx),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onLongPress: isFill ? null : () => _toggleTransactionSelection(tx),
+        // A mouse has no long press worth waiting for.
+        onSecondaryTap: isFill ? null : () => _toggleTransactionSelection(tx),
         onTap: () {
           if (isSelecting) {
             if (!isFill) _toggleTransactionSelection(tx);
@@ -5571,13 +5667,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: Text(
                             tx.category == 'transfer'
                                 ? T.get('transfer')
-                                : tx.category,
+                                : shownName(tx.category),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 12,
-                                color: isHidden ? mutedColor : categoryColor,
-                                fontWeight: FontWeight.bold),
+                                color: isHidden
+                                    ? mutedColor
+                                    : colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                         const Text(' • '),
@@ -5587,12 +5685,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            tx.paymentMethod,
+                            shownName(tx.paymentMethod),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 12,
-                                color: isHidden ? mutedColor : paymentColor),
+                                color: isHidden
+                                    ? mutedColor
+                                    : colors.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -5618,7 +5718,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ],
                 ),
                 trailing: Text(
-                  '${tx.isExpense ? '-' : '+'}$formattedAmount ฿',
+                  '${tx.isExpense ? '-' : '+'}฿$formattedAmount',
                   style: TextStyle(
                       color: isHidden ? mutedColor : amountColor,
                       fontWeight: FontWeight.w800,
@@ -5975,7 +6075,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: AccountCreditCard(
-                  name: name ?? T.get('allAccounts'),
+                  name: name == null ? T.get('allAccounts') : shownName(name),
                   icon: name == null
                       ? Icons.account_balance_wallet_rounded
                       : _paymentIconOf(name),
@@ -6032,7 +6132,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 14),
                   child: Text(T.get('tapCardToView'),
-                      maxLines: 1,
+                      maxLines: Readable.largeText(context) ? 4 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 12, color: colors.onSurfaceVariant)),
@@ -6107,14 +6207,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       String? paymentScope}) {
     // The card takes the chosen account's name, icon and colour; all
     // accounts use the app's accent.
-    final displayName = paymentScope ?? T.get('allAccounts');
+    final displayName =
+        paymentScope == null ? T.get('allAccounts') : shownName(paymentScope);
     final colors = Theme.of(context).colorScheme;
     final Color from, to;
     if (paymentScope == null) {
-      from = colors.primary;
-      to = colors.secondary;
+      from = Readable.underWhite(colors.primary);
+      to = Readable.underWhite(colors.secondary);
     } else {
-      from = _paymentColorOf(paymentScope);
+      from = Readable.underWhite(_paymentColorOf(paymentScope));
       final hsl = HSLColor.fromColor(from);
       to = hsl
           .withLightness((hsl.lightness - .16).clamp(0.0, 1.0))
@@ -6125,8 +6226,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
         onTap: _showAccountSwitcher,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 350),
@@ -6177,7 +6278,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ScrambleText(
                       T.get('currentBalance'),
                       style: TextStyle(
-                          color: Colors.white.withValues(alpha: .8),
+                          color: Colors.white.withValues(alpha: .95),
                           fontSize: 11),
                     ),
                     FittedBox(
@@ -6487,6 +6588,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               FloatingActionButton(
                                 key: _tourAddKey,
                                 heroTag: 'addTransactionFab',
+                                tooltip: T.get('addTransaction'),
                                 onPressed: () =>
                                     _showAddTransactionSheet(context),
                                 child: const Icon(Icons.add_rounded),

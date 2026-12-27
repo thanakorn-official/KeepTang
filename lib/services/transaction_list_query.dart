@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
 import '../utils/l10n.dart';
+import '../utils/shown_name.dart';
 
 /// Filtering, searching, sorting and grouping of the dashboard's transaction
 /// list, kept apart from the screen so it can be tested without a widget tree.
@@ -85,6 +86,7 @@ class TransactionListQuery {
     final searchable = [
       tx.title,
       tx.category,
+      shownName(tx.category),
       tx.paymentMethod,
       tx.amount.toString(),
       grouped,

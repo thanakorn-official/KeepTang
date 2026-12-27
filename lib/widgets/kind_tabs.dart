@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
 import 'scramble_text.dart';
 
 enum TxKind { expense, income, transfer }
@@ -12,8 +13,8 @@ enum TxKind { expense, income, transfer }
 /// Expense red, income green, transfer blue: the same everywhere a kind is
 /// chosen or shown.
 Color kindColor(TxKind k) => switch (k) {
-      TxKind.expense => const Color(0xFFE53935),
-      TxKind.income => const Color(0xFF2E9E5B),
+      TxKind.expense => const Color(0xFFD32F2F),
+      TxKind.income => const Color(0xFF1B7A43),
       TxKind.transfer => const Color(0xFF3D6FD8),
     };
 
@@ -40,9 +41,9 @@ class KindTabs extends StatelessWidget {
         child: Semantics(
           button: true,
           selected: selected,
-          child: GestureDetector(
+          child: InkWell(
             key: ValueKey('kind-${k.name}'),
-            behavior: HitTestBehavior.opaque,
+            borderRadius: AppRadius.circularSm,
             onTap: onChanged == null
                 ? null
                 : () {
@@ -65,8 +66,11 @@ class KindTabs extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 18, color: foreground),
-                    const SizedBox(width: 6),
+                    // With large text the word needs the whole tab.
+                    if (!Readable.largeText(context)) ...[
+                      Icon(icon, size: 18, color: foreground),
+                      const SizedBox(width: 6),
+                    ],
                     Flexible(
                       child: AnimatedDefaultTextStyle(
                         duration: animDuration,
@@ -91,17 +95,17 @@ class KindTabs extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .6),
-        borderRadius: AppRadius.circularMd,
+    return Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: .6),
+      borderRadius: AppRadius.circularMd,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        child: Row(children: [
+          tab(TxKind.expense, Icons.arrow_upward_rounded, 'expense'),
+          tab(TxKind.income, Icons.arrow_downward_rounded, 'income'),
+          tab(TxKind.transfer, Icons.swap_horiz_rounded, 'transfer'),
+        ]),
       ),
-      child: Row(children: [
-        tab(TxKind.expense, Icons.arrow_upward_rounded, 'expense'),
-        tab(TxKind.income, Icons.arrow_downward_rounded, 'income'),
-        tab(TxKind.transfer, Icons.swap_horiz_rounded, 'transfer'),
-      ]),
     );
   }
 }

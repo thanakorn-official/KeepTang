@@ -26,6 +26,8 @@ import '../widgets/app_logo.dart';
 import 'payment_accounts_screen.dart';
 import 'slip_settings_screen.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
+import '../utils/shown_name.dart';
 import 'smart_memory_screen.dart';
 import '../widgets/coach_tour.dart';
 import '../widgets/page_hint.dart';
@@ -269,18 +271,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                     TextOverflow.ellipsis)),
                                         const SizedBox(width: 8),
                                         Text(
-                                          '${isExpense ? '-' : '+'}${NumberFormat('#,##0.00').format(amount)} ฿',
+                                          '${isExpense ? '-' : '+'}฿${NumberFormat('#,##0.00').format(amount)}',
                                           style: TextStyle(
                                               color: isExpense
-                                                  ? Colors.red
-                                                  : Colors.green,
+                                                  ? Readable.expense(
+                                                      Theme.of(context)
+                                                          .brightness)
+                                                  : Readable.income(
+                                                      Theme.of(context)
+                                                          .brightness),
                                               fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 5),
                                     Text(
-                                        '${T.get(isExpense ? 'expense' : 'income')} · $category · $payment',
+                                        '${T.get(isExpense ? 'expense' : 'income')} · ${category == 'transfer' ? T.get('transfer') : shownName(category)} · ${shownName(payment)}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context)
@@ -866,7 +872,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(cat,
+                            Text(shownName(cat),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1072,8 +1078,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _oneLine(String text) =>
-      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+  Widget _oneLine(String text) => Text(text,
+      maxLines: Readable.largeText(context) ? 4 : 1,
+      overflow: TextOverflow.ellipsis);
 
   Future<void> _chooseTheme() => showSafeSheet<void>(
         context: context,

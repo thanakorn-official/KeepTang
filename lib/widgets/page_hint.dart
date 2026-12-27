@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_tokens.dart';
+import '../utils/readable.dart';
 
 /// A page's one hint: a single short line right under its heading. Every
 /// page keeps its help in this one spot instead of scattering it about.
@@ -27,7 +28,7 @@ class PageHint extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: Readable.largeText(context) ? 4 : 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
@@ -72,7 +73,7 @@ class SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            maxLines: 1,
+            maxLines: Readable.largeText(context) ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.title(scheme.onSurface, fontSize: 16),
           ),

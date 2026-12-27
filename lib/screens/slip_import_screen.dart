@@ -30,6 +30,7 @@ import '../services/slips/slip_party_extractor.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../services/smart_memory_service.dart';
 import '../utils/l10n.dart';
+import '../utils/shown_name.dart';
 import '../utils/money.dart';
 import '../onboarding/onboarding_config.dart';
 import '../onboarding/onboarding_state.dart';
@@ -945,7 +946,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                               decoration: obDecoration(T.get('categoryLabel')),
                               items: [
                                 for (final c in _categories)
-                                  DropdownMenuItem(value: c, child: Text(c)),
+                                  DropdownMenuItem(
+                                      value: c, child: Text(shownName(c))),
                               ],
                               onChanged: (v) =>
                                   setLocal(() => category = v ?? category),

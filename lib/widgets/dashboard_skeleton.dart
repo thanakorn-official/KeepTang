@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
+import '../utils/readable.dart';
 import 'scramble_text.dart';
 
 /// Colours the category ring fills with while loading (the same palette the
@@ -84,8 +85,8 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
     return FadeTransition(
       opacity: CurvedAnimation(
         parent: _enter,
-        curve: Interval(start, math.min(1, start + .4),
-            curve: AppMotion.standard),
+        curve:
+            Interval(start, math.min(1, start + .4), curve: AppMotion.standard),
       ),
       child: child,
     );
@@ -329,11 +330,17 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                 ),
                 Row(
                   children: [
-                    _summaryTile(scheme, T.get('totalIncome'),
-                        const Color(0xFF1FA463), Icons.south_west_rounded),
+                    _summaryTile(
+                        scheme,
+                        T.get('totalIncome'),
+                        Readable.income(scheme.brightness),
+                        Icons.south_west_rounded),
                     const SizedBox(width: AppSpacing.md),
-                    _summaryTile(scheme, T.get('totalExpense'),
-                        const Color(0xFFE5484D), Icons.north_east_rounded),
+                    _summaryTile(
+                        scheme,
+                        T.get('totalExpense'),
+                        Readable.expense(scheme.brightness),
+                        Icons.north_east_rounded),
                   ],
                 ),
               ],
@@ -347,9 +354,8 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
   Widget _historyHeader(ColorScheme scheme) {
     final chipColor = scheme.surfaceContainerHighest.withValues(alpha: 0.5);
     Widget dropdown(IconData icon, String label) => Container(
-          margin: const EdgeInsets.only(right: AppSpacing.sm),
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: chipColor,
             borderRadius: AppRadius.circularLg,
@@ -357,12 +363,12 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: 6),
             Text(label,
                 style:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             Icon(Icons.keyboard_arrow_down_rounded,
-                color: scheme.onSurfaceVariant),
+                size: 20, color: scheme.onSurfaceVariant),
           ]),
         );
     return Column(
@@ -375,22 +381,20 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ),
         const SizedBox(height: AppSpacing.sm),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Row(children: [
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
             dropdown(Icons.date_range_rounded, T.get('monthly')),
             dropdown(Icons.sort_rounded, T.get('newest')),
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md, vertical: 9),
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 color: chipColor,
                 borderRadius: AppRadius.circularLg,
                 border: Border.all(color: Colors.transparent),
               ),
-              child: Row(children: [
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.tune_rounded, size: 16),
                 const SizedBox(width: AppSpacing.xs),
                 Text(T.get('filters'),
@@ -477,7 +481,7 @@ class _DashboardSkeletonBodyState extends State<DashboardSkeletonBody>
                         style: const TextStyle(fontSize: 12))),
                   ],
                 ),
-                trailing: _ghost(const Text('-0,000.00 ฿',
+                trailing: _ghost(const Text('-฿0,000.00',
                     style:
                         TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
               ),
