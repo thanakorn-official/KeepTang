@@ -1,4 +1,7 @@
-"""Builds the Android 12+ splash icon (android12splash.png) from assets/Logo.png.
+"""The logo no longer has a moai, and all its files, these too, are made by
+`pnpm icons keeptang` in the NOAH repository. Kept for reference.
+
+Builds the Android 12+ splash icon (android12splash.png) from assets/Logo.png.
 
 Android 12 and later crop the splash icon to a circle whose diameter is two
 thirds of the image, so a logo that fills the image loses its edges. This

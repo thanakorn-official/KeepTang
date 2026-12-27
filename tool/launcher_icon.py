@@ -1,4 +1,7 @@
-"""Builds the Android launcher icon from assets/LogoStone.png.
+"""The logo no longer has a moai, and all its files, these too, are made by
+`pnpm icons keeptang` in the NOAH repository. Kept for reference.
+
+Builds the Android launcher icon from assets/LogoStone.png.
 
 The icon is the moai on a black plate:
   - adaptive icon (Android 8+): a black background layer
