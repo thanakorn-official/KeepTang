@@ -14,8 +14,9 @@ enum NoahSyncState { off, waiting, sent, away }
 
 /// Sends the entries to NOAH, the program on the same computer that sums
 /// them up, so that they need no file. Only in KeepTang for Windows, only
-/// after the person switched it on, and one way: nothing comes back. What
-/// goes is what a summary needs (name, amount, date, category); accounts,
+/// on the same computer, and one way: nothing comes back. With a linked
+/// account it goes by itself until the person switches it off; without one,
+/// only after they switched it on. What goes is what a summary needs (name, amount, date, category); accounts,
 /// reference numbers and notes stay here, and so do entries that do not
 /// count (hidden ones, transfers between own accounts, balance fills).
 class NoahSyncService {
@@ -35,6 +36,12 @@ class NoahSyncService {
   static List<TransactionModel>? _entries;
   static List<TransactionModel>? _taken;
   static Timer? _timer;
+  static bool Function() _linked = _nobody;
+  static bool _nobody() => false;
+
+  /// Whether the person used the switch. Taken as yes until it is read, so
+  /// that nothing goes against a choice that is not known yet.
+  static bool _chosen = true;
 
   /// Grows when the switch goes off, so that an answer still on its way
   /// changes nothing.
@@ -43,13 +50,16 @@ class NoahSyncService {
   static Future<void> loadSettings() async {
     if (!available) return;
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(enabledKey) ?? false) {
+    final choice = prefs.getBool(enabledKey);
+    _chosen = choice != null;
+    if (choice ?? false) {
       state.value = NoahSyncState.waiting;
       _soon(Duration.zero);
     }
   }
 
   static Future<void> setEnabled(bool value) async {
+    _chosen = true;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(enabledKey, value);
     _stop();
@@ -60,15 +70,18 @@ class NoahSyncService {
   }
 
   /// Called with every list of entries the main page shows. The same list
-  /// means nothing changed.
-  static void publishSoon(List<TransactionModel> all) {
+  /// means nothing changed. [linked] says whether they belong to an account
+  /// the person signed in to; it is asked again before anything goes.
+  static void publishSoon(List<TransactionModel> all,
+      {bool Function() linked = _nobody}) {
+    _linked = linked;
     if (!available || identical(all, _entries)) return;
     _entries = all;
-    if (enabled) _soon(_pause);
+    if (enabled || (!_chosen && linked())) _soon(_pause);
   }
 
   /// After signing out or deleting the data: nothing more goes, and whoever
-  /// signs in next chooses again.
+  /// signs in next starts without this person's choice.
   static Future<void> clear() async {
     _stop();
     _entries = null;
@@ -76,6 +89,7 @@ class NoahSyncService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(enabledKey);
+      _chosen = false;
     } catch (_) {}
   }
 
@@ -94,6 +108,7 @@ class NoahSyncService {
   static Future<void> _send() async {
     final entries = _entries;
     final round = _round;
+    if (!enabled && !_chosen && _linked()) state.value = NoahSyncState.waiting;
     if (!enabled || entries == null || identical(entries, _taken)) return;
     var took = false;
     try {
@@ -140,6 +155,8 @@ class NoahSyncService {
   static void useForTest(Future<bool> Function(String)? door) {
     _stop();
     _entries = null;
+    _linked = _nobody;
+    _chosen = true;
     _reachable = door == null ? null : true;
     _door = door ?? bridge.sendToNoah;
   }
