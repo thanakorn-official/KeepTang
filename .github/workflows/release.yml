@@ -109,7 +109,7 @@ jobs:
           cache: true
 
       - name: Get packages
-        run: flutter pub get
+        run: bash .github/retry.sh 4 flutter pub get
 
       - name: Analyze
         run: flutter analyze
@@ -187,6 +187,7 @@ jobs:
     env:
       FLUTTER_VERSION: "3.47.8"
       VERSION: ${{ needs.release.outputs.version }}
+      CARGO_NET_RETRY: "10"
     steps:
       - uses: actions/checkout@v4
 
@@ -225,6 +226,7 @@ jobs:
           FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
         run: |
           echo "$FIREBASE_OPTIONS_DART" | base64 --decode > lib/firebase_options.dart
+          bash .github/retry.sh 4 flutter pub get
           node tool/build_web.mjs --release "--build-name=$VERSION"
 
       - name: Test, build and sign the Windows app
@@ -234,21 +236,24 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
-          corepack enable && pnpm install --frozen-lockfile
+          corepack enable
+          bash ../.github/retry.sh 4 pnpm install --frozen-lockfile
           (cd src-tauri && cargo test --locked)
           echo "{\"version\":\"$VERSION\"}" > version.json
-          pnpm tauri build --config version.json
+          # Twice: it fetches the installer's tools after compiling, and what is compiled is kept.
+          bash ../.github/retry.sh 2 pnpm tauri build --config version.json
 
       - name: Add it to the release
         if: steps.key.outputs.there
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir release
+          mkdir -p release
           name="KeepTang_${VERSION}_x64-setup.exe"
           cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe "release/$name"
           cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig "release/$name.sig"
-          gh release view "v$VERSION" --json body --jq .body > release/notes.md
-          curl -sfL https://raw.githubusercontent.com/thanakorn-official/NOAH/main/scripts/latest-json.mjs -o release/latest-json.mjs
+          bash .github/retry.sh 4 gh release view "v$VERSION" --json body --jq .body > release/notes.md
+          curl -fsSL --retry 6 --retry-all-errors https://raw.githubusercontent.com/thanakorn-official/NOAH/main/scripts/latest-json.mjs -o release/latest-json.mjs
           node release/latest-json.mjs "$GITHUB_REPOSITORY" "$VERSION" "release/$name" release/notes.md release/latest.json
-          gh release upload "v$VERSION" "release/$name" release/latest.json
+          # --clobber: a try that broke off half way leaves a file behind.
+          bash .github/retry.sh 4 gh release upload "v$VERSION" "release/$name" release/latest.json --clobber
