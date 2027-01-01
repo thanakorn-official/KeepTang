@@ -20,7 +20,7 @@ import 'widgets/theme_transition.dart';
 final ValueNotifier<String> themeNotifier = ValueNotifier<String>('light');
 
 /// Index into [AppThemes.accents].
-final ValueNotifier<int> accentNotifier = ValueNotifier<int>(0);
+final ValueNotifier<int> accentNotifier = ValueNotifier<int>(AppThemes.ink);
 
 final ValueNotifier<String> languageNotifier = ValueNotifier<String>('th');
 
@@ -62,7 +62,7 @@ Future<void> main() async {
   final savedTheme = prefs.getString('app_theme_mode') ?? 'light';
   themeNotifier.value = savedTheme == 'dark' ? 'dark' : 'light';
 
-  accentNotifier.value = (prefs.getInt('app_accent_index') ?? 0)
+  accentNotifier.value = (prefs.getInt('app_accent_index') ?? AppThemes.ink)
       .clamp(0, AppThemes.accents.length - 1);
   accentNotifier.addListener(() async {
     final preferences = await SharedPreferences.getInstance();

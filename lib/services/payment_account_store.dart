@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/payment_account.dart';
+import '../models/transaction_model.dart';
 import '../utils/money.dart';
 import 'guest_service.dart';
 
@@ -201,7 +202,9 @@ class PaymentAccountStore {
       Iterable<Map<String, dynamic>> docs, Set<String> names) {
     final totals = {for (final n in names) n: 0};
     for (final d in docs) {
-      if (d['deletedAt'] != null || d['hiddenFromDashboard'] == true) continue;
+      if (TransactionModel.inTrash(d) || d['hiddenFromDashboard'] == true) {
+        continue;
+      }
       final name = d['paymentMethod']?.toString();
       final amount = d['amount'];
       if (name == null || !totals.containsKey(name) || amount is! num) {

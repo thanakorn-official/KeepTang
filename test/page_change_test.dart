@@ -58,8 +58,8 @@ void main() {
         return least;
       }
 
-      expect(await least(() => tester.tap(find.text('first'))),
-          greaterThan(.5));
+      expect(
+          await least(() => tester.tap(find.text('first'))), greaterThan(.5));
       expect(find.text('second'), findsOneWidget);
       expect(await least(() => tester.pageBack()), greaterThan(.5));
       expect(find.text('first'), findsOneWidget);

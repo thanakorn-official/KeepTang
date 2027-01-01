@@ -63,15 +63,7 @@ class StateMessage extends StatelessWidget {
               children: [
                 StaggeredEntrance(
                   index: 0,
-                  child: Container(
-                    width: circle,
-                    height: circle,
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: .12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(glyph, size: circle * .46, color: tint),
-                  ),
+                  child: Icon(glyph, size: circle * .7, color: tint),
                 ),
                 SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
                 StaggeredEntrance(

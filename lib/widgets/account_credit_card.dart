@@ -38,21 +38,11 @@ class AccountCreditCard extends StatelessWidget {
   final Widget? trailing;
   final double height;
 
-  /// The darker, hue-shifted second colour of the card's gradient.
-  static Color shade(Color from) {
-    final hsl = HSLColor.fromColor(from);
-    return hsl
-        .withLightness((hsl.lightness - .18).clamp(0.0, 1.0))
-        .withHue((hsl.hue + 20) % 360)
-        .toColor();
-  }
-
   @override
   Widget build(BuildContext context) {
     // Any colour can be picked for an account; the card takes it dark enough
     // for its white text.
     final color = Readable.underWhite(this.color);
-    final to = shade(color);
     // Larger system text needs a taller card, or the balance is cut off.
     final scaler = MediaQuery.textScalerOf(context);
     final grown = [
@@ -67,61 +57,29 @@ class AccountCreditCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       height: height + (grown > 0 ? grown : 0),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: selected ? scheme.onSurface : Colors.transparent,
           width: 2.5,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: selected ? .45 : .25),
-            blurRadius: selected ? 22 : 14,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: Material(
           color: Colors.transparent,
           child: Ink(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [color, to],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
+            decoration: BoxDecoration(color: color),
             child: InkWell(
               onTap: onTap,
               child: Stack(
                 children: [
-                  // Soft rings, like the print on a real card.
-                  Positioned(
-                    right: -50,
-                    top: -60,
-                    child: _ring(180, .10),
-                  ),
-                  Positioned(
-                    right: 40,
-                    bottom: -90,
-                    child: _ring(170, .07),
-                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .22),
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(icon, color: Colors.white, size: 20),
-                          ),
+                          Icon(icon, color: Colors.white, size: 24),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -146,10 +104,6 @@ class AccountCreditCard extends StatelessWidget {
                         const SizedBox(height: 10),
                         Row(children: [
                           _chip(),
-                          const SizedBox(width: 10),
-                          Icon(Icons.wifi_rounded,
-                              size: 18,
-                              color: Colors.white.withValues(alpha: .7)),
                         ]),
                         const Spacer(),
                         Row(
@@ -216,28 +170,12 @@ class AccountCreditCard extends StatelessWidget {
     );
   }
 
-  Widget _ring(double size, double alpha) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: alpha),
-            width: 26,
-          ),
-        ),
-      );
-
   Widget _chip() => Container(
         width: 38,
         height: 28,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(
-            colors: [Color(0xFFF6E7A8), Color(0xFFD9B95B)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: const Color(0xFFE6CB7F),
         ),
         child: Center(
           child: Container(

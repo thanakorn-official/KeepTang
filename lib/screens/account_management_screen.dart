@@ -1,4 +1,3 @@
-import '../widgets/pattern_background.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/content_width.dart';
@@ -433,7 +432,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: const Color(0xFF0A665E),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,7 +493,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             Container(
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: ListTile(
                 dense: true,
@@ -635,28 +634,24 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
         valueListenable: languageNotifier,
-        builder: (context, _, __) => PatternBackground(
-            pattern: BgPattern.circuit,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
-              body: ContentWidth(
-                  child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16,
-                  20,
-                  MediaQuery.of(context).padding.bottom + 28,
-                ),
-                children: [
-                  _identityCard(),
-                  _heading(
-                      _isMember ? 'accountSecurity' : 'guestAccountActions'),
-                  _isMember ? _memberActions() : _guestActions(),
-                  _heading('accountSession'),
-                  _dangerAction(),
-                ],
-              )),
-            )),
+        builder: (context, _, __) => Scaffold(
+          appBar: AppBar(title: ScrambleText(T.get('accountManagement'))),
+          body: ContentWidth(
+              child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(context).padding.bottom + 28,
+            ),
+            children: [
+              _identityCard(),
+              _heading(_isMember ? 'accountSecurity' : 'guestAccountActions'),
+              _isMember ? _memberActions() : _guestActions(),
+              _heading('accountSession'),
+              _dangerAction(),
+            ],
+          )),
+        ),
       );
 }

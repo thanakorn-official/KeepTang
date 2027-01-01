@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../main.dart' show languageNotifier;
 import '../utils/l10n.dart';
 import '../utils/money.dart';
+import '../utils/app_tokens.dart';
 
 /// Adds thousands separators while typing ("5000" -> "5,000"), allows one
 /// decimal point with at most two digits, and a leading minus when
@@ -148,7 +149,7 @@ class BalanceInputBox extends StatelessWidget {
           onPressed: enabled ? onTap : null,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           side: BorderSide(color: tint.withValues(alpha: .35)),
           backgroundColor: scheme.surface,
         );
@@ -157,27 +158,14 @@ class BalanceInputBox extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [color.withValues(alpha: .13), color.withValues(alpha: .04)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: color.withValues(alpha: .45), width: 1.5),
+        borderRadius: AppRadius.circularLg,
+        color: Theme.of(context).inputDecorationTheme.fillColor,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(Icons.savings_rounded, color: color, size: 20),
-            ),
+            Icon(Icons.savings_rounded, color: color, size: 24),
             const SizedBox(width: 10),
             Expanded(
               child: Text(T.get('balBoxTitle'),

@@ -1,5 +1,5 @@
+import '../models/transaction_model.dart';
 import '../utils/legacy_icons.dart';
-import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -20,6 +20,7 @@ import 'privacy_screen.dart';
 import '../services/data_export_service.dart';
 import '../services/home_widget_service.dart';
 import '../services/noah_sync_service.dart';
+import '../services/phone_first.dart';
 import '../services/slips/slip_reader_service.dart';
 import 'account_management_screen.dart';
 import '../widgets/app_logo.dart';
@@ -37,6 +38,9 @@ import '../widgets/sheet_widgets.dart';
 import '../widgets/theme_mode_tile.dart';
 import '../widgets/theme_transition.dart';
 import '../utils/app_theme.dart';
+import '../widgets/disc.dart';
+import '../utils/app_tokens.dart';
+import '../widgets/add_bar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -106,8 +110,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       GuestService.activeDocument.collection('transactions');
 
   bool _isInTrash(QueryDocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return data['deletedAt'] is Timestamp;
+    return TransactionModel.inTrash(doc.data() as Map<String, dynamic>);
+  }
+
+  /// When it was deleted; now, while the server has not said so yet.
+  static DateTime _deletedAt(QueryDocumentSnapshot doc) {
+    final at = (doc.data() as Map<String, dynamic>)['deletedAt'];
+    return at is Timestamp ? at.toDate().toLocal() : DateTime.now();
   }
 
   Future<void> _purgeExpiredTrash() async {
@@ -132,257 +141,228 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => PatternBackground(
-            pattern: BgPattern.circuit,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: ScrambleText(T.get('trash')),
-                actions: [
-                  IconButton(
-                    tooltip: T.get('emptyTrash'),
-                    icon: const Icon(Icons.delete_sweep_rounded),
-                    onPressed: () async {
-                      final snapshot = await _transactionsCollection.get();
-                      final trashDocs =
-                          snapshot.docs.where(_isInTrash).toList();
-                      if (trashDocs.isEmpty || !context.mounted) return;
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          icon: const Icon(Icons.delete_forever_rounded),
-                          title: ScrambleText(T.get('emptyTrash')),
-                          content: Text(
-                            T.get('emptyTrashConfirmContent').replaceAll(
-                                '{count}', trashDocs.length.toString()),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, false),
-                              child: ScrambleText(T.get('cancel')),
-                            ),
-                            FilledButton.icon(
-                              onPressed: () =>
-                                  Navigator.pop(dialogContext, true),
-                              icon: const Icon(Icons.delete_forever_rounded),
-                              label: ScrambleText(T.get('emptyTrash')),
-                            ),
-                          ],
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: ScrambleText(T.get('trash')),
+            actions: [
+              IconButton(
+                tooltip: T.get('emptyTrash'),
+                icon: const Icon(Icons.delete_sweep_rounded),
+                onPressed: () async {
+                  final snapshot = await _transactionsCollection.get();
+                  final trashDocs = snapshot.docs.where(_isInTrash).toList();
+                  if (trashDocs.isEmpty || !context.mounted) return;
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      icon: const Icon(Icons.delete_forever_rounded),
+                      title: ScrambleText(T.get('emptyTrash')),
+                      content: Text(
+                        T
+                            .get('emptyTrashConfirmContent')
+                            .replaceAll('{count}', trashDocs.length.toString()),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: ScrambleText(T.get('cancel')),
                         ),
-                      );
-                      if (confirmed != true) return;
-                      for (var i = 0; i < trashDocs.length; i += 400) {
-                        final batch = FirebaseFirestore.instance.batch();
-                        for (final doc in trashDocs.skip(i).take(400)) {
-                          batch.delete(doc.reference);
-                        }
-                        await batch.commit();
-                      }
-                    },
-                  ),
-                ],
+                        FilledButton.icon(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          icon: const Icon(Icons.delete_forever_rounded),
+                          label: ScrambleText(T.get('emptyTrash')),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true) return;
+                  for (var i = 0; i < trashDocs.length; i += 400) {
+                    final batch = FirebaseFirestore.instance.batch();
+                    for (final doc in trashDocs.skip(i).take(400)) {
+                      batch.delete(doc.reference);
+                    }
+                    await batch.commit();
+                  }
+                },
               ),
-              body: ContentWidth(
-                  child: StreamBuilder<QuerySnapshot>(
-                stream: _transactionsCollection.snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(
-                        child: StateMessage(
-                            kind: StateKind.error,
-                            title: T.get('loadError'),
-                            message: T.get('loadErrorHint')));
-                  }
-                  if (!snapshot.hasData) {
-                    return const SkeletonPulse(child: SkeletonList());
-                  }
-                  final docs = snapshot.data!.docs.where(_isInTrash).toList()
-                    ..sort((a, b) {
-                      final aDeleted = (a.data()
-                          as Map<String, dynamic>)['deletedAt'] as Timestamp;
-                      final bDeleted = (b.data()
-                          as Map<String, dynamic>)['deletedAt'] as Timestamp;
-                      return bDeleted.compareTo(aDeleted);
-                    });
-                  if (docs.isEmpty) {
-                    return Center(
-                        child: StateMessage(
-                            kind: StateKind.empty,
-                            icon: Icons.delete_outline_rounded,
-                            title: T.get('trashEmpty'),
-                            message: T.get('trashEmptyHint')));
-                  }
+            ],
+          ),
+          body: ContentWidth(
+              child: StreamBuilder<QuerySnapshot>(
+            stream: _transactionsCollection.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                    child: StateMessage(
+                        kind: StateKind.error,
+                        title: T.get('loadError'),
+                        message: T.get('loadErrorHint')));
+              }
+              if (!snapshot.hasData) {
+                return const SkeletonPulse(child: SkeletonList());
+              }
+              final docs = snapshot.data!.docs.where(_isInTrash).toList()
+                ..sort((a, b) => _deletedAt(b).compareTo(_deletedAt(a)));
+              if (docs.isEmpty) {
+                return Center(
+                    child: StateMessage(
+                        kind: StateKind.empty,
+                        icon: Icons.delete_outline_rounded,
+                        title: T.get('trashEmpty'),
+                        message: T.get('trashEmptyHint')));
+              }
 
-                  return ListView.builder(
-                    itemCount: docs.length,
-                    itemBuilder: (context, index) {
-                      final doc = docs[index];
-                      final data = doc.data() as Map<String, dynamic>;
-                      final amount = (data['amount'] as num?)?.toDouble() ?? 0;
-                      final rawDate = data['date'];
-                      final transactionDate = rawDate is Timestamp
-                          ? rawDate.toDate().toLocal()
-                          : DateTime.tryParse(rawDate?.toString() ?? '')
-                              ?.toLocal();
-                      final deletedAt =
-                          (data['deletedAt'] as Timestamp).toDate().toLocal();
-                      final isExpense =
-                          data['isExpense'] == true || data['isExpense'] == 1;
-                      final title = data['title']?.toString() ?? '';
-                      final category =
-                          data['category']?.toString() ?? _unspecified;
-                      final categoryColor = _getCategoryColor(category);
-                      final categoryIcon = category == 'transfer'
-                          ? Icons.swap_horiz_rounded
-                          : _getCategoryIcon(category);
-                      final payment =
-                          data['paymentMethod']?.toString() ?? _unspecified;
+              return ListView.builder(
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final doc = docs[index];
+                  final data = doc.data() as Map<String, dynamic>;
+                  final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+                  final rawDate = data['date'];
+                  final transactionDate = rawDate is Timestamp
+                      ? rawDate.toDate().toLocal()
+                      : DateTime.tryParse(rawDate?.toString() ?? '')?.toLocal();
+                  final deletedAt = _deletedAt(doc);
+                  final isExpense =
+                      data['isExpense'] == true || data['isExpense'] == 1;
+                  final title = data['title']?.toString() ?? '';
+                  final category = data['category']?.toString() ?? _unspecified;
+                  final categoryColor = _getCategoryColor(category);
+                  final categoryIcon = category == 'transfer'
+                      ? Icons.swap_horiz_rounded
+                      : _getCategoryIcon(category);
+                  final payment =
+                      data['paymentMethod']?.toString() ?? _unspecified;
 
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 5),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor:
-                                    categoryColor.withValues(alpha: .14),
-                                child: Icon(
-                                  categoryIcon,
-                                  color: categoryColor,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                  return Card(
+                    margin:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          IconDisc(categoryIcon, categoryColor),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                            child: Text(title,
-                                                style: const TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.w700),
-                                                maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis)),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          '${isExpense ? '-' : '+'}฿${NumberFormat('#,##0.00').format(amount)}',
-                                          style: TextStyle(
-                                              color: isExpense
-                                                  ? Readable.expense(
-                                                      Theme.of(context)
-                                                          .brightness)
-                                                  : Readable.income(
-                                                      Theme.of(context)
-                                                          .brightness),
-                                              fontWeight: FontWeight.bold),
-                                        ),
-                                      ],
+                                    Expanded(
+                                        child: Text(title,
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w700),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${isExpense ? '-' : '+'}฿${NumberFormat('#,##0.00').format(amount)}',
+                                      style: TextStyle(
+                                          color: isExpense
+                                              ? Readable.expense(
+                                                  Theme.of(context).brightness)
+                                              : Readable.income(
+                                                  Theme.of(context).brightness),
+                                          fontWeight: FontWeight.bold),
                                     ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                        '${T.get(isExpense ? 'expense' : 'income')} · ${category == 'transfer' ? T.get('transfer') : shownName(category)} · ${shownName(payment)}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall),
-                                    if (transactionDate != null)
-                                      Text(
-                                          '${T.get('transactionDate')} ${DateFormat('dd/MM/yyyy HH:mm').format(transactionDate)}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall),
-                                    Text(
-                                        '${T.get('deletedAt')} ${DateFormat('dd/MM/yyyy HH:mm').format(deletedAt)}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error)),
                                   ],
                                 ),
+                                const SizedBox(height: 5),
+                                Text(
+                                    '${T.get(isExpense ? 'expense' : 'income')}  ${category == 'transfer' ? T.get('transfer') : shownName(category)} · ${shownName(payment)}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall),
+                                if (transactionDate != null)
+                                  Text(
+                                      '${T.get('transactionDate')} ${DateFormat('dd/MM/yyyy HH:mm').format(transactionDate)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall),
+                                Text(
+                                    '${T.get('deletedAt')} ${DateFormat('dd/MM/yyyy HH:mm').format(deletedAt)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                constraints: const BoxConstraints(),
+                                padding: const EdgeInsets.all(8),
+                                tooltip: T.get('restore'),
+                                icon: const Icon(Icons.restore_rounded),
+                                onPressed: () => doc.reference
+                                    .update({'deletedAt': FieldValue.delete()}),
                               ),
-                              const SizedBox(width: 4),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    constraints: const BoxConstraints(),
-                                    padding: const EdgeInsets.all(8),
-                                    tooltip: T.get('restore'),
-                                    icon: const Icon(Icons.restore_rounded),
-                                    onPressed: () => doc.reference.update(
-                                        {'deletedAt': FieldValue.delete()}),
-                                  ),
-                                  IconButton(
-                                    constraints: const BoxConstraints(),
-                                    padding: const EdgeInsets.all(8),
-                                    tooltip: T.get('deletePermanently'),
-                                    icon: const Icon(
-                                        Icons.delete_forever_rounded),
-                                    onPressed: () async {
-                                      final confirmed = await showDialog<bool>(
-                                        context: context,
-                                        builder: (dialogContext) => AlertDialog(
+                              IconButton(
+                                constraints: const BoxConstraints(),
+                                padding: const EdgeInsets.all(8),
+                                tooltip: T.get('deletePermanently'),
+                                icon: const Icon(Icons.delete_forever_rounded),
+                                onPressed: () async {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (dialogContext) => AlertDialog(
+                                      icon: const Icon(
+                                        Icons.delete_forever_rounded,
+                                      ),
+                                      title: ScrambleText(
+                                          T.get('deleteConfirmTitle')),
+                                      content: Text(
+                                        T
+                                            .get('deleteNamedConfirmContent')
+                                            .replaceAll(
+                                              '{name}',
+                                              (doc.data() as Map<String,
+                                                      dynamic>)['title']
+                                                  .toString(),
+                                            ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(
+                                              dialogContext, false),
+                                          child: ScrambleText(T.get('cancel')),
+                                        ),
+                                        FilledButton.icon(
+                                          onPressed: () => Navigator.pop(
+                                              dialogContext, true),
                                           icon: const Icon(
                                             Icons.delete_forever_rounded,
                                           ),
-                                          title: ScrambleText(
-                                              T.get('deleteConfirmTitle')),
-                                          content: Text(
-                                            T
-                                                .get(
-                                                    'deleteNamedConfirmContent')
-                                                .replaceAll(
-                                                  '{name}',
-                                                  (doc.data() as Map<String,
-                                                          dynamic>)['title']
-                                                      .toString(),
-                                                ),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () => Navigator.pop(
-                                                  dialogContext, false),
-                                              child:
-                                                  ScrambleText(T.get('cancel')),
-                                            ),
-                                            FilledButton.icon(
-                                              onPressed: () => Navigator.pop(
-                                                  dialogContext, true),
-                                              icon: const Icon(
-                                                Icons.delete_forever_rounded,
-                                              ),
-                                              label: ScrambleText(
-                                                  T.get('deletePermanently')),
-                                            ),
-                                          ],
+                                          label: ScrambleText(
+                                              T.get('deletePermanently')),
                                         ),
-                                      );
-                                      if (confirmed == true) {
-                                        await doc.reference.delete();
-                                      }
-                                    },
-                                  ),
-                                ],
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed == true) {
+                                    await doc.reference.delete();
+                                  }
+                                },
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    },
+                        ],
+                      ),
+                    ),
                   );
                 },
-              )),
-            )),
+              );
+            },
+          )),
+        ),
       ),
     );
   }
@@ -393,12 +373,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .where('category', isEqualTo: oldCategory)
         .get();
 
-    if (querySnapshot.docs.isNotEmpty) {
+    // (A batch takes 500 changes at most.)
+    for (var i = 0; i < querySnapshot.docs.length; i += 400) {
       final batch = FirebaseFirestore.instance.batch();
-      for (var doc in querySnapshot.docs) {
+      for (final doc in querySnapshot.docs.skip(i).take(400)) {
         batch.update(doc.reference, {'category': newCategory});
       }
-      await batch.commit();
+      await handOver(batch.commit(), onRefused: (_) {});
     }
   }
 
@@ -628,23 +609,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: selectedColor.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                            color: selectedColor.withValues(alpha: .35)),
+                        color: Theme.of(context).inputDecorationTheme.fillColor,
+                        borderRadius: AppRadius.circularLg,
                       ),
                       child: Row(children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: selectedColor,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child:
-                              Icon(selectedIcon, color: Colors.white, size: 28),
-                        ),
+                        IconDisc(selectedIcon, selectedColor, size: 48),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(
@@ -692,9 +661,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ? selectedColor
                                   : scheme.surfaceContainerHighest
                                       .withValues(alpha: .6),
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(10),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(10),
                                 onTap: () =>
                                     setDialogState(() => selectedIcon = icon),
                                 child: Icon(icon,
@@ -828,7 +797,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 margin: const EdgeInsets.only(bottom: 10),
                 color: isPicked ? scheme.primaryContainer : null,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                   side: isPicked
                       ? BorderSide(color: scheme.primary, width: 1.5)
                       : BorderSide.none,
@@ -849,23 +818,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
                     child: Row(children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: isPicked
-                              ? scheme.primary
-                              : color.withValues(alpha: .15),
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Icon(
-                          isPicked
-                              ? Icons.check_rounded
-                              : locked
-                                  ? Icons.lock_outline_rounded
-                                  : _getCategoryIcon(cat),
-                          color: isPicked ? scheme.onPrimary : color,
-                        ),
+                      IconDisc(
+                        isPicked
+                            ? Icons.check_rounded
+                            : locked
+                                ? Icons.lock_outline_rounded
+                                : _getCategoryIcon(cat),
+                        isPicked ? scheme.primary : color,
+                        size: 42,
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -918,7 +878,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     margin: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
                       color: scheme.error,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.delete_rounded, color: scheme.onError),
@@ -958,120 +918,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SectionTitle(
                     T.get('manageCategories'),
                     padding: const EdgeInsets.fromLTRB(2, 14, 2, 2),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        T.count('categoriesCount', _categories.length),
-                        style: TextStyle(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12),
-                      ),
-                    ),
+                    trailing:
+                        Tag(T.count('categoriesCount', _categories.length)),
                   ),
                 ],
               ),
             );
 
             final bottomPad = MediaQuery.of(context).padding.bottom + 96;
-            return PatternBackground(
-                pattern: BgPattern.circuit,
-                child: Scaffold(
-                  backgroundColor: Colors.transparent,
-                  appBar: AppBar(
-                    title: ScrambleText(T.get('manageCategories')),
-                  ),
-                  body: ContentWidth(
-                      child: Column(children: [
-                    header,
-                    Expanded(
-                      child: visible.isEmpty
-                          ? Center(
-                              child: Text(T.get('noCategoryMatch'),
-                                  style: TextStyle(
-                                      color: scheme.onSurfaceVariant)))
-                          : searching
-                              ? ListView(
-                                  padding:
-                                      EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-                                  children: [
-                                    for (final (i, cat) in visible)
-                                      swipeable(i, cat)
-                                  ],
-                                )
-                              : ReorderableListView.builder(
-                                  buildDefaultDragHandles: false,
-                                  proxyDecorator: (child, _, __) => Material(
-                                      color: Colors.transparent,
-                                      elevation: 6,
-                                      borderRadius: BorderRadius.circular(18),
-                                      child: child),
-                                  onReorderItem: (oldIndex, newIndex) async {
-                                    setState(() {
-                                      final category =
-                                          _categories.removeAt(oldIndex);
-                                      _categories.insert(newIndex, category);
-                                    });
-                                    setModalState(() {});
-                                    await _saveCategories();
-                                  },
-                                  padding:
-                                      EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
-                                  itemCount: _categories.length,
-                                  itemBuilder: (context, index) => KeyedSubtree(
-                                    key: ValueKey('k-${_categories[index]}'),
-                                    child: swipeable(index, _categories[index]),
-                                  ),
-                                ),
+            return Scaffold(
+              appBar: AppBar(
+                title: ScrambleText(T.get('manageCategories')),
+              ),
+              body: ContentWidth(
+                  child: Column(children: [
+                header,
+                Expanded(
+                  child: visible.isEmpty
+                      ? Center(
+                          child: Text(T.get('noCategoryMatch'),
+                              style: TextStyle(color: scheme.onSurfaceVariant)))
+                      : searching
+                          ? ListView(
+                              padding:
+                                  EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+                              children: [
+                                for (final (i, cat) in visible)
+                                  swipeable(i, cat)
+                              ],
+                            )
+                          : ReorderableListView.builder(
+                              buildDefaultDragHandles: false,
+                              proxyDecorator: (child, _, __) => Material(
+                                  color: Colors.transparent,
+                                  elevation: 6,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: child),
+                              onReorderItem: (oldIndex, newIndex) async {
+                                setState(() {
+                                  final category =
+                                      _categories.removeAt(oldIndex);
+                                  _categories.insert(newIndex, category);
+                                });
+                                setModalState(() {});
+                                await _saveCategories();
+                              },
+                              padding:
+                                  EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+                              itemCount: _categories.length,
+                              itemBuilder: (context, index) => KeyedSubtree(
+                                key: ValueKey('k-${_categories[index]}'),
+                                child: swipeable(index, _categories[index]),
+                              ),
+                            ),
+                ),
+              ])),
+              bottomNavigationBar: selected.isEmpty
+                  ? AddBar(
+                      label: T.get('addCategory'),
+                      onAdd: () => _showCategoryDialog(setModalState))
+                  : SafeArea(
+                      child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(children: [
+                            Expanded(
+                                child: Text(
+                                    '${selected.length} ${T.get('selectedTransactions')}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700))),
+                            TextButton(
+                                onPressed: () => setModalState(selected.clear),
+                                child: ScrambleText(T.get('cancel'))),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: scheme.error,
+                                    foregroundColor: scheme.onError),
+                                onPressed: () async {
+                                  final remove = selected.toList();
+                                  selected.clear();
+                                  await _deleteCategories(remove);
+                                  setModalState(() {});
+                                },
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                label: ScrambleText(T.get('delete'))),
+                          ])),
                     ),
-                  ])),
-                  floatingActionButtonLocation:
-                      FloatingActionButtonLocation.centerFloat,
-                  floatingActionButton: selected.isNotEmpty
-                      ? null
-                      : FloatingActionButton.extended(
-                          onPressed: () => _showCategoryDialog(setModalState),
-                          icon: const Icon(Icons.add_rounded),
-                          label: Text(T.get('addCategory'),
-                              style: const TextStyle(fontSize: 16)),
-                        ),
-                  bottomNavigationBar: selected.isEmpty
-                      ? null
-                      : SafeArea(
-                          child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(children: [
-                                Expanded(
-                                    child: Text(
-                                        '${selected.length} ${T.get('selectedTransactions')}',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700))),
-                                TextButton(
-                                    onPressed: () =>
-                                        setModalState(selected.clear),
-                                    child: ScrambleText(T.get('cancel'))),
-                                const SizedBox(width: 8),
-                                FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                        backgroundColor: scheme.error,
-                                        foregroundColor: scheme.onError),
-                                    onPressed: () async {
-                                      final remove = selected.toList();
-                                      selected.clear();
-                                      await _deleteCategories(remove);
-                                      setModalState(() {});
-                                    },
-                                    icon: const Icon(
-                                        Icons.delete_outline_rounded),
-                                    label: ScrambleText(T.get('delete'))),
-                              ])),
-                        ),
-                ));
+            );
           },
         ),
       ),
@@ -1127,7 +1060,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       spacing: 14,
                       runSpacing: 14,
                       children: [
-                        for (var i = 0; i < AppThemes.accents.length; i++)
+                        for (final i in AppThemes.accentOrder)
                           Semantics(
                             button: true,
                             selected: accent == i,
@@ -1139,7 +1072,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 width: 48,
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: AppThemes.accents[i],
+                                  color: AppThemes.swatch(
+                                      i, Theme.of(context).brightness),
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: accent == i
@@ -1222,19 +1156,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
-  /// Leading icon in a soft tinted rounded square.
-  Widget _lead(IconData icon) {
-    final primary = Theme.of(context).colorScheme.primary;
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: primary.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, size: 22, color: primary),
-    );
-  }
+  Widget _lead(IconData icon) => Icon(icon,
+      size: 24, color: Theme.of(context).colorScheme.onSurfaceVariant);
 
   // ---- tour ------------------------------------------------------------
 
@@ -1333,301 +1256,281 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ValueListenableBuilder<String>(
       valueListenable: languageNotifier,
       builder: (context, currentLang, child) {
-        return PatternBackground(
-            pattern: BgPattern.circuit,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: ScrambleText(T.get('settings')),
-                centerTitle: false,
-              ),
-              body: ContentWidth(
-                  child: _loadingSettings
-                      ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
-                      : ListView(
-                          // Build the whole (short) page up front: the tour
-                          // scrolls to stops further down, and a stop that
-                          // was never built would be skipped (Help was, once
-                          // the widget section pushed it down).
-                          scrollCacheExtent:
-                              const ScrollCacheExtent.pixels(4000),
-                          padding: EdgeInsets.only(
-                            left: 20,
-                            right: 20,
-                            top: 16,
-                            bottom: MediaQuery.of(context).padding.bottom + 24,
+        return Scaffold(
+          appBar: AppBar(
+            title: ScrambleText(T.get('settings')),
+            centerTitle: false,
+          ),
+          body: ContentWidth(
+              child: _loadingSettings
+                  ? const SkeletonPulse(child: SkeletonList(itemCount: 6))
+                  : ListView(
+                      // Build the whole (short) page up front: the tour
+                      // scrolls to stops further down, and a stop that
+                      // was never built would be skipped (Help was, once
+                      // the widget section pushed it down).
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
+                      padding: EdgeInsets.only(
+                        left: 20,
+                        right: 20,
+                        top: 16,
+                        bottom: MediaQuery.of(context).padding.bottom + 24,
+                      ),
+                      children: [
+                        // The page's one hint, right under its title.
+                        PageHint(T.get('settingsHint')),
+                        _buildSectionHeading('account'),
+                        Card(
+                          key: _tourAccountKey,
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 8,
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFF0A665E),
+                              foregroundColor: Colors.white,
+                              child: Icon(
+                                AccountService.user == null
+                                    ? Icons.person_outline_rounded
+                                    : Icons.verified_user_rounded,
+                              ),
+                            ),
+                            title: ScrambleText(T.get('accountManagement')),
+                            subtitle: _oneLine(
+                                '${GuestService.workspaceName ?? GuestService.guestId} '
+                                '(${AccountService.user?.email ?? T.get('guestMode')})'),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AccountManagementScreen(),
+                              ),
+                            ),
                           ),
-                          children: [
-                            // The page's one hint, right under its title.
-                            PageHint(T.get('settingsHint')),
-                            _buildSectionHeading('account'),
-                            Card(
-                              key: _tourAccountKey,
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 8,
-                                ),
-                                leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFF0A665E),
-                                  foregroundColor: Colors.white,
-                                  child: Icon(
-                                    AccountService.user == null
-                                        ? Icons.person_outline_rounded
-                                        : Icons.verified_user_rounded,
-                                  ),
-                                ),
-                                title: ScrambleText(T.get('accountManagement')),
-                                subtitle: _oneLine(
-                                    '${GuestService.workspaceName ?? GuestService.guestId} · '
-                                    '${AccountService.user?.email ?? T.get('guestMode')}'),
+                        ),
+                        _buildSectionHeading('settingsDataTools'),
+                        Card(
+                          key: _tourDataKey,
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: _lead(Icons.category_rounded),
+                                title: ScrambleText(T.get('manageCategories')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: _openManageCategoriesScreen,
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: _lead(Icons.account_balance_rounded),
+                                title: ScrambleText(T.get('managePayments')),
                                 trailing:
                                     const Icon(Icons.chevron_right_rounded),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(
-                                    builder: (_) =>
-                                        const AccountManagementScreen(),
-                                  ),
+                                      builder: (_) =>
+                                          const PaymentAccountsScreen()),
                                 ),
                               ),
-                            ),
-                            _buildSectionHeading('settingsDataTools'),
-                            Card(
-                              key: _tourDataKey,
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  ListTile(
-                                    leading: _lead(Icons.category_rounded),
-                                    title:
-                                        ScrambleText(T.get('manageCategories')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: _openManageCategoriesScreen,
+                              const Divider(height: 1, indent: 56),
+                              if (SlipReaderService.supported) ...[
+                                ListTile(
+                                  leading:
+                                      _lead(Icons.document_scanner_rounded),
+                                  title: ScrambleText(T.get('obSettingsSlips')),
+                                  trailing:
+                                      const Icon(Icons.chevron_right_rounded),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            const SlipSettingsScreen()),
                                   ),
-                                  const Divider(height: 1, indent: 72),
-                                  ListTile(
-                                    leading:
-                                        _lead(Icons.account_balance_rounded),
-                                    title:
-                                        ScrambleText(T.get('managePayments')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) =>
-                                              const PaymentAccountsScreen()),
-                                    ),
+                                ),
+                                const Divider(height: 1, indent: 56),
+                              ],
+                              ListTile(
+                                leading: _lead(Icons.psychology_rounded),
+                                title: ScrambleText(T.get('smartMemory')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const SmartMemoryScreen()),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: _lead(Icons.delete_outline_rounded),
+                                title: ScrambleText(T.get('trash')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: _openTrash,
+                              ),
+                            ],
+                          ),
+                        ),
+                        _buildSectionHeading('settingsDisplay'),
+                        Card(
+                          key: _tourDisplayKey,
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: _lead(Icons.palette_rounded),
+                                title: ScrambleText(T.get('theme')),
+                                subtitle: ValueListenableBuilder<String>(
+                                  valueListenable: themeNotifier,
+                                  builder: (context, mode, _) =>
+                                      ValueListenableBuilder<int>(
+                                    valueListenable: accentNotifier,
+                                    builder: (context, accent, _) => _oneLine(
+                                        '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')}  ${T.get('accent$accent')}'),
                                   ),
-                                  const Divider(height: 1, indent: 72),
-                                  if (SlipReaderService.supported) ...[
-                                    ListTile(
-                                      leading:
-                                          _lead(Icons.document_scanner_rounded),
-                                      title: ScrambleText(
-                                          T.get('obSettingsSlips')),
-                                      trailing: const Icon(
-                                          Icons.chevron_right_rounded),
-                                      onTap: () => Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                            builder: (_) =>
-                                                const SlipSettingsScreen()),
-                                      ),
-                                    ),
-                                    const Divider(height: 1, indent: 72),
-                                  ],
-                                  ListTile(
-                                    leading: _lead(Icons.psychology_rounded),
-                                    title: ScrambleText(T.get('smartMemory')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) =>
-                                              const SmartMemoryScreen()),
-                                    ),
+                                ),
+                                trailing: ValueListenableBuilder<int>(
+                                  valueListenable: accentNotifier,
+                                  builder: (context, accent, _) => CircleAvatar(
+                                    radius: 11,
+                                    backgroundColor: AppThemes.swatch(
+                                        accent, Theme.of(context).brightness),
                                   ),
-                                  const Divider(height: 1, indent: 72),
-                                  ListTile(
-                                    leading:
-                                        _lead(Icons.delete_outline_rounded),
-                                    title: ScrambleText(T.get('trash')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: _openTrash,
-                                  ),
-                                ],
+                                ),
+                                onTap: _chooseTheme,
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                leading: _lead(Icons.language_rounded),
+                                title: ScrambleText(T.get('language')),
+                                subtitle: _oneLine(T.get(currentLang == 'th'
+                                    ? 'thaiLanguage'
+                                    : 'englishLanguage')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: _chooseLanguage,
+                              ),
+                            ],
+                          ),
+                        ),
+                        // The widget belongs to a phone's home screen.
+                        if (!kIsWeb) ...[
+                          _buildSectionHeading('settingsWidget'),
+                          Card(
+                            clipBehavior: Clip.antiAlias,
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: HomeWidgetService.showAmounts,
+                              builder: (context, show, _) => SwitchListTile(
+                                key: const ValueKey('settings-widget-amounts'),
+                                secondary: _lead(Icons.widgets_rounded),
+                                title: ScrambleText(T.get('widgetShowAmounts')),
+                                subtitle: Text(
+                                  '${T.get(show ? 'widgetShowAmountsOn' : 'widgetShowAmountsOff')}\n${T.get('widgetHowTo')}',
+                                ),
+                                isThreeLine: true,
+                                value: show,
+                                onChanged: HomeWidgetService.setShowAmounts,
                               ),
                             ),
-                            _buildSectionHeading('settingsDisplay'),
-                            Card(
-                              key: _tourDisplayKey,
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  ListTile(
-                                    leading: _lead(Icons.palette_rounded),
-                                    title: ScrambleText(T.get('theme')),
-                                    subtitle: ValueListenableBuilder<String>(
-                                      valueListenable: themeNotifier,
-                                      builder: (context, mode, _) =>
-                                          ValueListenableBuilder<int>(
-                                        valueListenable: accentNotifier,
-                                        builder: (context, accent, _) => _oneLine(
-                                            '${T.get(mode == 'dark' ? 'darkMode' : 'lightMode')} · ${T.get('accent$accent')}'),
-                                      ),
-                                    ),
-                                    trailing: ValueListenableBuilder<int>(
-                                      valueListenable: accentNotifier,
-                                      builder: (context, accent, _) =>
-                                          CircleAvatar(
-                                        radius: 11,
-                                        backgroundColor:
-                                            AppThemes.accents[accent],
-                                      ),
-                                    ),
-                                    onTap: _chooseTheme,
-                                  ),
-                                  const Divider(height: 1, indent: 72),
-                                  ListTile(
-                                    leading: _lead(Icons.language_rounded),
-                                    title: ScrambleText(T.get('language')),
-                                    subtitle: _oneLine(T.get(currentLang == 'th'
-                                        ? 'thaiLanguage'
-                                        : 'englishLanguage')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: _chooseLanguage,
-                                  ),
-                                ],
+                          ),
+                        ],
+                        _buildSectionHeading('settingsPrivacy'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                key: const ValueKey('settings-export'),
+                                leading: _lead(Icons.download_rounded),
+                                title: ScrambleText(T.get('exportTitle')),
+                                subtitle: _oneLine(T.get('exportSubtitle')),
+                                trailing: _exporting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2))
+                                    : const Icon(Icons.chevron_right_rounded),
+                                onTap: _exporting ? null : _exportData,
                               ),
-                            ),
-                            // The widget belongs to a phone's home screen.
-                            if (!kIsWeb) ...[
-                              _buildSectionHeading('settingsWidget'),
-                              Card(
-                                clipBehavior: Clip.antiAlias,
-                                child: ValueListenableBuilder<bool>(
-                                  valueListenable:
-                                      HomeWidgetService.showAmounts,
-                                  builder: (context, show, _) => SwitchListTile(
-                                    key: const ValueKey(
-                                        'settings-widget-amounts'),
-                                    secondary: _lead(Icons.widgets_rounded),
-                                    title: ScrambleText(
-                                        T.get('widgetShowAmounts')),
-                                    subtitle: Text(
-                                      '${T.get(show ? 'widgetShowAmountsOn' : 'widgetShowAmountsOff')}\n${T.get('widgetHowTo')}',
-                                    ),
-                                    isThreeLine: true,
-                                    value: show,
-                                    onChanged: HomeWidgetService.setShowAmounts,
+                              if (NoahSyncService.available) ...[
+                                const Divider(height: 1, indent: 56),
+                                ValueListenableBuilder<NoahSyncState>(
+                                  valueListenable: NoahSyncService.state,
+                                  builder: (context, state, _) =>
+                                      SwitchListTile(
+                                    key: const ValueKey('settings-noah'),
+                                    secondary: _lead(Icons.insights_rounded),
+                                    title: ScrambleText(T.get('noahSync')),
+                                    subtitle: Text(T.get(switch (state) {
+                                      NoahSyncState.off => 'noahSyncOff',
+                                      NoahSyncState.waiting =>
+                                        'noahSyncWaiting',
+                                      NoahSyncState.sent => 'noahSyncSent',
+                                      NoahSyncState.away => 'noahSyncAway',
+                                    })),
+                                    value: state != NoahSyncState.off,
+                                    onChanged: NoahSyncService.setEnabled,
                                   ),
+                                ),
+                              ],
+                              const Divider(height: 1, indent: 56),
+                              ListTile(
+                                key: const ValueKey('settings-privacy'),
+                                leading: _lead(Icons.privacy_tip_rounded),
+                                title: ScrambleText(T.get('privacyTitle')),
+                                subtitle: _oneLine(T.get('privacySubtitle')),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          PrivacyScreen(onExport: _exportData)),
                                 ),
                               ),
                             ],
-                            _buildSectionHeading('settingsPrivacy'),
-                            Card(
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  ListTile(
-                                    key: const ValueKey('settings-export'),
-                                    leading: _lead(Icons.download_rounded),
-                                    title: ScrambleText(T.get('exportTitle')),
-                                    subtitle: _oneLine(T.get('exportSubtitle')),
-                                    trailing: _exporting
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2))
-                                        : const Icon(
-                                            Icons.chevron_right_rounded),
-                                    onTap: _exporting ? null : _exportData,
-                                  ),
-                                  if (NoahSyncService.available) ...[
-                                    const Divider(height: 1, indent: 72),
-                                    ValueListenableBuilder<NoahSyncState>(
-                                      valueListenable: NoahSyncService.state,
-                                      builder: (context, state, _) =>
-                                          SwitchListTile(
-                                        key: const ValueKey('settings-noah'),
-                                        secondary:
-                                            _lead(Icons.insights_rounded),
-                                        title: ScrambleText(T.get('noahSync')),
-                                        subtitle: Text(T.get(switch (state) {
-                                          NoahSyncState.off => 'noahSyncOff',
-                                          NoahSyncState.waiting =>
-                                            'noahSyncWaiting',
-                                          NoahSyncState.sent => 'noahSyncSent',
-                                          NoahSyncState.away => 'noahSyncAway',
-                                        })),
-                                        value: state != NoahSyncState.off,
-                                        onChanged: NoahSyncService.setEnabled,
-                                      ),
-                                    ),
-                                  ],
-                                  const Divider(height: 1, indent: 72),
-                                  ListTile(
-                                    key: const ValueKey('settings-privacy'),
-                                    leading: _lead(Icons.privacy_tip_rounded),
-                                    title: ScrambleText(T.get('privacyTitle')),
-                                    subtitle:
-                                        _oneLine(T.get('privacySubtitle')),
-                                    trailing:
-                                        const Icon(Icons.chevron_right_rounded),
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) => PrivacyScreen(
-                                              onExport: _exportData)),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          ),
+                        ),
+                        _buildSectionHeading('settingsHelp'),
+                        Card(
+                          key: _tourHelpKey,
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: _lead(Icons.school_rounded),
+                            title: ScrambleText(T.get('settingsTourAgain')),
+                            trailing: const Icon(Icons.replay_rounded),
+                            onTap: () async {
+                              await CoachTour.resetAll();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(
+                                          T.get('settingsTourAgainDone'))));
+                            },
+                          ),
+                        ),
+                        _buildSectionHeading('about'),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 6),
+                            leading: const AppLogo(size: 40),
+                            title: ScrambleText(T.get('aboutTitle')),
+                            subtitle: _oneLine(T
+                                .get('app_version')
+                                .replaceAll('{version}', appBuildName ?? '—')),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const AboutScreen()),
                             ),
-                            _buildSectionHeading('settingsHelp'),
-                            Card(
-                              key: _tourHelpKey,
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                leading: _lead(Icons.school_rounded),
-                                title: ScrambleText(T.get('settingsTourAgain')),
-                                trailing: const Icon(Icons.replay_rounded),
-                                onTap: () async {
-                                  await CoachTour.resetAll();
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                          content: Text(
-                                              T.get('settingsTourAgainDone'))));
-                                },
-                              ),
-                            ),
-                            _buildSectionHeading('about'),
-                            Card(
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 6),
-                                leading: const AppLogo(size: 40),
-                                title: ScrambleText(T.get('aboutTitle')),
-                                subtitle: _oneLine(T
-                                    .get('app_version')
-                                    .replaceAll(
-                                        '{version}', appBuildName ?? '—')),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => const AboutScreen()),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )),
-            ));
+                          ),
+                        ),
+                      ],
+                    )),
+        );
       },
     );
   }

@@ -67,8 +67,9 @@ class RiseIn extends StatelessWidget {
   Widget build(BuildContext context) {
     if (AppMotion.reduced(context)) return child;
     final total = AppMotion.long + delay;
-    final start =
-        total == Duration.zero ? 0.0 : delay.inMilliseconds / total.inMilliseconds;
+    final start = total == Duration.zero
+        ? 0.0
+        : delay.inMilliseconds / total.inMilliseconds;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: total,

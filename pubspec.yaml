@@ -38,6 +38,23 @@ flutter:
     - assets/Logo.png
     - assets/LogoStone.png
     - assets/bank_logos/
+    - assets/fonts/Anuphan-OFL.txt
+    - assets/fonts/LINESeedSansTH-OFL.txt
+  fonts:
+    - family: Anuphan
+      fonts:
+        - asset: assets/fonts/Anuphan-400.ttf
+          weight: 400
+        - asset: assets/fonts/Anuphan-500.ttf
+          weight: 500
+        - asset: assets/fonts/Anuphan-600.ttf
+          weight: 600
+        - asset: assets/fonts/Anuphan-700.ttf
+          weight: 700
+    - family: LINE Seed Sans TH
+      fonts:
+        - asset: assets/fonts/LINESeedSansTH-700.ttf
+          weight: 700
 
 # The Android icon (transparent, no plate) is built by tool/launcher_icon.py.
 flutter_launcher_icons:

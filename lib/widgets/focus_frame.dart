@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_tokens.dart';
+
 /// Draws a frame around the control the keyboard is on, everywhere in the
 /// app. It shows only while keys are used (never for touch or mouse), so a
 /// phone looks the same as before.
@@ -119,7 +121,7 @@ class _FramePainter extends CustomPainter {
     if (at == null) return;
     final frame = RRect.fromRectAndRadius(
         at.inflate(2).intersect((Offset.zero & size).deflate(2)),
-        const Radius.circular(12));
+        const Radius.circular(AppRadius.md + 2));
     // Two lines, dark and light, so it is seen on any colour under it.
     canvas.drawRRect(
         frame,

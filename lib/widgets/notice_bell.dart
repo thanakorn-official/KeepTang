@@ -236,15 +236,7 @@ class NoticeSheet extends StatelessWidget {
                       key: ValueKey('notice-${n.kind.name}'),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 6),
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(icon, color: color),
-                      ),
+                      leading: Icon(icon, color: color, size: 26),
                       title: Text(title,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(desc),

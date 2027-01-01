@@ -68,10 +68,10 @@ class SlipThumb extends StatelessWidget {
       button: true,
       label: T.get('obViewSlip'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         onTap: () => showSlipViewer(context, path, bank: bank),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
           child: SizedBox(
             width: size,
             height: size * 1.3,

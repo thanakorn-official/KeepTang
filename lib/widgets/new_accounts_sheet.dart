@@ -9,6 +9,8 @@ import '../services/payment_account_store.dart';
 import '../utils/l10n.dart';
 import '../utils/money.dart';
 import 'balance_input_box.dart';
+import 'disc.dart';
+import '../utils/app_tokens.dart';
 
 /// An account the slips point at that the app does not have yet.
 class NewAccountDraft {
@@ -169,7 +171,7 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(Icons.add_card_rounded,
                         color: scheme.onPrimaryContainer),
@@ -279,19 +281,19 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
             final ok = _valid(i);
             final bad = _tried && !ok;
             return InkWell(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(14),
               onTap: () => _go(i),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: on ? tint : tint.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(22),
+                  color: on
+                      ? scheme.inverseSurface
+                      : Theme.of(context).inputDecorationTheme.fillColor,
+                  borderRadius: AppRadius.circularMd,
                   border: Border.all(
-                      color: bad
-                          ? scheme.error
-                          : tint.withValues(alpha: on ? 1 : .35),
-                      width: bad ? 1.6 : 1),
+                      color: bad ? scheme.error : Colors.transparent,
+                      width: 1.6),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(
@@ -389,22 +391,8 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
 
   /// "From 3 slips · paid out ฿1,200 · received ฿300".
   Widget _usage(NewAccountDraft d, ColorScheme scheme) {
-    Widget pill(IconData icon, String text, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(text,
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-            ),
-          ]),
-        );
+    Widget pill(IconData icon, String text, Color color) =>
+        Tag(text, icon: icon, color: color);
     return Wrap(spacing: 8, runSpacing: 8, children: [
       pill(Icons.receipt_long_rounded, T.count('newAccUsedBy', d.slipCount),
           scheme.primary),

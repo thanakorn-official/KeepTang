@@ -6,9 +6,9 @@ import '../models/payment_account.dart';
 import '../utils/category_style.dart';
 import '../utils/l10n.dart';
 import '../utils/readable.dart';
-import '../widgets/glow_badge.dart';
-import '../widgets/pattern_background.dart';
 import '../widgets/scramble_text.dart';
+import '../utils/app_tokens.dart';
+import '../widgets/pick_chip.dart';
 
 IconData iconForAccountType(PaymentAccountType type) => switch (type) {
       PaymentAccountType.bank => Icons.account_balance_rounded,
@@ -86,8 +86,6 @@ class StepScaffold extends StatelessWidget {
     this.busy = false,
     this.onSkip,
     this.skipHint,
-    this.pattern = BgPattern.grid,
-    this.icon,
   });
 
   final String title;
@@ -101,27 +99,17 @@ class StepScaffold extends StatelessWidget {
   final bool busy;
   final VoidCallback? onSkip;
   final String? skipHint;
-  final BgPattern pattern;
-
-  /// Optional icon shown in a tinted tile above the title.
-  final IconData? icon;
 
   Widget _topBar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 20, 4),
       child: Row(
         children: [
           if (onBack != null)
-            Material(
-              color: scheme.surfaceContainerHigh,
-              shape:
-                  CircleBorder(side: BorderSide(color: scheme.outlineVariant)),
-              child: IconButton(
-                tooltip: T.get('obBack'),
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: busy ? null : onBack,
-              ),
+            IconButton(
+              tooltip: T.get('obBack'),
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: busy ? null : onBack,
             )
           else
             const SizedBox(width: 48, height: 48),
@@ -140,120 +128,64 @@ class StepScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return PatternBackground(
-      pattern: pattern,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                children: [
-                  _topBar(context),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
-                      children: [
-                        RiseIn(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (icon != null) ...[
-                                Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        scheme.primary,
-                                        scheme.secondary,
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(18),
-                                    boxShadow: [
-                                      BoxShadow(
-                                          color: scheme.primary
-                                              .withValues(alpha: .35),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 6)),
-                                    ],
-                                  ),
-                                  child: Icon(icon,
-                                      color: scheme.onPrimary, size: 28),
-                                ),
-                                const SizedBox(height: 18),
-                              ],
-                              // No paragraph under the title: what the step
-                              // is for sits behind an "i" when it needs
-                              // saying at all.
-                              Row(children: [
-                                Flexible(
-                                  child: Text(title,
-                                      style: theme.textTheme.headlineMedium
-                                          ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              height: 1.15)),
-                                ),
-                                if (subtitle != null)
-                                  InfoButton(subtitle!, title: title),
-                              ]),
-                            ],
-                          ),
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              children: [
+                _topBar(context),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                    children: [
+                      // No paragraph under the title: what the step is for
+                      // sits behind an "i" when it needs saying at all.
+                      Row(children: [
+                        Flexible(
+                          child: Text(title,
+                              style: theme.textTheme.headlineMedium),
                         ),
-                        const SizedBox(height: 24),
-                        RiseIn(
-                            delay: const Duration(milliseconds: 90),
-                            child: child),
+                        if (subtitle != null)
+                          InfoButton(subtitle!, title: title),
+                      ]),
+                      const SizedBox(height: 24),
+                      child,
+                    ],
+                  ),
+                ),
+                if (primaryLabel != null || onSkip != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (primaryLabel != null)
+                          SizedBox(
+                            width: double.infinity,
+                            height: 54,
+                            child: FilledButton(
+                              onPressed: busy ? null : onPrimary,
+                              child: busy
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2.5))
+                                  : Text(primaryLabel!,
+                                      style: const TextStyle(fontSize: 16)),
+                            ),
+                          ),
+                        if (onSkip != null)
+                          TextButton(
+                            onPressed: busy ? null : onSkip,
+                            child: ScrambleText(T.get('obSkip')),
+                          ),
                       ],
                     ),
                   ),
-                  if (primaryLabel != null || onSkip != null)
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: .92),
-                        border: Border(
-                            top: BorderSide(
-                                color: scheme.outlineVariant
-                                    .withValues(alpha: .6))),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (primaryLabel != null)
-                            SizedBox(
-                              width: double.infinity,
-                              height: 56,
-                              child: FilledButton(
-                                onPressed: busy ? null : onPrimary,
-                                style: FilledButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(18)),
-                                ),
-                                child: busy
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2.5))
-                                    : Text(primaryLabel!,
-                                        style: const TextStyle(fontSize: 16)),
-                              ),
-                            ),
-                          if (onSkip != null)
-                            TextButton(
-                              onPressed: busy ? null : onSkip,
-                              child: ScrambleText(T.get('obSkip')),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
@@ -288,50 +220,22 @@ class ChoiceCard extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                color: selected
-                    ? scheme.primary.withValues(alpha: .10)
-                    : scheme.surfaceContainer,
+                borderRadius: AppRadius.circularLg,
+                color: Theme.of(context).cardColor,
                 border: Border.all(
-                    color: selected ? scheme.primary : scheme.outlineVariant,
-                    width: selected ? 2 : 1),
-                boxShadow: [
-                  if (selected)
-                    BoxShadow(
-                        color: scheme.primary.withValues(alpha: .20),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6)),
-                ],
+                    color: selected ? scheme.primary : Colors.transparent,
+                    width: 2),
               ),
               child: Row(
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      gradient: selected
-                          ? LinearGradient(
-                              colors: [scheme.primary, scheme.secondary],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight)
-                          : null,
-                      color: selected
-                          ? null
-                          : scheme.primary.withValues(alpha: .12),
-                    ),
-                    child: Icon(icon,
-                        size: 28,
-                        color: selected ? scheme.onPrimary : scheme.primary),
-                  ),
+                  Icon(icon, size: 30, color: scheme.onSurface),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -438,26 +342,17 @@ class BankShortcutGroups extends StatelessWidget {
   Widget _group(BuildContext context, IconData icon, String title,
       PaymentAccountType type, List<String> names) {
     final scheme = Theme.of(context).colorScheme;
-    final tint = accountColor(type, null);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tint.withValues(alpha: .22)),
+        color: Theme.of(context).cardColor,
+        borderRadius: AppRadius.circularLg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: tint),
-            ),
+            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Text(title,
                 style: TextStyle(
@@ -481,58 +376,12 @@ class BankShortcutGroups extends StatelessWidget {
 
   Widget _pill(BuildContext context, String name, PaymentAccountType type,
       bool isSelected) {
-    final scheme = Theme.of(context).colorScheme;
-    final brand = Readable.underWhite(accountColor(type, name));
-    return Semantics(
-      button: true,
-      selected: isSelected,
+    return PickChip(
       label: name,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => onPick(name),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: isSelected ? brand : scheme.surface,
-              border:
-                  Border.all(color: isSelected ? brand : scheme.outlineVariant),
-              boxShadow: [
-                if (isSelected)
-                  BoxShadow(
-                      color: brand.withValues(alpha: .35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3)),
-              ],
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor:
-                    isSelected ? Colors.white : brand.withValues(alpha: .16),
-                child: isSelected
-                    ? Icon(Icons.check_rounded, size: 15, color: brand)
-                    : Text(name.characters.first.toUpperCase(),
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: brand)),
-              ),
-              const SizedBox(width: 7),
-              Text(name,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w800 : FontWeight.w600,
-                      color: isSelected ? Colors.white : scheme.onSurface)),
-            ]),
-          ),
-        ),
-      ),
+      icon: iconForAccountType(type),
+      color: accountColor(type, name),
+      selected: isSelected,
+      onTap: () => onPick(name),
     );
   }
 }
@@ -547,7 +396,7 @@ Color accountColor(PaymentAccountType type, String? bank) {
   };
 }
 
-/// Wallet-style gradient card for one payment account.
+/// Wallet-style card for one payment account.
 class AccountCard extends StatelessWidget {
   const AccountCard({
     super.key,
@@ -588,9 +437,6 @@ class AccountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Readable.underWhite(colorOverride ?? accountColor(type, bank));
-    final hsl = HSLColor.fromColor(base);
-    final dark =
-        hsl.withLightness((hsl.lightness - .16).clamp(0.0, 1.0)).toColor();
     final buttons = [
       ...actions,
       if (onDelete != null)
@@ -605,23 +451,13 @@ class AccountCard extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            colors: [base, dark],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: base.withValues(alpha: .28),
-                blurRadius: 14,
-                offset: const Offset(0, 6)),
-          ],
+          borderRadius: BorderRadius.circular(14),
+          color: base,
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
@@ -658,7 +494,7 @@ class AccountCard extends StatelessWidget {
                               [
                                 labelForAccountType(type),
                                 if (bank != null) bank!
-                              ].join(' · '),
+                              ].join(' '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -675,7 +511,7 @@ class AccountCard extends StatelessWidget {
                               horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: .22),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(badge!,
                               style: const TextStyle(
@@ -687,7 +523,7 @@ class AccountCard extends StatelessWidget {
                           margin: const EdgeInsets.only(left: 6),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: .14),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -782,15 +618,13 @@ class AddCardTile extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Ink(
             padding: const EdgeInsets.symmetric(vertical: 18),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                  color: scheme.primary.withValues(alpha: .5), width: 1.5),
-              color: scheme.primary.withValues(alpha: .06),
+              borderRadius: AppRadius.circularLg,
+              color: Theme.of(context).inputDecorationTheme.fillColor,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,

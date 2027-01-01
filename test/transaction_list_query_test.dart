@@ -110,8 +110,8 @@ void main() {
       final items = q.buildItems(q.filterAndSort(all));
       final headers = items.whereType<String>().toList();
       expect(headers, hasLength(3));
-      expect(headers.first, endsWith('03/2026'));
-      expect(headers.last, endsWith('12/2025'));
+      expect(headers.first, 'March 2026');
+      expect(headers.last, 'December 2025');
       expect(items.whereType<TransactionModel>(), hasLength(4));
     });
 
@@ -119,8 +119,8 @@ void main() {
       const q = TransactionListQuery(sortOrder: 'oldest', locale: 'en');
       final headers =
           q.buildItems(q.filterAndSort(all)).whereType<String>().toList();
-      expect(headers.first, endsWith('12/2025'));
-      expect(headers.last, endsWith('03/2026'));
+      expect(headers.first, 'December 2025');
+      expect(headers.last, 'March 2026');
     });
 
     test('weekly groups start on Monday and label the week', () {
@@ -128,7 +128,20 @@ void main() {
       // 2026-03-02 is a Monday; 2026-03-25 a Wednesday.
       expect(q.groupKey(all[0]), '02/03/2026');
       expect(q.groupKey(all[1]), '23/03/2026');
-      expect(q.groupHeader('02/03/2026'), endsWith('02/03/2026 - 08/03/2026'));
+      expect(q.groupHeader('02/03/2026'), '2 - 8 Mar 2026');
+      expect(q.groupHeader('30/03/2026'), '30 Mar - 5 Apr 2026');
+      expect(q.groupHeader('29/12/2025'), '29 Dec 2025 - 4 Jan 2026');
+    });
+
+    test('an entry says only what its group does not', () {
+      final at = DateTime(2026, 3, 2, 8, 5);
+      String when(String type) =>
+          TransactionListQuery(groupType: type, locale: 'en').when(at);
+      expect(when('daily'), '08:05');
+      expect(when('monthly'), '2 Mar 08:05');
+      expect(when('none'), '2 Mar 2026 08:05');
+      const daily = TransactionListQuery(groupType: 'daily', locale: 'en');
+      expect(daily.groupHeader('02/03/2026'), 'Monday 2 Mar 2026');
     });
 
     test('yearly keys compare numerically', () {

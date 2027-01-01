@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../widgets/pattern_background.dart';
 
 import '../../services/guest_service.dart';
 import '../../services/slips/slip_reader_service.dart';
 import '../../utils/l10n.dart';
-import '../../widgets/glow_badge.dart';
 import '../onboarding_config.dart';
 import '../onboarding_state.dart';
 import '../account_donut.dart';
@@ -12,6 +10,9 @@ import '../onboarding_widgets.dart';
 import '../../widgets/slip_preview.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/scramble_text.dart';
+import '../../widgets/app_logo.dart';
+import '../../widgets/disc.dart';
+import '../../utils/app_tokens.dart';
 
 class ReviewStep extends StatelessWidget {
   const ReviewStep({
@@ -48,7 +49,7 @@ class ReviewStep extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: key,
@@ -56,21 +57,13 @@ class ReviewStep extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: scheme.outlineVariant),
+              borderRadius: AppRadius.circularLg,
+              color: Theme.of(context).cardColor,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(icon, color: tint),
-                ),
+                Icon(icon, size: 26, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -111,24 +104,8 @@ class ReviewStep extends StatelessWidget {
     );
   }
 
-  Widget _chip(IconData icon, String text, Color tint) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: tint.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: tint),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700, color: tint)),
-          ),
-        ]),
-      );
+  Widget _chip(IconData icon, String text, Color tint) =>
+      Tag(text, icon: icon, color: tint);
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +119,6 @@ class ReviewStep extends StatelessWidget {
     final skipped =
         _chip(Icons.schedule_rounded, T.get('obSkippedShort'), scheme.outline);
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.fact_check_rounded,
       title: T.get('obReviewTitle'),
       subtitle: T.get('obReviewInfo'),
       stepNumber: state.stepNumber,
@@ -198,7 +173,7 @@ class ReviewStep extends StatelessWidget {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     _chip(
                         Icons.document_scanner_rounded,
-                        '${T.get('obAutoScan')} · ${T.get(state.autoScanEnabled ? 'autoScanOnShort' : 'autoScanOffShort')}',
+                        '${T.get('obAutoScan')}: ${T.get(state.autoScanEnabled ? 'autoScanOnShort' : 'autoScanOffShort')}',
                         state.autoScanEnabled ? green : scheme.outline),
                     if (slips.isNotEmpty)
                       _chip(
@@ -246,38 +221,13 @@ class FinishStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return StepScaffold(
-      pattern: BgPattern.grid,
       title: T.get('obDoneTitle'),
       primaryLabel: T.get('obEnterApp'),
       onPrimary: onEnter,
       child: Column(
         children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 900),
-            curve: Curves.elasticOut,
-            builder: (context, t, child) =>
-                Transform.scale(scale: t.clamp(0.0, 1.2), child: child),
-            child: GlowBadge(
-              size: 96,
-              child: Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [scheme.primary, scheme.secondary],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Icon(Icons.check_rounded,
-                    size: 56, color: scheme.onPrimary),
-              ),
-            ),
-          ),
+          const Center(child: AppLogo(size: 160)),
           const SizedBox(height: 20),
           if (isGuest && GuestService.hasActiveGuest)
             Card(

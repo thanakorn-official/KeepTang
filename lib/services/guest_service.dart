@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account_service.dart';
 import 'home_widget_service.dart';
 import 'noah_sync_service.dart';
+import 'phone_first.dart';
 
 /// Guest ID ระบุพื้นที่ข้อมูลใน Firestore ส่วนชื่อผู้ใช้เป็นชื่อแสดงผล
 class GuestService {
@@ -443,40 +444,86 @@ class GuestService {
       if (value != null) values[key] = value;
     }
     try {
-      await _preferencesFor(workspace).set({
-        'values': values,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 8));
+      await handOver(
+        _preferencesFor(workspace).set({
+          'values': values,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+        onRefused: (_) {},
+      );
     } catch (_) {
       // Local preferences remain available and will be synced on a later save.
     }
   }
 
   /// Restores the active workspace's category and payment preferences locally.
+  /// The page may be in use already: what the user changes on this phone in
+  /// the meantime is kept.
   static Future<void> restoreCustomSettings() async {
     if (!hasActiveWorkspace) return;
     final scope = workspaceScope;
     final workspace = activeDocument;
     final prefs = await SharedPreferences.getInstance();
+    Map<String, String?> here() => {
+          for (final key in _customSettingKeys)
+            key: prefs.getString(workspacePreferenceKey(key)),
+        };
+    final before = here();
     try {
       final doc = await _preferencesFor(workspace)
           .get()
           .timeout(const Duration(seconds: 8));
       final values = doc.data()?['values'];
-      if (values is Map) {
-        for (final key in _customSettingKeys) {
-          if (!hasActiveWorkspace || workspaceScope != scope) return;
-          final localKey = workspacePreferenceKey(key);
-          final value = values[key];
-          if (value is String) {
-            await prefs.setString(localKey, value);
-          } else {
-            await prefs.remove(localKey);
-          }
+      if (values is! Map || !hasActiveWorkspace || workspaceScope != scope) {
+        return;
+      }
+      final take = settingsToTake(before: before, now: here(), cloud: {
+        for (final key in _customSettingKeys)
+          key: values[key] is String ? values[key] as String : null,
+      });
+      for (final MapEntry(:key, :value) in take.entries) {
+        if (!hasActiveWorkspace || workspaceScope != scope) return;
+        final localKey = workspacePreferenceKey(key);
+        if (value != null) {
+          await prefs.setString(localKey, value);
+        } else {
+          await prefs.remove(localKey);
         }
       }
     } catch (_) {
       // Offline users continue using the locally cached preferences.
+    }
+  }
+
+  /// The workspace whose entries were all on this phone at least once. From
+  /// then on the page opens with them and not with the network.
+  static const _entriesHereKey = 'entries_on_phone';
+
+  static Future<void> markEntriesOnPhone() async {
+    if (!hasActiveWorkspace) return;
+    final scope = workspaceScope;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_entriesHereKey) != scope) {
+      await prefs.setString(_entriesHereKey, scope);
+    }
+  }
+
+  /// The entries as this phone last had them, or null when it does not have
+  /// them (a first opening, or a browser, which keeps none).
+  static Future<QuerySnapshot?> entriesOnPhone() async {
+    if (!hasActiveWorkspace) return null;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_entriesHereKey) != workspaceScope) return null;
+    try {
+      final kept = await activeDocument
+          .collection('transactions')
+          .orderBy('date', descending: true)
+          .get(const GetOptions(source: Source.cache))
+          .timeout(const Duration(seconds: 3));
+      return kept.docs.isEmpty ? null : kept;
+    } catch (error) {
+      debugPrint('Entries on the phone not read: ${error.runtimeType}');
+      return null;
     }
   }
 

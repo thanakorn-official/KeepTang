@@ -21,7 +21,6 @@ import 'steps/categories_step.dart';
 import 'steps/payments_step.dart';
 import 'steps/review_steps.dart';
 import '../widgets/scramble_text.dart';
-import '../widgets/pattern_background.dart';
 
 /// Hosts the whole onboarding flow. It owns side effects (auth, identity
 /// creation, persistence); [OnboardingState] owns the rules.
@@ -561,11 +560,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           onBack: _back,
         ),
       // Covered by the slip page (see [_onStateChanged]).
-      OnboardingStep.slips => const PatternBackground(
-          key: ValueKey('slips'),
-          pattern: BgPattern.grid,
-          child: SizedBox.expand(),
-        ),
+      OnboardingStep.slips => const SizedBox.expand(key: ValueKey('slips')),
       OnboardingStep.review => ReviewStep(
           key: const ValueKey('review'),
           state: s,

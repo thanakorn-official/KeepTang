@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/l10n.dart';
 import 'account_service.dart';
+import '../models/transaction_model.dart';
 import 'guest_service.dart';
 
 enum ExportFormat { csv, json }
@@ -92,7 +93,7 @@ class DataExport {
         safeText('${row['paymentMethod'] ?? ''}'),
         safeText('${row['referenceNumber'] ?? row['transactionNo'] ?? ''}'),
         _yes(row['hiddenFromDashboard']) ? T.get('exportYes') : '',
-        row['deletedAt'] != null ? T.get('exportYes') : '',
+        TransactionModel.inTrash(row) ? T.get('exportYes') : '',
         safeText('${row['transferId'] ?? ''}'),
         safeText('${row['id'] ?? ''}'),
       ];

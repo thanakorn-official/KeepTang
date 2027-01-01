@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../widgets/pattern_background.dart';
 
 import '../../utils/l10n.dart';
 import '../../utils/money.dart';
@@ -34,8 +33,6 @@ class PaymentsStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final payments = state.payments;
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.account_balance_wallet_rounded,
       title: T.get('obPaymentsTitle'),
       subtitle: T.get('obPaymentsDesc'),
       stepNumber: state.stepNumber,
