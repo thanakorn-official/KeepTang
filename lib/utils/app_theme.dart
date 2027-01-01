@@ -1,5 +1,6 @@
-import 'package:animations/animations.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_tokens.dart';
 import 'readable.dart';
@@ -99,6 +100,13 @@ class AppThemes {
         .toColor();
   }
 
+  /// The phone's clock and battery, over a page of [page]'s brightness.
+  static SystemUiOverlayStyle statusBar(Brightness page) =>
+      (page == Brightness.light
+              ? SystemUiOverlayStyle.dark
+              : SystemUiOverlayStyle.light)
+          .copyWith(statusBarColor: Colors.transparent);
+
   static ThemeData getTheme(String themeKey, [int accent = 0]) {
     return themeKey == 'dark' ? darkTheme(accent) : lightTheme(accent);
   }
@@ -124,23 +132,17 @@ class AppThemes {
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffold,
 
+      // Each system's own page change, in the kind that keeps the old page
+      // until the new one covers it. Android's default now fades the two at
+      // once over plain white, which reads as a flash on every press of Back.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: SharedAxisPageTransitionsBuilder(
-            transitionType: SharedAxisTransitionType.horizontal,
-          ),
-          TargetPlatform.iOS: SharedAxisPageTransitionsBuilder(
-            transitionType: SharedAxisTransitionType.horizontal,
-          ),
-          TargetPlatform.windows: SharedAxisPageTransitionsBuilder(
-            transitionType: SharedAxisTransitionType.horizontal,
-          ),
-          TargetPlatform.macOS: SharedAxisPageTransitionsBuilder(
-            transitionType: SharedAxisTransitionType.horizontal,
-          ),
-          TargetPlatform.linux: SharedAxisPageTransitionsBuilder(
-            transitionType: SharedAxisTransitionType.horizontal,
-          ),
+          TargetPlatform.android:
+              PredictiveBackFullscreenPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
         },
       ),
 
@@ -156,6 +158,9 @@ class AppThemes {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
+        // Said here because Flutter guesses it from the bar's own colour, and
+        // a clear bar counts as black: white icons on a white page.
+        systemOverlayStyle: statusBar(scheme.brightness),
         elevation: AppElevation.none,
         scrolledUnderElevation: AppElevation.none,
         centerTitle: true,
