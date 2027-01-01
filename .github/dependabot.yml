@@ -6,11 +6,23 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request a week: the Firebase packages share parts and are tested together.
+    groups:
+      app:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /tool/firestore_rules_test
     schedule:
       interval: weekly
+    # Each of these asks for a certain version of the others, so alone none of them installs.
+    groups:
+      rules-test:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # One pull request a week.
+    groups:
+      actions:
+        patterns: ["*"]
