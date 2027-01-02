@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../widgets/pattern_background.dart';
 
 import '../../main.dart' show themeNotifier, accentNotifier;
-import '../../services/slips/slip_reader_service.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/l10n.dart';
 import '../../widgets/theme_mode_tile.dart';
 import '../../widgets/theme_transition.dart';
 import '../../widgets/app_logo.dart';
-import '../../widgets/glow_badge.dart';
+import '../../widgets/rise_in.dart';
 import '../../widgets/preference_buttons.dart';
 import '../onboarding_config.dart';
 import '../onboarding_state.dart';
@@ -28,125 +26,56 @@ class WelcomeStep extends StatelessWidget {
   final VoidCallback onSignIn;
   final VoidCallback onRestore;
 
-  /// One of three equal tiles: icon on top, short label below.
-  Widget _feature(BuildContext context, IconData icon, String label) {
-    final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer.withValues(alpha: .85),
-          borderRadius: BorderRadius.circular(20),
-          border:
-              Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
-        ),
-        child: Column(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, size: 22, color: scheme.primary),
-          ),
-          const SizedBox(height: 10),
-          Text(label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w700, height: 1.25)),
-        ]),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return PatternBackground(
-      pattern: BgPattern.grid,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                    28, 12, 28, 20 + MediaQuery.viewPaddingOf(context).bottom),
-                child: Column(
-                  children: [
-                    const Align(
-                      alignment: Alignment.centerRight,
-                      child: PreferenceButtons(),
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                  28, 12, 28, 20 + MediaQuery.viewPaddingOf(context).bottom),
+              child: Column(
+                children: [
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: PreferenceButtons(),
+                  ),
+                  const Spacer(),
+                  RiseIn(
+                    child:
+                        BareLogo(size: 132, semanticLabel: T.get('appTitle')),
+                  ),
+                  const SizedBox(height: 16),
+                  RiseIn(
+                    delay: const Duration(milliseconds: 100),
+                    child: ScrambleText(
+                      T.get(config.headlineKey),
+                      textAlign: TextAlign.center,
+                      style:
+                          theme.textTheme.headlineMedium?.copyWith(height: 1.3),
                     ),
-                    const Spacer(),
-                    RiseIn(
-                      child:
-                          BareLogo(size: 132, semanticLabel: T.get('appTitle')),
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: onStart,
+                      child: ScrambleText(T.get('obGetStarted'),
+                          style: const TextStyle(fontSize: 17)),
                     ),
-                    const SizedBox(height: 16),
-                    RiseIn(
-                      delay: const Duration(milliseconds: 100),
-                      child: ScrambleText(
-                        T.get(config.headlineKey),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800, height: 1.15),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    RiseIn(
-                      delay: const Duration(milliseconds: 260),
-                      child: IntrinsicHeight(
-                          child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (SlipReaderService.supported) ...[
-                            _feature(context, Icons.document_scanner_rounded,
-                                T.get('obFeatSlip')),
-                            const SizedBox(width: 10),
-                          ],
-                          _feature(context, Icons.donut_large_rounded,
-                              T.get('obFeatChart')),
-                          const SizedBox(width: 10),
-                          _feature(context, Icons.lock_outline_rounded,
-                              T.get('obFeatPrivate')),
-                        ],
-                      )),
-                    ),
-                    const Spacer(),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 58,
-                      child: FilledButton(
-                        onPressed: onStart,
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            ScrambleText(T.get('obGetStarted'),
-                                style: const TextStyle(fontSize: 17)),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.arrow_forward_rounded, size: 20),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                        onPressed: onSignIn,
-                        child: ScrambleText(T.get('obHaveAccount'))),
-                    TextButton(
-                        onPressed: onRestore,
-                        child: ScrambleText(T.get('obRestoreGuest'))),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                      onPressed: onSignIn,
+                      child: ScrambleText(T.get('obHaveAccount'))),
+                  TextButton(
+                      onPressed: onRestore,
+                      child: ScrambleText(T.get('obRestoreGuest'))),
+                ],
               ),
             ),
           ),
@@ -170,8 +99,6 @@ class UserTypeStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.waving_hand_rounded,
       title: T.get('obChooseTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -243,8 +170,6 @@ class _UsernameStepState extends State<UsernameStep> {
   Widget build(BuildContext context) {
     final state = widget.state;
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.badge_rounded,
       title: T.get('obUsernameTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -309,8 +234,6 @@ class ThemeStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.palette_rounded,
       title: T.get('obThemeTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -353,7 +276,7 @@ class ThemeStep extends StatelessWidget {
               spacing: 14,
               runSpacing: 14,
               children: [
-                for (var i = 0; i < AppThemes.accents.length; i++)
+                for (final i in AppThemes.accentOrder)
                   Semantics(
                     button: true,
                     selected: accent == i,
@@ -365,7 +288,8 @@ class ThemeStep extends StatelessWidget {
                         width: 52,
                         height: 52,
                         decoration: BoxDecoration(
-                          color: AppThemes.accents[i],
+                          color:
+                              AppThemes.swatch(i, Theme.of(context).brightness),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: accent == i

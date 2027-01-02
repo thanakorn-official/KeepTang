@@ -1,4 +1,3 @@
-import '../widgets/pattern_background.dart';
 import '../widgets/safe_sheet.dart';
 import 'package:flutter/material.dart';
 import '../widgets/content_width.dart';
@@ -11,7 +10,6 @@ import '../services/payment_account_store.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../utils/account_style.dart';
 import '../utils/l10n.dart';
-import '../utils/readable.dart';
 import '../utils/money.dart';
 import '../onboarding/onboarding_state.dart';
 import '../onboarding/onboarding_widgets.dart';
@@ -21,6 +19,8 @@ import '../widgets/coach_tour.dart';
 import '../widgets/page_hint.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/sheet_widgets.dart';
+import '../utils/app_tokens.dart';
+import '../widgets/add_bar.dart';
 
 /// Settings screen for the payment accounts created during onboarding:
 /// add, edit type/provider, audited balance adjustments and history.
@@ -385,66 +385,22 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
 
   Widget _summary(ColorScheme scheme) {
     final total = _accounts.fold<int>(0, (t, a) => t + _balanceOf(a));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [
-            Readable.underWhite(scheme.primary),
-            Readable.underWhite(scheme.tertiary),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-              color: scheme.primary.withValues(alpha: .28),
-              blurRadius: 18,
-              offset: const Offset(0, 8)),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(T.get('balance'),
-              style: TextStyle(
-                  color: scheme.onPrimary.withValues(alpha: .85),
-                  fontSize: 13)),
-          const SizedBox(height: 4),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(Money.format(total, withSymbol: true),
-                style: TextStyle(
-                    color: scheme.onPrimary,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800)),
+                style: const TextStyle(
+                    fontFamily: AppTypography.display,
+                    fontSize: 34,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700)),
           ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final t in PaymentAccountType.values)
-              if (_accounts.any((a) => a.type == t))
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .18),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(iconForAccountType(t),
-                        size: 14, color: scheme.onPrimary),
-                    const SizedBox(width: 6),
-                    Text(
-                        '${_groupTitle(t)} ${_accounts.where((a) => a.type == t).length}',
-                        style: TextStyle(
-                            color: scheme.onPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-          ]),
         ],
       ),
     );
@@ -457,28 +413,20 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
       };
 
   Widget _groupHeader(PaymentAccountType t, List<PaymentAccount> items) {
-    final tint = accountColor(t, null);
     final sub = items.fold<int>(0, (s, a) => s + _balanceOf(a));
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
       child: Row(children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: tint.withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(iconForAccountType(t), size: 18, color: tint),
-        ),
+        Icon(iconForAccountType(t),
+            size: 22, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 10),
         Expanded(
-          child: Text('${_groupTitle(t)} · ${items.length}',
+          child: Text('${_groupTitle(t)} (${items.length})',
               style:
                   const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
         ),
         Text(Money.format(sub, withSymbol: true),
-            style: TextStyle(
-                fontWeight: FontWeight.w800, fontSize: 14, color: tint)),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ]),
     );
   }
@@ -501,7 +449,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
           // says so on its own card.
           footer:
               '${T.get('accTypedBalance').replaceAll('{amount}', Money.format(a.referenceBalanceSatang, withSymbol: true)).replaceAll('{date}', DateFormat('d MMM y').format(a.referenceAt))}'
-              '${a.historyComplete ? '' : ' · ${T.get('obEstimated')}'}',
+              '${a.historyComplete ? '' : ' (${T.get('obEstimated')})'}',
           actionsKey: a.id == _firstShown?.id ? _tourActionsKey : null,
           onTap: () => _edit(a),
           // One row at the card's top right: upload slips, edit, history,
@@ -528,94 +476,86 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PatternBackground(
-        pattern: BgPattern.circuit,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
-          floatingActionButton: FloatingActionButton.extended(
-            key: _tourAddKey,
-            onPressed: _add,
-            icon: const Icon(Icons.add_rounded),
-            label: ScrambleText(T.get('obAddAccount')),
-          ),
-          body: ContentWidth(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(16, 16, 16,
-                          96 + MediaQuery.paddingOf(context).bottom),
-                      children: [
-                        if (_error != null)
-                          ScrambleText(T.get(_error!),
-                              style: TextStyle(color: scheme.error)),
-                        if (_accounts.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 48),
-                            child: Center(
-                                child: ScrambleText(T.get('obNoAccounts'))),
-                          )
-                        else ...[
-                          // The page's one hint, right under its title.
-                          PageHint(T.get('obReorderHint')),
-                          _summary(scheme),
-                          const SizedBox(height: 4),
-                        ],
-                        for (final t in PaymentAccountType.values)
-                          if (_accounts.any((a) => a.type == t)) ...[
-                            _groupHeader(t, [
+    return Scaffold(
+      appBar: AppBar(title: ScrambleText(T.get('managePayments'))),
+      bottomNavigationBar: AddBar(
+          addKey: _tourAddKey, label: T.get('obAddAccount'), onAdd: _add),
+      body: ContentWidth(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  children: [
+                    if (_error != null)
+                      ScrambleText(T.get(_error!),
+                          style: TextStyle(color: scheme.error)),
+                    if (_accounts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child:
+                            Center(child: ScrambleText(T.get('obNoAccounts'))),
+                      )
+                    else ...[
+                      // The page's one hint, right under its title.
+                      PageHint(T.get('obReorderHint')),
+                      _summary(scheme),
+                      const SizedBox(height: 4),
+                    ],
+                    for (final t in PaymentAccountType.values)
+                      if (_accounts.any((a) => a.type == t)) ...[
+                        _groupHeader(t, [
+                          for (final a in _accounts)
+                            if (a.type == t) a
+                        ]),
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          onReorderItem: (o, n) => _reorder(t, o, n),
+                          children: [
+                            for (final (i, a) in [
                               for (final a in _accounts)
                                 if (a.type == t) a
-                            ]),
-                            ReorderableListView(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              buildDefaultDragHandles: false,
-                              onReorderItem: (o, n) => _reorder(t, o, n),
-                              children: [
-                                for (final (i, a) in [
-                                  for (final a in _accounts)
-                                    if (a.type == t) a
-                                ].indexed)
-                                  ReorderableDelayedDragStartListener(
-                                    key: ValueKey(a.id),
-                                    index: i,
-                                    child: _accountTile(a),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        if (_legacyNames.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
-                            child: ScrambleText(T.get('obLegacyNames'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 15)),
-                          ),
-                          for (final name in _legacyNames)
-                            Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                    child: Icon(Icons.payments_rounded)),
-                                title: Text(name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: _legacyBalances.containsKey(name)
-                                    ? Text(
-                                        '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis)
-                                    : null,
-                                trailing: const Icon(
-                                    Icons.add_circle_outline_rounded),
-                                onTap: () => _adopt(name),
+                            ].indexed)
+                              ReorderableDelayedDragStartListener(
+                                key: ValueKey(a.id),
+                                index: i,
+                                child: _accountTile(a),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ],
-                    )),
-        ));
+                    if (_legacyNames.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
+                        child: ScrambleText(T.get('obLegacyNames'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
+                      for (final name in _legacyNames)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                                child: Icon(Icons.payments_rounded)),
+                            title: Text(name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            subtitle: _legacyBalances.containsKey(name)
+                                ? Text(
+                                    '${T.get('obLegacyBalance')} ${Money.format(_legacyBalances[name]!, withSymbol: true)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis)
+                                : null,
+                            trailing:
+                                const Icon(Icons.add_circle_outline_rounded),
+                            onTap: () => _adopt(name),
+                          ),
+                        ),
+                    ],
+                  ],
+                )),
+    );
   }
 }
 

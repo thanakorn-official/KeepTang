@@ -346,16 +346,8 @@ class _CoachOverlayState extends State<_CoachOverlay>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(step.icon ?? Icons.touch_app_rounded,
-                  size: 20, color: scheme.primary),
-            ),
+            Icon(step.icon ?? Icons.touch_app_rounded,
+                size: 24, color: scheme.onSurface),
             const SizedBox(width: 12),
             Expanded(
               child: Text(step.title,

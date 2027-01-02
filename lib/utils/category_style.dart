@@ -68,25 +68,16 @@ class CategoryStyle {
     }
   }
 
+  /// The sign an account starts with, until the user picks one: a bank's,
+  /// a wallet's or that of cash, known from its name as its colour is.
   static IconData paymentIcon(String payment) {
-    final lower = payment.toLowerCase();
-    if (payment == 'cash' || payment.contains('เงินสด')) {
-      return Icons.payments_rounded;
-    }
-    if (payment == 'promptpay' || payment.contains('พร้อมเพย์')) {
-      return Icons.qr_code_scanner_rounded;
-    }
-    if (payment == 'truemoney' || lower.contains('truemoney')) {
-      return Icons.account_balance_wallet_rounded;
-    }
-    if (payment == 'paotang' || payment.contains('เป๋าตัง')) {
-      return Icons.wallet_rounded;
-    }
-    if (payment.contains('ธนาคาร') ||
-        payment.contains('กสิกร') ||
-        lower.contains('bank') ||
-        lower.contains('kbank') ||
-        lower.contains('kasikorn')) {
+    if (_isCash(payment)) return Icons.payments_rounded;
+    final brand = _brandOf(payment);
+    if (brand == 'PromptPay') return Icons.qr_code_scanner_rounded;
+    if (brand == 'PaoTang') return Icons.wallet_rounded;
+    if (brand != null && !_walletBrands.contains(brand) ||
+        payment.contains('ธนาคาร') ||
+        payment.toLowerCase().contains('bank')) {
       return Icons.account_balance_rounded;
     }
     return Icons.account_balance_wallet_rounded;
@@ -96,18 +87,37 @@ class CategoryStyle {
   /// bank's, the same on the main page's chart as on the accounts page.
   static Color paymentColor(String payment) {
     if (payment == 'ไม่ระบุ') return Colors.grey;
-    final lower = payment.toLowerCase();
-    if (lower.contains('cash') || lower.contains('เงินสด')) return cashColor;
-    for (final bank in bankColors.entries) {
-      if (lower.contains(bank.key.toLowerCase())) return bank.value;
-    }
-    for (final (thai, bank) in _thaiBankNames) {
-      if (lower.contains(thai)) return bankColors[bank]!;
-    }
+    if (_isCash(payment)) return cashColor;
+    final brand = _brandOf(payment);
+    if (brand != null) return bankColors[brand]!;
     // Any other name: always the same colour for the same name.
-    final sum = lower.codeUnits.fold(0, (a, b) => a + b);
+    final sum = payment.toLowerCase().codeUnits.fold(0, (a, b) => a + b);
     return _otherPaymentColors[sum % _otherPaymentColors.length];
   }
+
+  static bool _isCash(String payment) =>
+      payment.toLowerCase().contains('cash') || payment.contains('เงินสด');
+
+  /// The bank or wallet an account is named after, a key of [bankColors].
+  static String? _brandOf(String payment) {
+    final lower = payment.toLowerCase();
+    for (final brand in bankColors.keys) {
+      if (lower.contains(brand.toLowerCase())) return brand;
+    }
+    for (final (name, brand) in _thaiBankNames) {
+      if (lower.contains(name)) return brand;
+    }
+    return null;
+  }
+
+  static const _walletBrands = {
+    'TrueMoney',
+    'PromptPay',
+    'LINE Pay',
+    'ShopeePay',
+    'PaoTang',
+    'Rabbit',
+  };
 
   /// Not green, which is what the most used bank already is.
   static const cashColor = Color(0xFF795548);

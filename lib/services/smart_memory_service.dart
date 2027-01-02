@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/transaction_model.dart';
+import '../utils/l10n.dart';
 import 'guest_service.dart';
 
 /// Where a remembered value came from, so the UI can say so honestly.
@@ -293,6 +294,8 @@ class SmartMemory {
         .where((t) =>
             t.category != 'transfer' &&
             !t.hiddenFromDashboard &&
+            // Worked out by the app, never bought or earned.
+            !t.isBalanceFill &&
             t.title.trim().isNotEmpty &&
             t.amount > 0)
         .toList()
@@ -492,8 +495,13 @@ class SmartMemoryStore {
 
   static Future<SmartMemory> load([SharedPreferences? p]) async {
     final prefs = p ?? await SharedPreferences.getInstance();
-    return SmartMemory.decode(
+    final memory = SmartMemory.decode(
         prefs.getString(GuestService.workspacePreferenceKey(key)));
+    // Earlier versions learned the carried balance as if it were bought.
+    for (final fill in const ['balanceFillIncome', 'balanceFillExpense']) {
+      T.inEveryLanguage(fill).forEach(memory.remove);
+    }
+    return memory;
   }
 
   static Future<void> save(SmartMemory memory) async {

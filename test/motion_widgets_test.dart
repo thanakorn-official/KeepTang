@@ -52,7 +52,8 @@ void main() {
   });
 
   group('PressableScale', () {
-    testWidgets('uses AnimatedScale when reduce motion is off and enforces 48dp',
+    testWidgets(
+        'uses AnimatedScale when reduce motion is off and enforces 48dp',
         (tester) async {
       var tapped = false;
       await tester.pumpWidget(
@@ -212,7 +213,8 @@ void main() {
       expect(find.text('content'), findsOneWidget);
     });
 
-    testWidgets('AnimatedAmountText skips TweenAnimationBuilder on reduce motion',
+    testWidgets(
+        'AnimatedAmountText skips TweenAnimationBuilder on reduce motion',
         (tester) async {
       await tester.pumpWidget(
         wrap(

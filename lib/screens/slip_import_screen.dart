@@ -24,6 +24,7 @@ import '../services/slips/duplicate_detector.dart';
 import '../services/guest_service.dart';
 import '../services/onboarding_service.dart';
 import '../services/payment_account_store.dart';
+import '../services/phone_first.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_import_planner.dart';
 import '../services/slips/slip_party_extractor.dart';
@@ -37,12 +38,14 @@ import '../onboarding/onboarding_state.dart';
 import '../widgets/slip_preview.dart';
 import '../widgets/coach_tour.dart';
 import '../widgets/page_hint.dart';
-import '../widgets/pattern_background.dart';
 import '../onboarding/steps/payment_sheet.dart';
 import '../onboarding/onboarding_widgets.dart';
 import '../widgets/slip_permission_panel.dart';
 import '../widgets/kind_tabs.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/amount_panel.dart';
+import '../widgets/disc.dart';
+import '../utils/app_tokens.dart';
 
 class _Item {
   _Item(this.plan, this.name, this.imagePath, this.rawText)
@@ -717,7 +720,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
-        final tint = kindColor(_txKind(kind));
+        final tint = AmountPanel.ink(ctx, _txKind(kind));
         void setKind(TxKind k) => setLocal(() {
               kind = _slipKind(k);
               if (kind != SlipKind.transfer) {
@@ -828,21 +831,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(22),
-                              gradient: LinearGradient(
-                                colors: [
-                                  tint.withValues(alpha: .16),
-                                  tint.withValues(alpha: .05)
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              border: Border.all(
-                                  color: err != null
-                                      ? Theme.of(ctx).colorScheme.error
-                                      : tint.withValues(alpha: .35)),
-                            ),
+                            decoration:
+                                AmountPanel.ground(ctx, error: err != null),
                             child: Column(children: [
                               Text(T.get('amountLabel'),
                                   style: TextStyle(
@@ -1342,7 +1332,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       for (final d in docs) {
         batch.set(col.doc(d.id), d.data);
       }
-      await batch.commit().timeout(const Duration(seconds: 20));
+      await handOver(batch.commit(),
+          onRefused: (error) =>
+              debugPrint('Slips were refused: ${error.runtimeType}'));
       await _learnFromSlips(docs);
       // Accounts created here (or the one the slips were uploaded for) get
       // their carried balance worked out: typed balance minus what the
@@ -1399,7 +1391,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
               ],
               for (final e in fills.entries) ...[
                 const SizedBox(height: 12),
-                Text('${T.get('fillCalcTitle')} · ${e.key.name}',
+                Text('${T.get('fillCalcTitle')}: ${e.key.name}',
                     style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text(T
@@ -1518,7 +1510,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         margin: const EdgeInsets.only(bottom: 12),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: picked
                 ? scheme.primary
@@ -1596,28 +1588,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: tint.withValues(alpha: .13),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(kindIcon,
-                                                    size: 14, color: tint),
-                                                const SizedBox(width: 3),
-                                                Text(T.get(kindKey),
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color: tint)),
-                                              ]),
-                                        ),
+                                        Tag(T.get(kindKey),
+                                            icon: kindIcon, color: tint),
                                         Text(
                                           DateFormat('d MMM y · HH:mm')
                                               .format(item.at),
@@ -1647,7 +1619,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           decoration: BoxDecoration(
                             color: scheme.surfaceContainerHighest
                                 .withValues(alpha: .5),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1715,10 +1687,10 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           margin: const EdgeInsets.only(right: 8),
                           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: Colors.orange.withValues(alpha: .4)),
+                            color: Theme.of(context)
+                                .inputDecorationTheme
+                                .fillColor,
+                            borderRadius: AppRadius.circularMd,
                           ),
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1867,11 +1839,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     );
   }
 
-  /// A big, plainly labelled button for picking slips.
   /// One big labelled button. The label says it all; the page's one hint
   /// line sits under its heading.
-  Widget _bigAction(
-      IconData icon, String title, Color tint, VoidCallback? onTap,
+  Widget _bigAction(IconData icon, String title, VoidCallback? onTap,
       {Key? key}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -1879,28 +1849,15 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 80),
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border:
-                  Border.all(color: tint.withValues(alpha: .35), width: 1.5),
-            ),
             child: Row(children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(icon, color: tint, size: 30),
-              ),
+              Icon(icon, size: 32),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(title,
@@ -1926,7 +1883,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 minimumSize: const Size.fromHeight(64),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18)),
+                    borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: busy ? null : onTap,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1962,21 +1919,21 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Material(
-            color: on ? tint : tint.withValues(alpha: .1),
-            borderRadius: BorderRadius.circular(18),
+            color: on ? scheme.inverseSurface : Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(14),
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(14),
               onTap: () => setState(() => _filter = f),
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                 child: Column(children: [
-                  Icon(icon, size: 20, color: on ? Colors.white : tint),
+                  Icon(icon, size: 20, color: tint),
                   Text('$n',
                       style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: on ? Colors.white : tint)),
+                          color: on ? scheme.onInverseSurface : null)),
                   Text(label,
                       maxLines: 2,
                       textAlign: TextAlign.center,
@@ -1984,7 +1941,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                           fontSize: 11.5,
                           height: 1.15,
                           fontWeight: FontWeight.w600,
-                          color: on ? Colors.white : scheme.onSurface)),
+                          color:
+                              on ? scheme.onInverseSurface : scheme.onSurface)),
                 ]),
               ),
             ),
@@ -2079,30 +2037,23 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 key: PageStorageKey('folder-${_groupBy.name}-$key'),
                 initiallyExpanded: small,
                 tilePadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: .15),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    key == skippedKey
-                        ? Icons.block_rounded
-                        : _groupBy == _GroupBy.month
-                            ? Icons.calendar_month_rounded
-                            : key == otherKey
-                                ? Icons.folder_rounded
-                                : Icons.account_balance_rounded,
-                    color: tint,
-                  ),
+                leading: Icon(
+                  key == skippedKey
+                      ? Icons.block_rounded
+                      : _groupBy == _GroupBy.month
+                          ? Icons.calendar_month_rounded
+                          : key == otherKey
+                              ? Icons.folder_rounded
+                              : Icons.account_balance_rounded,
+                  color: tint,
+                  size: 28,
                 ),
                 title: Text(title(key),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800)),
                 subtitle: Text(
                   '${items.length} ${T.get('obFolderCount')}'
-                  '${key == skippedKey ? '' : ' · ${Money.format(items.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
+                  '${key == skippedKey ? '' : '  ${Money.format(items.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
                   style: const TextStyle(fontSize: 13),
                 ),
                 trailing: pickable.isEmpty
@@ -2240,16 +2191,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       );
     }
 
-    Widget counter(String label, int n, Color tint) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: tint.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text('$label  $n',
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w800, color: tint)),
-        );
+    Widget counter(String label, int n, Color tint) => Tag('$label  $n');
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -2313,7 +2255,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                         : topBanks
                             .take(5)
                             .map((e) => '${e.key} ${e.value}')
-                            .join(' · ')),
+                            .join(', ')),
                 step(0, Icons.fact_check_rounded, T.get('slipPhaseWait'), null),
               ],
             ),
@@ -2385,7 +2327,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                   child: ListTile(
                     key: ValueKey('scan-range-${r.name}'),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(10),
                         side: BorderSide(
                             color: _range == r
                                 ? scheme.primary
@@ -2440,16 +2382,15 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: .1),
-          borderRadius: BorderRadius.circular(16),
+          color: Theme.of(context).cardColor,
+          borderRadius: AppRadius.circularMd,
         ),
         child: Row(children: [
           Icon(icon, color: tint),
           const SizedBox(width: 10),
           Expanded(
               child: Text(text,
-                  style: TextStyle(
-                      fontSize: 14, color: tint, fontWeight: FontWeight.w600))),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
           if (action != null) action,
         ]),
       );
@@ -2458,12 +2399,6 @@ class _SlipImportScreenState extends State<SlipImportScreen>
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         decoration: BoxDecoration(
           color: scheme.surface,
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .08),
-                blurRadius: 16,
-                offset: const Offset(0, -4)),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2547,12 +2482,12 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       SectionTitle(T.get('slipSectionAdd'),
           padding: const EdgeInsets.fromLTRB(2, 4, 2, 10)),
       _bigAction(Icons.photo_library_rounded, T.get('slipPickTitle'),
-          scheme.primary, busy ? null : _pickGallery,
+          busy ? null : _pickGallery,
           key: _tourPickKey),
       _bigAction(Icons.photo_camera_rounded, T.get('slipCameraTitle'),
-          Colors.teal, busy ? null : _takePhoto),
+          busy ? null : _takePhoto),
       _bigAction(Icons.manage_search_rounded, T.get('slipScanTitle'),
-          Colors.deepPurple, busy ? null : _askScanRange),
+          busy ? null : _askScanRange),
       if (_scanNote != null)
         _notice(
             Icons.info_outline_rounded, _scanNote!, scheme.onSurfaceVariant),
@@ -2587,172 +2522,162 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       ..._folders(),
     ];
 
-    return PatternBackground(
-        pattern: BgPattern.grid,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            title: ScrambleText(T.get(widget.showAutoScan
-                ? 'slipPageTitle'
-                : widget.staged != null
-                    ? 'obSlipTitle'
-                    : 'obImportTitle')),
-            leading: widget.onClose == null
-                ? null
-                : IconButton(
-                    tooltip:
-                        MaterialLocalizations.of(context).backButtonTooltip,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: widget.onClose,
-                  ),
-            bottom: widget.stepNumber == null || widget.stepCount == null
-                ? null
-                : PreferredSize(
-                    preferredSize: const Size.fromHeight(22),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: StepProgress(
-                          stepNumber: widget.stepNumber!,
-                          stepCount: widget.stepCount!),
-                    ),
-                  ),
-            actions: [
-              if (_hasAutoScan && SlipReaderService.supported)
-                Padding(
-                  key: _tourAutoKey,
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Center(
-                    child: AutoScanButton(
-                      on: _autoScan,
-                      open: _autoScanOpen,
-                      onTap: _loading
-                          ? null
-                          : () =>
-                              setState(() => _autoScanOpen = !_autoScanOpen),
-                    ),
-                  ),
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: ScrambleText(T.get(widget.showAutoScan
+            ? 'slipPageTitle'
+            : widget.staged != null
+                ? 'obSlipTitle'
+                : 'obImportTitle')),
+        leading: widget.onClose == null
+            ? null
+            : IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: widget.onClose,
+              ),
+        bottom: widget.stepNumber == null || widget.stepCount == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(22),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: StepProgress(
+                      stepNumber: widget.stepNumber!,
+                      stepCount: widget.stepCount!),
                 ),
-            ],
-          ),
-          body: ContentWidth(
-              child: SafeArea(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _reading || _finding
-                    ? _readingPanel()
-                    : Column(
-                        children: [
-                          Expanded(
-                            child: ListView(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                              children: [
-                                // The page's one hint, right under its title.
-                                // The numbered steps already say it on
-                                // the start screen; during setup the page
-                                // keeps to pictures and labels.
-                                if (hasItems || widget.staged == null)
-                                  PageHint(T.get(hasItems
-                                      ? 'slipTapToEdit'
-                                      : 'slipHintStart')),
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 260),
-                                  curve: Curves.easeOutCubic,
-                                  alignment: Alignment.topCenter,
-                                  child: _hasAutoScan &&
-                                          _autoScanOpen &&
-                                          SlipReaderService.supported
-                                      ? AutoScanCard(
-                                          on: _autoScan,
-                                          onChanged: _askingAccess
-                                              ? null
-                                              : _setAutoScan,
-                                          access: _photoAccess,
-                                          busy: _askingAccess,
-                                          onAsk: () async {
-                                            if (await _askForAccess(
-                                                settingsIfRefused: true)) {
-                                              _maybeAutoScan();
-                                            }
-                                          },
-                                        )
-                                      : const SizedBox(width: double.infinity),
+              ),
+        actions: [
+          if (_hasAutoScan && SlipReaderService.supported)
+            Padding(
+              key: _tourAutoKey,
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: AutoScanButton(
+                  on: _autoScan,
+                  open: _autoScanOpen,
+                  onTap: _loading
+                      ? null
+                      : () => setState(() => _autoScanOpen = !_autoScanOpen),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: ContentWidth(
+          child: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _reading || _finding
+                ? _readingPanel()
+                : Column(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          children: [
+                            // The page's one hint, right under its title.
+                            // The numbered steps already say it on
+                            // the start screen; during setup the page
+                            // keeps to pictures and labels.
+                            if (hasItems || widget.staged == null)
+                              PageHint(T.get(hasItems
+                                  ? 'slipTapToEdit'
+                                  : 'slipHintStart')),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: _hasAutoScan &&
+                                      _autoScanOpen &&
+                                      SlipReaderService.supported
+                                  ? AutoScanCard(
+                                      on: _autoScan,
+                                      onChanged:
+                                          _askingAccess ? null : _setAutoScan,
+                                      access: _photoAccess,
+                                      busy: _askingAccess,
+                                      onAsk: () async {
+                                        if (await _askForAccess(
+                                            settingsIfRefused: true)) {
+                                          _maybeAutoScan();
+                                        }
+                                      },
+                                    )
+                                  : const SizedBox(width: double.infinity),
+                            ),
+                            if (forAccount != null)
+                              _notice(
+                                  Icons.account_balance_wallet_rounded,
+                                  T
+                                      .get('slipForAccount')
+                                      .replaceAll('{name}', forAccount.name),
+                                  scheme.primary),
+                            if (widget.pendingInbox > 0 &&
+                                widget.onOpenInbox != null)
+                              _notice(
+                                Icons.inbox_rounded,
+                                T.count(
+                                    'slipInboxPending', widget.pendingInbox),
+                                Colors.orange.shade800,
+                                action: IconButton(
+                                  onPressed: widget.onOpenInbox,
+                                  icon: const Icon(Icons.chevron_right_rounded),
                                 ),
-                                if (forAccount != null)
-                                  _notice(
-                                      Icons.account_balance_wallet_rounded,
-                                      T.get('slipForAccount').replaceAll(
-                                          '{name}', forAccount.name),
-                                      scheme.primary),
-                                if (widget.pendingInbox > 0 &&
-                                    widget.onOpenInbox != null)
-                                  _notice(
-                                    Icons.inbox_rounded,
-                                    T.count('slipInboxPending',
-                                        widget.pendingInbox),
-                                    Colors.orange.shade800,
-                                    action: IconButton(
-                                      onPressed: widget.onOpenInbox,
-                                      icon: const Icon(
-                                          Icons.chevron_right_rounded),
-                                    ),
-                                  ),
-                                if (_error != null)
-                                  _notice(Icons.error_outline_rounded,
-                                      T.get(_error!), scheme.error,
-                                      action: _loadFailed
-                                          ? TextButton(
-                                              onPressed: _load,
-                                              child: Text(T.get('obRetry')))
-                                          : null),
-                                if (!SlipReaderService.supported)
-                                  _notice(
-                                      Icons.info_outline_rounded,
-                                      T.get('slipOcrUnsupported'),
-                                      scheme.error),
-                                if (_failed > 0)
-                                  _notice(
-                                      Icons.broken_image_rounded,
-                                      '${T.get('slipOcrFailed')}: $_failed',
-                                      Colors.orange.shade800),
-                                ...hasItems ? results : start,
-                              ],
+                              ),
+                            if (_error != null)
+                              _notice(Icons.error_outline_rounded,
+                                  T.get(_error!), scheme.error,
+                                  action: _loadFailed
+                                      ? TextButton(
+                                          onPressed: _load,
+                                          child: Text(T.get('obRetry')))
+                                      : null),
+                            if (!SlipReaderService.supported)
+                              _notice(Icons.info_outline_rounded,
+                                  T.get('slipOcrUnsupported'), scheme.error),
+                            if (_failed > 0)
+                              _notice(
+                                  Icons.broken_image_rounded,
+                                  '${T.get('slipOcrFailed')}: $_failed',
+                                  Colors.orange.shade800),
+                            ...hasItems ? results : start,
+                          ],
+                        ),
+                      ),
+                      if (hasItems)
+                        _saveBar(scheme, selectable)
+                      else if (widget.onNext != null)
+                        // The same bottom panel and big button as the
+                        // other setup steps.
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                          decoration: BoxDecoration(
+                            color: scheme.surface.withValues(alpha: .92),
+                            border: Border(
+                                top: BorderSide(
+                                    color: scheme.outlineVariant
+                                        .withValues(alpha: .6))),
+                          ),
+                          child: SizedBox(
+                            height: 56,
+                            child: FilledButton(
+                              key: const ValueKey('slip-step-next'),
+                              onPressed: widget.onNext,
+                              style: FilledButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: Text(T.get('obContinue'),
+                                  style: const TextStyle(fontSize: 16)),
                             ),
                           ),
-                          if (hasItems)
-                            _saveBar(scheme, selectable)
-                          else if (widget.onNext != null)
-                            // The same bottom panel and big button as the
-                            // other setup steps.
-                            Container(
-                              width: double.infinity,
-                              padding:
-                                  const EdgeInsets.fromLTRB(24, 12, 24, 14),
-                              decoration: BoxDecoration(
-                                color: scheme.surface.withValues(alpha: .92),
-                                border: Border(
-                                    top: BorderSide(
-                                        color: scheme.outlineVariant
-                                            .withValues(alpha: .6))),
-                              ),
-                              child: SizedBox(
-                                height: 56,
-                                child: FilledButton(
-                                  key: const ValueKey('slip-step-next'),
-                                  onPressed: widget.onNext,
-                                  style: FilledButton.styleFrom(
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(18)),
-                                  ),
-                                  child: Text(T.get('obContinue'),
-                                      style: const TextStyle(fontSize: 16)),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-          )),
-        ));
+                        ),
+                    ],
+                  ),
+      )),
+    );
   }
 }

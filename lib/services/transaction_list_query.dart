@@ -164,23 +164,43 @@ class TransactionListQuery {
     }
   }
 
+  /// A group's name as people say it: "March 2026", not "Month: 03/2026".
   String groupHeader(String key) {
+    String say(String pattern, DateTime date) =>
+        DateFormat(pattern, locale).format(date);
     switch (groupType) {
       case 'daily':
-        return '${T.get('date_prefix')} $key';
+        return say('EEEE d MMM yyyy', _day.parse(key));
       case 'weekly':
-        final start = DateFormat('dd/MM/yyyy', locale).parse(key);
+        final start = _day.parse(key);
         final end = start.add(const Duration(days: 6));
-        return '${T.get('week_prefix')} $key - '
-            '${DateFormat('dd/MM/yyyy', locale).format(end)}';
+        final from = start.month == end.month
+            ? 'd'
+            : start.year == end.year
+                ? 'd MMM'
+                : 'd MMM yyyy';
+        return '${say(from, start)} - ${say('d MMM yyyy', end)}';
       case 'monthly':
-        return '${T.get('month_prefix')} $key';
+        return say('LLLL yyyy', DateFormat('MM/yyyy', locale).parse(key));
       case 'yearly':
-        return '${T.get('year_prefix')} $key';
+        return '${T.get('year_prefix')} $key'.trim();
       default:
         return key;
     }
   }
+
+  DateFormat get _day => DateFormat('dd/MM/yyyy', locale);
+
+  /// When an entry was, next to the name of its group: what that name
+  /// already says is left out.
+  String when(DateTime date) => DateFormat(
+          switch (groupType) {
+            'daily' => 'HH:mm',
+            'none' => 'd MMM yyyy HH:mm',
+            _ => 'd MMM HH:mm',
+          },
+          locale)
+      .format(date);
 
   /// Transactions interleaved with their group header strings.
   List<dynamic> buildItems(List<TransactionModel> transactions) {

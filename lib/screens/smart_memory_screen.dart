@@ -1,4 +1,3 @@
-import '../widgets/pattern_background.dart';
 import 'package:flutter/material.dart';
 import '../widgets/state_message.dart';
 import '../widgets/content_width.dart';
@@ -11,6 +10,7 @@ import '../utils/l10n.dart';
 import '../utils/money.dart';
 import '../widgets/safe_sheet.dart';
 import '../widgets/scramble_text.dart';
+import '../widgets/disc.dart';
 
 /// The items the user saves again and again (at least [kFrequentUses] times,
 /// or starred), with their usual category, account and price. They can be
@@ -190,58 +190,54 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
           });
     final hidden = all.length - entries.length;
     final scheme = Theme.of(context).colorScheme;
-    return PatternBackground(
-        pattern: BgPattern.circuit,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: ScrambleText(T.get('smartMemory')),
-            actions: [
-              IconButton(
-                  tooltip: T.get('smartMemoryRebuild'),
-                  onPressed: memory == null ? null : _rebuild,
-                  icon: const Icon(Icons.refresh_rounded)),
-              IconButton(
-                  tooltip: T.get('smartMemoryReset'),
-                  onPressed: memory == null || memory.isEmpty ? null : _reset,
-                  icon: const Icon(Icons.delete_sweep_rounded)),
-            ],
-          ),
-          body: ContentWidth(
-              child: _failed
-                  ? Center(
-                      child: StateMessage(
-                          kind: StateKind.error,
-                          title: T.get('smartMemoryError'),
-                          message: T.get('loadErrorHint')))
-                  : memory == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : entries.isEmpty
-                          ? _empty(scheme, hidden)
-                          : ListView(
-                              padding: EdgeInsets.fromLTRB(16, 8, 16,
-                                  24 + MediaQuery.paddingOf(context).bottom),
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                                  child: Text(
-                                    [
-                                      T.count('frequentHint', kFrequentUses),
-                                      if (hidden > 0)
-                                        T
-                                            .get('frequentHidden')
-                                            .replaceAll('{n}', '$hidden'),
-                                    ].join(' · '),
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: scheme.onSurfaceVariant),
-                                  ),
-                                ),
-                                for (final e in entries) _card(e, scheme),
-                              ],
-                            )),
-        ));
+    return Scaffold(
+      appBar: AppBar(
+        title: ScrambleText(T.get('smartMemory')),
+        actions: [
+          IconButton(
+              tooltip: T.get('smartMemoryRebuild'),
+              onPressed: memory == null ? null : _rebuild,
+              icon: const Icon(Icons.refresh_rounded)),
+          IconButton(
+              tooltip: T.get('smartMemoryReset'),
+              onPressed: memory == null || memory.isEmpty ? null : _reset,
+              icon: const Icon(Icons.delete_sweep_rounded)),
+        ],
+      ),
+      body: ContentWidth(
+          child: _failed
+              ? Center(
+                  child: StateMessage(
+                      kind: StateKind.error,
+                      title: T.get('smartMemoryError'),
+                      message: T.get('loadErrorHint')))
+              : memory == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : entries.isEmpty
+                      ? _empty(scheme, hidden)
+                      : ListView(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16,
+                              24 + MediaQuery.paddingOf(context).bottom),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                              child: Text(
+                                [
+                                  T.count('frequentHint', kFrequentUses),
+                                  if (hidden > 0)
+                                    T
+                                        .get('frequentHidden')
+                                        .replaceAll('{n}', '$hidden'),
+                                ].join('\n'),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                            for (final e in entries) _card(e, scheme),
+                          ],
+                        )),
+    );
   }
 
   Widget _empty(ColorScheme scheme, int hidden) => Center(
@@ -292,26 +288,8 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
   Widget _card(MemoryEntry e, ColorScheme scheme) {
     final typical = e.typicalPriceSatang;
     final color = CategoryStyle.categoryColor(e.category ?? '');
-    Widget chip(IconData icon, String text, {Color? tint}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: (tint ?? scheme.onSurfaceVariant).withValues(alpha: .1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 13, color: tint ?? scheme.onSurfaceVariant),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: tint ?? scheme.onSurfaceVariant)),
-            ),
-          ]),
-        );
+    Widget chip(IconData icon, String text, {Color? tint}) =>
+        Tag(text, icon: icon, color: tint);
     return Dismissible(
       key: ValueKey(e.key),
       direction: DismissDirection.endToStart,
@@ -319,7 +297,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
@@ -330,18 +308,13 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
       child: Card(
         margin: const EdgeInsets.only(bottom: 10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           onTap: () => _edit(e),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: color.withValues(alpha: .18),
-                  child: Icon(CategoryStyle.categoryIcon(e.category ?? ''),
-                      color: color, size: 22),
-                ),
+                IconDisc(CategoryStyle.categoryIcon(e.category ?? ''), color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

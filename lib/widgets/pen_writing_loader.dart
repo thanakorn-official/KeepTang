@@ -135,7 +135,7 @@ class _NotepadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pad = Rect.fromLTWH(20, 38, size.width - 40, size.height - 46);
-    final rr = RRect.fromRectAndRadius(pad, const Radius.circular(14));
+    final rr = RRect.fromRectAndRadius(pad, const Radius.circular(10));
     canvas.drawShadow(Path()..addRRect(rr), Colors.black, 4, true);
     canvas.drawRRect(rr, Paint()..color = paper);
 

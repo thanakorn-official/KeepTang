@@ -6,9 +6,9 @@ import '../services/release_notes.dart';
 import '../services/update_service.dart';
 import '../utils/l10n.dart';
 import '../widgets/content_width.dart';
-import '../widgets/pattern_background.dart';
 import '../widgets/state_message.dart';
 import '../widgets/update_sheet.dart';
+import '../widgets/disc.dart';
 
 String _date(DateTime? at) => at == null
     ? ''
@@ -111,13 +111,9 @@ class _ReleaseHistoryScreenState extends State<ReleaseHistoryScreen> {
         ),
       );
     }
-    return PatternBackground(
-      pattern: BgPattern.circuit,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(T.get('historyTitle'))),
-        body: ContentWidth(child: body),
-      ),
+    return Scaffold(
+      appBar: AppBar(title: Text(T.get('historyTitle'))),
+      body: ContentWidth(child: body),
     );
   }
 
@@ -185,16 +181,7 @@ class _ReleaseHistoryScreenState extends State<ReleaseHistoryScreen> {
   }
 }
 
-Widget _pill(String text, Color color) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(text,
-          style: TextStyle(
-              color: color, fontSize: 12, fontWeight: FontWeight.w700)),
-    );
+Widget _pill(String text, Color color) => Tag(text);
 
 /// One version: its changes grouped as security, new and fixed.
 class ReleaseDetailScreen extends StatelessWidget {
@@ -224,7 +211,7 @@ class ReleaseDetailScreen extends StatelessWidget {
       ),
       (
         ChangeKind.feature,
-        Icons.auto_awesome_rounded,
+        Icons.add_circle_rounded,
         scheme.primary,
         'historyFeatures'
       ),
@@ -235,91 +222,87 @@ class ReleaseDetailScreen extends StatelessWidget {
         'historyFixes'
       ),
     ];
-    return PatternBackground(
-      pattern: BgPattern.circuit,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text('v${release.version}')),
-        body: ContentWidth(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              Text(_date(release.publishedAt),
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 12),
-              if (isNewer && isLatest && UpdateService.supported) ...[
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    key: const ValueKey('release-update'),
-                    onPressed: () => showUpdateSheet(context, release),
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                    label: Text(T.get('historyUpdateNow'),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-                  ),
+    return Scaffold(
+      appBar: AppBar(title: Text('v${release.version}')),
+      body: ContentWidth(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+              16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+          children: [
+            Text(_date(release.publishedAt),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            if (isNewer && isLatest && UpdateService.supported) ...[
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  key: const ValueKey('release-update'),
+                  onPressed: () => showUpdateSheet(context, release),
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                  label: Text(T.get('historyUpdateNow'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
-                const SizedBox(height: 16),
-              ],
-              for (final (kind, icon, color, title) in groups)
-                if (changes.any((c) => c.kind == kind))
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Icon(icon, color: color, size: 22),
-                            const SizedBox(width: 8),
-                            Semantics(
-                              header: true,
-                              child: Text(T.get(title),
-                                  style: theme.textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 16),
+            ],
+            for (final (kind, icon, color, title) in groups)
+              if (changes.any((c) => c.kind == kind))
+                Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Icon(icon, color: color, size: 22),
+                          const SizedBox(width: 8),
+                          Semantics(
+                            header: true,
+                            child: Text(T.get(title),
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800)),
+                          ),
+                        ]),
+                        const SizedBox(height: 8),
+                        for (final c in changes.where((c) => c.kind == kind))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 7),
+                                  child:
+                                      Icon(Icons.circle, size: 6, color: color),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(c.text,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(height: 1.4)),
+                                ),
+                              ],
                             ),
-                          ]),
-                          const SizedBox(height: 8),
-                          for (final c in changes.where((c) => c.kind == kind))
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 7),
-                                    child: Icon(Icons.circle,
-                                        size: 6, color: color),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(c.text,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(height: 1.4)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
-              if (changes.isEmpty)
-                Text(T.get('historySmallChanges'),
-                    style: theme.textTheme.bodyMedium),
-              if (internal > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                      T.get('historyInternal').replaceAll('{n}', '$internal'),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
                 ),
-            ],
-          ),
+            if (changes.isEmpty)
+              Text(T.get('historySmallChanges'),
+                  style: theme.textTheme.bodyMedium),
+            if (internal > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                    T.get('historyInternal').replaceAll('{n}', '$internal'),
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
+              ),
+          ],
         ),
       ),
     );

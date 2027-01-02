@@ -41,8 +41,8 @@ class PageHint extends StatelessWidget {
   }
 }
 
-/// A section heading inside a page: a short accent bar and a bold title,
-/// with an optional count or action at the end.
+/// A section heading inside a page, with an optional count or action at the
+/// end.
 class SectionTitle extends StatelessWidget {
   const SectionTitle(
     this.title, {
@@ -61,15 +61,6 @@ class SectionTitle extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Row(children: [
-        Container(
-          width: AppSpacing.xs,
-          height: 18,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Text(
             title,

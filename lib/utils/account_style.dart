@@ -17,11 +17,10 @@ const accountColorChoices = <Color>[
   Colors.blueGrey,
 ];
 
-/// Icons an account can be given. The dashboard resolves a saved icon code
-/// against this same list, so every choice must stay in it.
+/// Icons an account can be given. A saved icon code is looked up in this same
+/// list, so every choice must stay in it.
 const accountIconChoices = <IconData>[
   Icons.payments_rounded,
-  Icons.account_balance_wallet_rounded,
   Icons.account_balance_wallet_rounded,
   Icons.wallet_rounded,
   Icons.credit_card_rounded,

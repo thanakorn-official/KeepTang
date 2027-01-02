@@ -26,6 +26,20 @@ abstract final class Readable {
     return hsl.toColor();
   }
 
+  /// [color] moved lighter (on a dark page) or darker until it stands out
+  /// from [ground] as a picture has to, hue kept.
+  static Color on(Color ground, Color color,
+      {required bool lighten, double ratio = 3}) {
+    var hsl = HSLColor.fromColor(color);
+    while (contrast(hsl.toColor(), ground) < ratio &&
+        hsl.lightness > 0 &&
+        hsl.lightness < 1) {
+      hsl = hsl.withLightness(
+          (hsl.lightness + (lighten ? .01 : -.01)).clamp(0.0, 1.0));
+    }
+    return hsl.toColor();
+  }
+
   /// Text in the colour of money coming in or going out.
   static Color income(Brightness b) =>
       b == Brightness.dark ? const Color(0xFF3CC781) : const Color(0xFF14784A);

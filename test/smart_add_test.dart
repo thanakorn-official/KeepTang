@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeptang/models/transaction_model.dart';
 import 'package:keeptang/services/slips/receipt_items_parser.dart';
 import 'package:keeptang/services/smart_memory_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final now = DateTime(2026, 12, 7, 12, 30);
@@ -218,5 +219,43 @@ VAT 7%            8.31
           ReceiptItemsParser.parse('โอนเงินสำเร็จ\nจำนวน 500.00 บาท'), isEmpty);
       expect(ReceiptItemsParser.parse(''), isEmpty);
     });
+  });
+
+  test('the carried balance is never offered as something to buy again',
+      () async {
+    final memory = SmartMemory()
+      ..learnFromHistory([
+        TransactionModel(
+            id: 'fill_a1',
+            title: 'รายรับที่ไม่พบในสลิป (ยอดยกมา)',
+            amount: 12500,
+            date: DateTime(2026, 12, 1),
+            isExpense: false,
+            category: 'ไม่ระบุ',
+            balanceFillFor: 'a1'),
+      ]);
+    expect(memory.length, 0);
+
+    // One that an earlier version has learned already is forgotten.
+    final old = SmartMemory()
+      ..learn(
+          title: 'รายรับที่ไม่พบในสลิป (ยอดยกมา)',
+          amountSatang: 1250000,
+          isExpense: false,
+          at: DateTime(2026, 12, 1),
+          category: 'ไม่ระบุ',
+          payment: 'KBank')
+      ..learn(
+          title: 'กาแฟเย็น',
+          amountSatang: 6500,
+          isExpense: true,
+          at: DateTime(2026, 12, 2),
+          category: 'อาหาร',
+          payment: 'KBank');
+    SharedPreferences.setMockInitialValues(
+        {SmartMemoryStore.key: old.encode()});
+    final loaded = await SmartMemoryStore.load();
+    expect(loaded.length, 1);
+    expect(loaded.suggest('กาแฟ'), hasLength(1));
   });
 }

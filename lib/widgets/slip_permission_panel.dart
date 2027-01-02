@@ -4,6 +4,7 @@ import 'package:photo_manager/photo_manager.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../utils/l10n.dart';
 import 'info_button.dart';
+import '../utils/app_tokens.dart';
 
 const slipPermissionOption = PermissionRequestOption(
   androidPermission: AndroidPermission(
@@ -132,15 +133,8 @@ class AutoScanCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
       decoration: BoxDecoration(
-        color: on
-            ? Color.alphaBlend(_autoScanGreen.withValues(alpha: .08),
-                Theme.of(context).cardColor)
-            : Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-            color: on
-                ? _autoScanGreen.withValues(alpha: .35)
-                : scheme.outlineVariant),
+        color: Theme.of(context).cardColor,
+        borderRadius: AppRadius.circularLg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../widgets/pattern_background.dart';
 
 import '../../services/onboarding_service.dart';
 import '../../utils/l10n.dart';
@@ -8,6 +7,8 @@ import '../onboarding_state.dart';
 import '../onboarding_widgets.dart';
 import '../../widgets/scramble_text.dart';
 import '../../utils/dispose_later.dart';
+import '../../widgets/disc.dart';
+import '../../utils/app_tokens.dart';
 
 class CategoriesStep extends StatelessWidget {
   const CategoriesStep({
@@ -145,8 +146,6 @@ class CategoriesStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StepScaffold(
-      pattern: BgPattern.grid,
-      icon: Icons.category_rounded,
       title: T.get('obCategoriesTitle'),
       stepNumber: state.stepNumber,
       stepCount: state.stepCount,
@@ -208,31 +207,23 @@ class _CategoryCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: selected
-              ? color.withValues(alpha: .14)
-              : scheme.surfaceContainerLow,
+          borderRadius: AppRadius.circularLg,
+          color: Theme.of(context).cardColor,
           border: Border.all(
-            color: selected ? color : scheme.outlineVariant,
-            width: selected ? 2 : 1,
+            color: selected ? scheme.primary : Colors.transparent,
+            width: 2,
           ),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor:
-                        color.withValues(alpha: selected ? .9 : .18),
-                    child: Icon(icon,
-                        size: 20, color: selected ? Colors.white : color),
-                  ),
+                  IconDisc(icon, color),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

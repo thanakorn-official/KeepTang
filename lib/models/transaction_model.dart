@@ -38,6 +38,11 @@ class TransactionModel {
 
   bool get isBalanceFill => balanceFillFor.isNotEmpty;
 
+  /// In the trash. Until the server has answered, the time of deletion is
+  /// still empty, but the field is there: restoring takes it away.
+  static bool inTrash(Map<String, dynamic> data) =>
+      data.containsKey('deletedAt');
+
   TransactionModel({
     required this.id,
     required this.title,

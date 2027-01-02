@@ -1,16 +1,19 @@
 import '../utils/legacy_icons.dart';
-import '../widgets/pattern_background.dart';
+import '../widgets/totals_strip.dart';
+import '../widgets/motion.dart';
+import '../widgets/hide_on_scroll.dart';
+import '../widgets/entry_row.dart';
+import '../widgets/balance_ring.dart';
+import '../widgets/add_bar.dart';
 import '../widgets/safe_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'package:flutter/material.dart';
 import '../widgets/state_message.dart';
 import '../widgets/content_width.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,6 +30,7 @@ import '../services/account_service.dart';
 import '../services/balance_fill_service.dart';
 import '../services/guest_service.dart';
 import '../services/payment_account_store.dart';
+import '../services/phone_first.dart';
 import '../services/payment_chart_data.dart';
 import '../services/slips/slip_image_store.dart';
 import '../services/slips/slip_inbox_service.dart';
@@ -41,6 +45,7 @@ import '../services/slips/slip_qr.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../services/slips/slip_ocr_parser.dart';
 import '../services/transaction_list_query.dart';
+import '../utils/account_style.dart';
 import '../utils/category_style.dart';
 import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
@@ -53,12 +58,19 @@ import '../widgets/dashboard_skeleton.dart';
 import '../widgets/sheet_widgets.dart';
 import '../widgets/account_credit_card.dart';
 import '../widgets/coach_tour.dart';
+import '../widgets/amount_panel.dart';
+import '../widgets/disc.dart';
+import '../widgets/pick_chip.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen(
-      {super.key, this.initialSnapshot, this.initialPaymentStyles});
+      {super.key, this.initialSnapshot, this.initialPaymentStyles, this.ready});
 
   final QuerySnapshot? initialSnapshot;
+
+  /// Ends when the network has said what only it can say: that this phone may
+  /// read the entries, and settings changed on another device.
+  final Future<void>? ready;
 
   /// Account icons and colours already read by the splash screen, so the first
   /// frame of the chart is drawn with the right colours (otherwise it starts
@@ -83,10 +95,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   ];
 
   final ScrollController _dashboardScrollController = ScrollController();
-  Timer? _floatingActionsTimer;
 
-  /// Hides the floating buttons while scrolling. It is a notifier so a
-  /// scroll tick repaints only the buttons, never the whole dashboard.
+  /// The bars make room while the page scrolls down (see [HideOnScroll]). A
+  /// notifier, so only they repaint and never the whole page.
   final ValueNotifier<bool> _chromeHidden = ValueNotifier<bool>(false);
   final TextEditingController _searchController = TextEditingController();
   late final Stream<QuerySnapshot> _transactionsStream;
@@ -135,7 +146,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// on the same view are morphed by the chart itself.
   late final AnimationController _ringAnim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 700),
+    duration: const Duration(milliseconds: 600),
   );
 
   /// The account changed by swiping the overview, which already slides:
@@ -332,21 +343,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     Icons.category_rounded,
   ];
 
-  final List<IconData> _selectablePaymentIcons = [
-    Icons.payments_rounded,
-    Icons.account_balance_wallet_rounded,
-    Icons.account_balance_wallet_rounded,
-    Icons.wallet_rounded,
-    Icons.credit_card_rounded,
-    Icons.account_balance_rounded,
-    Icons.qr_code_scanner_rounded,
-    Icons.contactless_rounded,
-    Icons.currency_exchange_rounded,
-    Icons.monetization_on_rounded,
-    Icons.card_membership_rounded,
-    Icons.store_rounded,
-  ];
-
   final Set<String> _pendingDeleteIds = {};
   final Set<String> _committedDeleteIds = {};
   final Set<String> _failedDeleteIds = {};
@@ -403,6 +399,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   String _groupType = 'monthly';
   String _sortOrder = 'newest';
   String _searchQuery = '';
+
+  /// The search box is open.
+  bool _searching = false;
   bool _sortOrderWasChanged = false;
   bool _groupTypeWasChanged = false;
 
@@ -418,9 +417,17 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
-    _dashboardScrollController.addListener(_handleDashboardScroll);
-    _transactionsStream =
-        _transactionsCollection.orderBy('date', descending: true).snapshots();
+    final ready = widget.ready ?? Future<void>.value();
+    _transactionsStream = listenWhenAllowed(
+      () =>
+          _transactionsCollection.orderBy('date', descending: true).snapshots(),
+      ready: ready,
+    );
+    if (widget.ready != null) {
+      unawaited(ready.then((_) async {
+        if (mounted) await _loadCustomSettings();
+      }));
+    }
     final styles = widget.initialPaymentStyles;
     if (styles != null) {
       _paymentIcons
@@ -435,10 +442,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
-    _floatingActionsTimer?.cancel();
     _undoTimer?.cancel();
     _fillTimer?.cancel();
-    _dashboardScrollController.removeListener(_handleDashboardScroll);
     _dashboardScrollController.dispose();
     _chromeHidden.dispose();
     _overviewAnim.dispose();
@@ -447,24 +452,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _overviewDx.dispose();
     _searchController.dispose();
     super.dispose();
-  }
-
-  /// Scrolling down hides the top bar and floating buttons; they return the
-  /// moment the page stops, and always while the page moves up.
-  void _handleDashboardScroll() {
-    final position = _dashboardScrollController.position;
-    final direction = position.userScrollDirection;
-    if (direction == ScrollDirection.forward ||
-        _selectedTransactionIds.isNotEmpty) {
-      _chromeHidden.value = false;
-    } else if (direction == ScrollDirection.reverse && position.pixels > 8) {
-      _chromeHidden.value = true;
-    }
-    _floatingActionsTimer?.cancel();
-    _floatingActionsTimer = Timer(const Duration(milliseconds: 120), () {
-      if (!mounted) return;
-      _chromeHidden.value = false;
-    });
   }
 
   Future<int?> _scanRecentSlips({required bool Function() isActive}) async {
@@ -850,7 +837,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                   showDragHandle: true,
                   builder: (dialogContext) => StatefulBuilder(
                     builder: (context, setDialogState) {
-                      final kindColor = isExpense ? Colors.red : Colors.green;
+                      final kindColor = AmountPanel.ink(
+                          context, isExpense ? TxKind.expense : TxKind.income);
                       return Padding(
                         padding: EdgeInsets.fromLTRB(20, 0, 20,
                             12 + MediaQuery.viewInsetsOf(context).bottom),
@@ -890,20 +878,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     Container(
                                       padding: const EdgeInsets.fromLTRB(
                                           16, 12, 16, 8),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(22),
-                                        gradient: LinearGradient(
-                                          colors: [
-                                            kindColor.withValues(alpha: .16),
-                                            kindColor.withValues(alpha: .05)
-                                          ],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        ),
-                                        border: Border.all(
-                                            color: kindColor.withValues(
-                                                alpha: .35)),
-                                      ),
+                                      decoration: AmountPanel.ground(context),
                                       child: Column(children: [
                                         Text(T.get('amountLabel'),
                                             style: TextStyle(
@@ -1215,7 +1190,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     });
                     draftIds.add(draft.id);
                   }
-                  await batch.commit();
+                  await handOver(batch.commit(), onRefused: _changeRefused);
                   await _slipInbox.removeDrafts(_slipDrafts, draftIds);
                   _slipDrafts = _slipDrafts
                       .where((draft) => !draftIds.contains(draft.id))
@@ -1277,23 +1252,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                           ),
                           if (_slipDrafts.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text('${_slipDrafts.length}',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary)),
-                            ),
+                            Tag('${_slipDrafts.length}'),
                         ]),
                         const SizedBox(height: 12),
                         Row(
@@ -1407,7 +1366,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   margin: const EdgeInsets.only(bottom: 10),
                                   clipBehavior: Clip.antiAlias,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(14),
                                     side: BorderSide(
                                       color: draft.selected
                                           ? scheme.primary
@@ -1441,7 +1400,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                         ),
                                                 child: ClipRRect(
                                                   borderRadius:
-                                                      BorderRadius.circular(10),
+                                                      BorderRadius.circular(8),
                                                   child: Image.file(
                                                     File(draft.imagePath),
                                                     width: 56,
@@ -1753,7 +1712,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: Column(
           key: ValueKey<String>('overview-${paymentScope ?? 'all'}'),
           children: [
-            const SizedBox(height: 24),
             _buildPieChart(pieTransactions,
                 selectedNet: selectedNet,
                 byAccount: paymentScope == null && side == null,
@@ -1772,7 +1730,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 message: T.get('noDataHint'),
               ),
             _buildSummaryRow(income, expense),
-            const Divider(height: 24),
           ],
         ),
       ),
@@ -1869,7 +1826,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final Map<String, dynamic> decoded = jsonDecode(payIconsStr);
       decoded.forEach((k, v) {
         if (_paymentIcons.containsKey(k)) {
-          _paymentIcons[k] = _selectablePaymentIcons.firstWhere(
+          _paymentIcons[k] = accountIconChoices.firstWhere(
             (icon) => icon.codePoint == LegacyIcons.upgrade(v as int),
             orElse: () => _getDefaultPaymentIcon(k),
           );
@@ -1954,7 +1911,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         builder: (context, setDialogState) {
           return AlertDialog(
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             title: ScrambleText(T.get('addCategory')),
             content: SingleChildScrollView(
               child: Column(
@@ -1965,7 +1922,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                     controller: controller,
                     decoration: InputDecoration(
                       labelText: T.get('categoryName'),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -2024,13 +1980,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                             border: isSelected
                                 ? Border.all(color: Colors.white, width: 3)
                                 : null,
-                            boxShadow: [
-                              if (isSelected)
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    blurRadius: 4,
-                                    spreadRadius: 1)
-                            ],
                           ),
                           child: isSelected
                               ? const Icon(Icons.check_rounded,
@@ -2088,7 +2037,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _showQuickAddPaymentDialog(
       StateSetter setModalState, ValueChanged<String> onAdded) async {
     final controller = TextEditingController();
-    IconData selectedIcon = _selectablePaymentIcons.first;
+    IconData selectedIcon = accountIconChoices.first;
     Color selectedColor = _availableColors.first;
 
     showDialog(
@@ -2097,7 +2046,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         builder: (context, setDialogState) {
           return AlertDialog(
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             title: ScrambleText(T.get('addPayment')),
             content: SingleChildScrollView(
               child: Column(
@@ -2109,7 +2058,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                     decoration: InputDecoration(
                       labelText: T.get('paymentName'),
                       hintText: T.get('accountNameHint'),
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -2120,7 +2068,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _selectablePaymentIcons.map((icon) {
+                    children: accountIconChoices.map((icon) {
                       final isSelected =
                           selectedIcon.codePoint == icon.codePoint;
                       return GestureDetector(
@@ -2170,13 +2118,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                             border: isSelected
                                 ? Border.all(color: Colors.white, width: 3)
                                 : null,
-                            boxShadow: [
-                              if (isSelected)
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.3),
-                                    blurRadius: 4,
-                                    spreadRadius: 1)
-                            ],
                           ),
                           child: isSelected
                               ? const Icon(Icons.check_rounded,
@@ -2234,167 +2175,59 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// One total under the pie. Tapping it narrows the pie and the list to
   /// that side (income or expense); the chosen total fills in, the other
   /// one fades. Tapping it again shows both.
-  Widget _buildSummaryItem(
-      String title, double amount, Color color, IconData icon,
-      {required bool expense}) {
-    final colors = Theme.of(context).colorScheme;
-    final selected = _pieShowsExpense == expense;
-    final faded = _pieShowsExpense != null && !selected;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: faded ? .55 : 1,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                  color.withValues(alpha: selected ? .20 : .10),
-                  Theme.of(context).cardColor),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                  color: selected ? color : color.withValues(alpha: .22)),
-              boxShadow: [
-                BoxShadow(
-                    color: color.withValues(alpha: selected ? .30 : .16),
-                    blurRadius: selected ? 20 : 16,
-                    offset: const Offset(0, 6)),
-              ],
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => _togglePieSide(expense),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  child: Row(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color:
-                              selected ? color : color.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(selected ? Icons.donut_large_rounded : icon,
-                            size: 20, color: selected ? Colors.white : color),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: selected
-                                        ? color
-                                        : colors.onSurfaceVariant)),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                NumberFormat('#,##0.00').format(amount),
-                                style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: color),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSummaryRow(double income, double expense) {
-    final colors = Theme.of(context).colorScheme;
+    final money = NumberFormat('#,##0.00');
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: [
-          if (_totalsCaption.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_totalsCaption,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurfaceVariant)),
-            ),
-          Row(
-            key: _tourTotalsKey,
-            children: [
-              _buildSummaryItem(T.get('totalIncome'), income, _incomeColor,
-                  Icons.south_west_rounded,
-                  expense: false),
-              const SizedBox(width: 12),
-              _buildSummaryItem(T.get('totalExpense'), expense, _expenseColor,
-                  Icons.north_east_rounded,
-                  expense: true),
-            ],
-          ),
-        ],
+      key: _tourTotalsKey,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: TotalsStrip(
+        income: money.format(income),
+        expense: money.format(expense),
+        caption: _totalsCaption,
+        side: _pieShowsExpense,
+        onSide: _togglePieSide,
       ),
     );
   }
 
-  Widget _buildDropdown(String value, List<String> items, IconData icon,
-      ValueChanged<String?> onChanged,
+  /// The look every button of the filter row shares.
+  BoxDecoration _filterLook(bool active) {
+    final colors = Theme.of(context).colorScheme;
+    return BoxDecoration(
+      color: active ? colors.primary : colors.surfaceContainerHighest,
+      borderRadius: AppRadius.circularSm,
+    );
+  }
+
+  Color _filterInk(bool active) => active
+      ? Theme.of(context).colorScheme.onPrimary
+      : Theme.of(context).colorScheme.onSurface;
+
+  Widget _buildDropdown(
+      String value, List<String> items, ValueChanged<String?> onChanged,
       {bool isActive = false}) {
     final currentValue = items.contains(value) ? value : items.first;
-    final colors = Theme.of(context).colorScheme;
-    const style = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+    final ink = _filterInk(isActive);
     return Container(
-      decoration: BoxDecoration(
-        color: isActive
-            ? colors.primaryContainer
-            : colors.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isActive ? colors.primary : Colors.transparent,
-        ),
-      ),
+      height: 40,
+      decoration: _filterLook(isActive),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: currentValue,
-          // The icon and the padding are part of the button, so all of the
-          // chip answers a tap.
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          borderRadius: BorderRadius.circular(16),
+          isDense: true,
+          // The padding is part of the button, so all of it answers a tap.
+          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+          borderRadius: AppRadius.circularMd,
           menuMaxHeight: 360,
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              size: 20, color: colors.onSurfaceVariant),
-          style: style.copyWith(color: colors.onSurface),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: ink),
+          style: TextStyle(
+              fontFamily: AppTypography.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface),
           selectedItemBuilder: (context) => [
             for (final val in items)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon,
-                    size: 16,
-                    color: isActive ? colors.primary : colors.onSurfaceVariant),
-                const SizedBox(width: 6),
-                ScrambleText(T.get(val)),
-              ]),
+              ScrambleText(T.get(val), style: TextStyle(color: ink)),
           ],
           items: [
             for (final val in items)
@@ -2406,128 +2239,81 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildMultiSelectButton({
+  /// A button of the filter row that is an icon, with what it is for read
+  /// out and shown on a long press.
+  Widget _filterButton({
     required String label,
     required IconData icon,
     required VoidCallback onTap,
-    bool isActive = false,
-    int selectedCount = 0,
+    bool active = false,
+    int count = 0,
   }) {
-    return Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-              color: isActive
-                  ? Theme.of(context).colorScheme.primaryContainer
-                  : Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest
-                      .withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: isActive
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-                width: 1,
-              )),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon,
-                  size: 16,
-                  color:
-                      isActive ? Theme.of(context).colorScheme.primary : null),
-              const SizedBox(width: 4),
-              Text(label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color:
-                        isActive ? Theme.of(context).colorScheme.primary : null,
-                  )),
-              const SizedBox(width: 4),
-              if (isActive) ...[
-                Container(
-                  constraints: const BoxConstraints(minWidth: 18),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '$selectedCount',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+    final ink = _filterInk(active);
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: count == 0 ? label : '$label $count',
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: Ink(
+            decoration: _filterLook(active),
+            child: InkWell(
+              borderRadius: AppRadius.circularSm,
+              onTap: onTap,
+              child: SizedBox(
+                height: 40,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 20, color: ink),
+                    if (count > 0) ...[
+                      const SizedBox(width: 6),
+                      Text('$count',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: ink)),
+                    ],
+                  ]),
                 ),
-              ],
-              // The count takes the arrow's place, so the chip keeps its width
-              // and the row does not jump when a filter is on.
-              if (!isActive)
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: isActive
-                        ? Theme.of(context).colorScheme.primary
-                        : null),
-            ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSearchField() {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        height: 48,
+  Widget _buildSearchField() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
         child: TextField(
           controller: _searchController,
+          autofocus: true,
           textInputAction: TextInputAction.search,
           onChanged: (value) => setState(() => _searchQuery = value.trim()),
           decoration: InputDecoration(
             hintText: T.get('search'),
             prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _searchQuery.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: T.get('clearFilters'),
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  ),
-            filled: true,
-            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+            suffixIcon: IconButton(
+              tooltip: T.get('close'),
+              icon: const Icon(Icons.close_rounded),
+              onPressed: _closeSearch,
+            ),
+            fillColor: Theme.of(context).cardColor,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: colors.outlineVariant),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: colors.primary),
-            ),
           ),
         ),
-      ),
-    );
+      );
+
+  void _closeSearch() {
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _searchQuery = '';
+    });
   }
 
   void _showFilterPanel() {
@@ -2584,7 +2370,6 @@ class _DashboardScreenState extends State<DashboardScreen>
             required Color Function(String key) colorForItem,
             required ValueChanged<Set<String>> onSelectionChanged,
             required Map<String, int> counts,
-            required IconData titleIcon,
           }) {
             // Every option that exists is listed; the ones used by entries
             // whose category / account was deleted are under "unspecified".
@@ -2601,180 +2386,50 @@ class _DashboardScreenState extends State<DashboardScreen>
               onFilterActiveChanged(!all);
             }
 
-            final sheetWidth = math.min(
-                MediaQuery.sizeOf(sheetContext).width, AppSizes.sheetMaxWidth);
-            final optionWidth = Readable.largeText(sheetContext)
-                ? sheetWidth - 40
-                : (sheetWidth - 50) / 2;
-
             return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(titleIcon, size: 18, color: colors.primary),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(title,
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w800)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest
-                              .withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(20),
+                  SizedBox(
+                    height: math.max(
+                        44, MediaQuery.textScalerOf(sheetContext).scale(28)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(title,
+                              style: const TextStyle(
+                                  fontSize: 15.5, fontWeight: FontWeight.w700)),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          child: Text(
-                            picked.isEmpty
-                                ? T.get('all')
-                                : '${picked.length} ${T.get('selected')}',
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
+                        // Nothing picked means everything; taking the last
+                        // one away brings "all" back.
+                        if (picked.isEmpty)
+                          Text(T.get('all'),
+                              style: TextStyle(color: colors.onSurfaceVariant))
+                        else
+                          TextButton(
+                            onPressed: () => pick(const {}),
+                            child: Text(T.get('clearAll')),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: picked.isEmpty
-                            ? Text(T.get('filterPick'),
-                                style: Theme.of(sheetContext)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(color: colors.onSurfaceVariant))
-                            : Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
-                                  ),
-                                  onPressed: () => pick(const {}),
-                                  child: Text(T.get('clearAll')),
-                                ),
-                              ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 6),
                   Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final entry in visibleItems)
-                        SizedBox(
-                          width: optionWidth,
-                          child: Builder(builder: (context) {
-                            final isSelected = picked.contains(entry.key);
-                            final itemColor = colorForItem(entry.key);
-                            return Semantics(
-                                checked: isSelected,
-                                child: Material(
-                                  color: isSelected
-                                      ? colors.primaryContainer
-                                          .withValues(alpha: 0.5)
-                                      : colors.surfaceContainerLow,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    side: BorderSide(
-                                      color: isSelected
-                                          ? colors.primary
-                                              .withValues(alpha: 0.45)
-                                          : colors.outlineVariant
-                                              .withValues(alpha: 0.55),
-                                    ),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: () {
-                                      final next = Set<String>.from(picked);
-                                      if (next.contains(entry.key)) {
-                                        next.remove(entry.key);
-                                      } else {
-                                        next.add(entry.key);
-                                      }
-                                      pick(next);
-                                    },
-                                    child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(minHeight: 62),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10),
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              width: 34,
-                                              height: 34,
-                                              decoration: BoxDecoration(
-                                                color: itemColor.withValues(
-                                                    alpha: 0.12),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Icon(
-                                                  iconForItem(entry.key),
-                                                  size: 18,
-                                                  color: itemColor),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                entry.value,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(sheetContext)
-                                                    .textTheme
-                                                    .labelMedium
-                                                    ?.copyWith(
-                                                        color: colors.onSurface,
-                                                        height: 1.15),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            if ((counts[entry.key] ?? 0) > 0)
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                    right: 4),
-                                                child: Text(
-                                                    '${counts[entry.key]}',
-                                                    style: Theme.of(
-                                                            sheetContext)
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                            color: colors
-                                                                .onSurfaceVariant)),
-                                              ),
-                                            Icon(
-                                              isSelected
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons.circle_outlined,
-                                              size: 18,
-                                              color: isSelected
-                                                  ? colors.primary
-                                                  : colors.outline,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ));
-                          }),
+                        PickChip(
+                          label: entry.value,
+                          icon: iconForItem(entry.key),
+                          color: colorForItem(entry.key),
+                          count: counts[entry.key] ?? 0,
+                          selected: picked.contains(entry.key),
+                          onTap: () {
+                            final next = Set<String>.from(picked);
+                            if (!next.remove(entry.key)) next.add(entry.key);
+                            pick(next);
+                          },
                         ),
                     ],
                   ),
@@ -2827,12 +2482,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                             _ => Icons.swap_horiz_rounded,
                           },
                           colorForItem: (type) => switch (type) {
-                            'income' => Colors.green,
-                            'expense' => Colors.red,
-                            _ => Colors.blueGrey,
+                            'income' => kindColor(TxKind.income),
+                            'expense' => kindColor(TxKind.expense),
+                            _ => kindColor(TxKind.transfer),
                           },
                           counts: typeCounts,
-                          titleIcon: Icons.swap_vert_rounded,
                           onSelectionChanged: (value) =>
                               setPanelState(() => draftTypes = value),
                         ),
@@ -2849,7 +2503,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                           iconForItem: _iconOf,
                           colorForItem: _colorOf,
                           counts: categoryCounts,
-                          titleIcon: Icons.category_rounded,
                           onSelectionChanged: (value) =>
                               setPanelState(() => draftCategories = value),
                         ),
@@ -2867,7 +2520,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                             iconForItem: _paymentIconOf,
                             colorForItem: _paymentColorOf,
                             counts: paymentCounts,
-                            titleIcon: Icons.account_balance_wallet_rounded,
                             onSelectionChanged: (value) =>
                                 setPanelState(() => draftPayments = value),
                           ),
@@ -2936,8 +2588,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         (_selectedTypes.length == 3 ? 0 : _selectedTypes.length) +
             (_categoryFilterActive ? 1 : 0) +
             (_selectedPaymentPage == 0 && _paymentFilterActive ? 1 : 0);
-    // Goes on to a second line where it has to: the filter button used to
-    // sit outside a narrow screen with nothing to say it was there.
+    // Goes on to a second line where it has to: on a narrow screen the last
+    // button used to sit outside with nothing to say it was there.
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -2945,26 +2597,23 @@ class _DashboardScreenState extends State<DashboardScreen>
         spacing: 8,
         runSpacing: 8,
         children: [
-          _buildDropdown(
-            _groupType,
-            _groupTypeOptions,
-            Icons.date_range_rounded,
-            _updateGroupType,
-            isActive: _groupType != 'monthly',
-          ),
-          _buildDropdown(
-            _sortOrder,
-            _sortOrderOptions,
-            Icons.sort_rounded,
-            _updateSortOrder,
-            isActive: _sortOrder != 'newest',
-          ),
-          _buildMultiSelectButton(
+          _buildDropdown(_groupType, _groupTypeOptions, _updateGroupType,
+              isActive: _groupType != 'monthly'),
+          _buildDropdown(_sortOrder, _sortOrderOptions, _updateSortOrder,
+              isActive: _sortOrder != 'newest'),
+          _filterButton(
             label: T.get('filters'),
             icon: Icons.tune_rounded,
-            isActive: activeSelections > 0,
-            selectedCount: activeSelections,
+            active: activeSelections > 0,
+            count: activeSelections,
             onTap: _showFilterPanel,
+          ),
+          _filterButton(
+            label: T.get('search'),
+            icon: Icons.search_rounded,
+            active: _searching,
+            onTap: () =>
+                _searching ? _closeSearch() : setState(() => _searching = true),
           ),
         ],
       ),
@@ -3020,7 +2669,6 @@ class _DashboardScreenState extends State<DashboardScreen>
             isExpanded: true,
             decoration: InputDecoration(
               labelText: T.get('categoryLabel'),
-              border: outlined ? const OutlineInputBorder() : null,
             ),
             items: items,
             onChanged: (val) {
@@ -3080,7 +2728,6 @@ class _DashboardScreenState extends State<DashboardScreen>
             isExpanded: true,
             decoration: InputDecoration(
               labelText: T.get('paymentMethodLabel'),
-              border: outlined ? const OutlineInputBorder() : null,
             ),
             items: paymentItems,
             onChanged: (val) {
@@ -3123,11 +2770,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         ? tx.paymentMethod
         : _paymentIcons.keys.first;
 
-    final editColor = tx.category == 'transfer'
-        ? Colors.blue
-        : tx.isExpense
-            ? Colors.red
-            : Colors.green;
+    final editColor = AmountPanel.ink(
+        context,
+        tx.category == 'transfer'
+            ? TxKind.transfer
+            : tx.isExpense
+                ? TxKind.expense
+                : TxKind.income);
     showSafeSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -3221,19 +2870,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         // Amount first and large, tinted by the kind of transaction.
                         Container(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(22),
-                            gradient: LinearGradient(
-                              colors: [
-                                editColor.withValues(alpha: .16),
-                                editColor.withValues(alpha: .05)
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            border: Border.all(
-                                color: editColor.withValues(alpha: .35)),
-                          ),
+                          decoration: AmountPanel.ground(context),
                           child: Column(children: [
                             Text(T.get('amountLabel'),
                                 style: TextStyle(
@@ -3447,23 +3084,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   amountText.replaceAll(',', ''));
                               setStateDialog(() => isSaving = true);
                               try {
-                                await _transactionsCollection
-                                    .doc(tx.id)
-                                    .update({
-                                  'title': title.trim(),
-                                  'amount': amount != null && amount.isFinite
-                                      ? amount
-                                      : tx.amount,
-                                  'date': transactionDate.toIso8601String(),
-                                  'category': selectedCategory,
-                                  'paymentMethod': selectedPaymentMethod,
-                                  if (TransactionModel.isFutureDay(
-                                      transactionDate))
-                                    'hiddenFromDashboard': true,
-                                  ...TransactionModel.referenceFields(
-                                      referenceNumber),
-                                  'updatedAt': DateTime.now().toIso8601String(),
-                                });
+                                await handOver(
+                                    _transactionsCollection.doc(tx.id).update({
+                                      'title': title.trim(),
+                                      'amount':
+                                          amount != null && amount.isFinite
+                                              ? amount
+                                              : tx.amount,
+                                      'date': transactionDate.toIso8601String(),
+                                      'category': selectedCategory,
+                                      'paymentMethod': selectedPaymentMethod,
+                                      if (TransactionModel.isFutureDay(
+                                          transactionDate))
+                                        'hiddenFromDashboard': true,
+                                      ...TransactionModel.referenceFields(
+                                          referenceNumber),
+                                      'updatedAt':
+                                          DateTime.now().toIso8601String(),
+                                    }),
+                                    onRefused: _changeRefused);
                                 unawaited(_learnFromEdit(
                                   tx,
                                   title: title.trim(),
@@ -3567,7 +3206,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 'updatedAt': DateTime.now().toIso8601String(),
               });
             }
-            await batch.commit().timeout(const Duration(seconds: 20));
+            await handOver(batch.commit(), onRefused: _changeRefused);
             if (ctx.mounted) Navigator.pop(ctx, true);
           } catch (_) {
             if (!ctx.mounted) return;
@@ -3596,14 +3235,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: (left < 0 ? scheme.error : kindColor)
-                      .withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                      color: (left < 0 ? scheme.error : kindColor)
-                          .withValues(alpha: .35)),
-                ),
+                decoration: AmountPanel.ground(context, error: left < 0),
                 child: Row(children: [
                   Expanded(
                     child: Column(
@@ -3986,16 +3618,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         padding: const EdgeInsets.fromLTRB(6, 6, 12, 12),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(14),
           border:
               Border.all(color: colors.outlineVariant.withValues(alpha: .5)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: .28),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -4075,7 +3700,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _showBulkEditSheet,
                       icon: const Icon(Icons.edit_rounded, size: 20),
@@ -4091,7 +3716,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         backgroundColor: const Color(0xFFC42B32),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _deleteSelectedTransactions,
                       icon: const Icon(Icons.delete_outline_rounded, size: 20),
@@ -4138,7 +3763,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           batch.update(_transactionsCollection.doc(id),
               {'deletedAt': FieldValue.serverTimestamp()});
         }
-        await batch.commit();
+        await handOver(batch.commit(), onRefused: _changeRefused);
       }
       if (!mounted) return;
       setState(() => _selectedTransactionIds.clear());
@@ -4364,7 +3989,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     updates,
                                   );
                                 }
-                                await chunkBatch.commit();
+                                await handOver(chunkBatch.commit(),
+                                    onRefused: _changeRefused);
                               }
                               if (mounted) {
                                 setState(() => _selectedTransactionIds.clear());
@@ -4605,45 +4231,39 @@ class _DashboardScreenState extends State<DashboardScreen>
           ScaffoldMessenger.of(this.context)
               .showSnackBar(SnackBar(content: Text(T.get('futureHiddenNote'))));
         }
+        final batch = FirebaseFirestore.instance.batch();
         if (tx.kind == TxKind.transfer) {
           final from = tx.payment ?? '';
           final to = tx.toPayment ?? '';
           final transferId = 'tr_${DateTime.now().microsecondsSinceEpoch}';
-          await _transactionsCollection.add({
-            'title': tx.title.isNotEmpty
-                ? tx.title
-                : '${T.get('transferredOut')} $to',
+          for (final out in const [true, false]) {
+            batch.set(_transactionsCollection.doc(), {
+              'title': tx.title.isNotEmpty
+                  ? tx.title
+                  : out
+                      ? '${T.get('transferredOut')} $to'
+                      : '${T.get('transferredIn')} $from',
+              'amount': tx.amount,
+              'date': tx.date.toIso8601String(),
+              'isExpense': out ? 1 : 0,
+              'category': 'transfer',
+              'paymentMethod': out ? from : to,
+              'transferId': transferId,
+              ...ref,
+            });
+          }
+        } else {
+          batch.set(_transactionsCollection.doc(), {
+            'title': tx.title,
             'amount': tx.amount,
             'date': tx.date.toIso8601String(),
-            'isExpense': 1,
-            'category': 'transfer',
-            'paymentMethod': from,
-            'transferId': transferId,
+            'isExpense': tx.kind == TxKind.expense ? 1 : 0,
+            'category': tx.category,
+            'paymentMethod': tx.payment,
             ...ref,
           });
-          await _transactionsCollection.add({
-            'title': tx.title.isNotEmpty
-                ? tx.title
-                : '${T.get('transferredIn')} $from',
-            'amount': tx.amount,
-            'date': tx.date.toIso8601String(),
-            'isExpense': 0,
-            'category': 'transfer',
-            'paymentMethod': to,
-            'transferId': transferId,
-            ...ref,
-          });
-          return;
         }
-        await _transactionsCollection.add({
-          'title': tx.title,
-          'amount': tx.amount,
-          'date': tx.date.toIso8601String(),
-          'isExpense': tx.kind == TxKind.expense ? 1 : 0,
-          'category': tx.category,
-          'paymentMethod': tx.payment,
-          ...ref,
-        });
+        await handOver(batch.commit(), onRefused: _changeRefused);
       },
     );
   }
@@ -4673,6 +4293,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<dynamic> _buildListItems(List<TransactionModel> transactions) =>
       _query.buildItems(transactions);
 
+  /// The ring of the main page, every account at its balance, or of one
+  /// account, its entries by category, with what its colours mean beside it.
   Widget _buildPieChart(
     List<TransactionModel> transactions, {
     required double selectedNet,
@@ -4682,11 +4304,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     List<TransactionModel> accountTransactions = const [],
     List<TransactionModel> hiddenTransactions = const [],
   }) {
-    final sideColor = showsExpense == null
-        ? null
-        : (showsExpense ? _expenseColor : _incomeColor);
-    // The main page charts every account; a single account charts its
-    // categories.
+    double signed(TransactionModel tx) => tx.isExpense ? -tx.amount : tx.amount;
     Color colorOf(String key) => byAccount
         ? _paymentColorOf(key)
         : key.startsWith(_accountSlicePrefix)
@@ -4697,489 +4315,140 @@ class _DashboardScreenState extends State<DashboardScreen>
         : key.startsWith(_accountSlicePrefix)
             ? _paymentIconOf(_sliceLabel(key))
             : _iconOf(key);
-    // Main page: every account at its current balance (a negative balance
-    // is drawn at its size, and shown with its sign).
-    final Map<String, double> signedBalances = {};
-    final Map<String, double> categoryTotals = {};
-    if (byAccount) {
-      for (final tx in accountTransactions) {
-        signedBalances[tx.paymentMethod] =
-            (signedBalances[tx.paymentMethod] ?? 0.0) +
-                (tx.isExpense ? -tx.amount : tx.amount);
-      }
-      // Slices follow the order the user arranged the accounts in; names
-      // that are not accounts keep their place after them.
-      final order = _paymentIcons.keys.toList();
-      final entries = signedBalances.entries.toList()
-        ..sort((a, b) {
-          final ia = order.indexOf(a.key), ib = order.indexOf(b.key);
-          return (ia < 0 ? order.length : ia)
-              .compareTo(ib < 0 ? order.length : ib);
-        });
-      for (final entry in entries) {
-        if (entry.value != 0) categoryTotals[entry.key] = entry.value.abs();
-      }
-    } else {
-      for (final tx in transactions) {
-        final key = _sliceKeyOf(tx);
-        categoryTotals[key] = (categoryTotals[key] ?? 0.0) + tx.amount;
-      }
-    }
-    // Hidden entries: one faded piece per account (main page) or per
-    // category, after the visible slices, pulled out of the ring.
-    final Map<String, double> hiddenTotals = {};
-    if (byAccount) {
-      final Map<String, double> signed = {};
-      for (final tx in hiddenTransactions) {
-        signed[tx.paymentMethod] = (signed[tx.paymentMethod] ?? 0.0) +
-            (tx.isExpense ? -tx.amount : tx.amount);
-      }
-      for (final entry in signed.entries) {
-        if (entry.value != 0) hiddenTotals[entry.key] = entry.value.abs();
-      }
-    } else {
-      for (final tx in hiddenTransactions) {
-        final key = _sliceKeyOf(tx);
-        hiddenTotals[key] = (hiddenTotals[key] ?? 0.0) + tx.amount;
-      }
-      hiddenTotals.removeWhere((_, v) => v <= 0);
-    }
-    // A tiny hidden amount still gets a piece wide enough to see and to
-    // carry its icon.
-    final visibleSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
-    hiddenTotals.updateAll((_, v) => math.max(v, visibleSum * 0.05));
+    String nameOf(String key) =>
+        key == 'transfer' ? T.get('transfer') : shownName(_sliceLabel(key));
+    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
     // Full amounts (8,214.50), never abbreviated (8.2K).
-    final fullAmount =
-        NumberFormat('#,##0.00', languageNotifier.value == 'th' ? 'th' : 'en');
-    final totalSum = categoryTotals.values.fold(0.0, (a, b) => a + b);
-    final hiddenSum = hiddenTotals.values.fold(0.0, (a, b) => a + b);
-    // The ring is shared by both: angles come from the combined total, the
-    // labels and the centre keep using the visible total only.
-    final ringSum = totalSum + hiddenSum;
-    final ringTotals = <String, double>{
-      ...categoryTotals,
-      for (final entry in hiddenTotals.entries)
-        '$_hiddenSlicePrefix${entry.key}': entry.value,
-    };
-    final selectedCategory = categoryTotals.containsKey(_selectedChartCategory)
+    final full = NumberFormat('#,##0.00', locale);
+    String baht(double amount) => '${amount < 0 ? '-' : ''}฿'
+        '${full.format(amount.abs())}';
+
+    // A negative balance is drawn at its size and written with its sign.
+    Map<String, double> sums(List<TransactionModel> of, {bool size = false}) {
+      final sums = <String, double>{};
+      for (final tx in of) {
+        final key = byAccount ? tx.paymentMethod : _sliceKeyOf(tx);
+        sums[key] = (sums[key] ?? 0) + (byAccount ? signed(tx) : tx.amount);
+      }
+      return sums;
+    }
+
+    var shown = sums(byAccount ? accountTransactions : transactions);
+    if (byAccount) {
+      // In the order the user arranged the accounts; names that are not
+      // accounts come after them.
+      final order = _paymentIcons.keys.toList();
+      int place(String name) {
+        final i = order.indexOf(name);
+        return i < 0 ? order.length : i;
+      }
+
+      shown = Map.fromEntries(shown.entries.toList()
+        ..sort((a, b) => place(a.key).compareTo(place(b.key))));
+    } else {
+      // The largest first: the list beside the ring is read from the top.
+      shown = Map.fromEntries(
+          shown.entries.toList()..sort((a, b) => b.value.compareTo(a.value)));
+    }
+    final whole = shown.values.fold(0.0, (t, v) => t + v.abs());
+    final kept = sums(hiddenTransactions);
+    final slices = [
+      for (final e in shown.entries)
+        if (e.value != 0 || byAccount)
+          RingSlice(
+            id: e.key,
+            name: nameOf(e.key),
+            size: e.value.abs(),
+            figure: byAccount ? full.format(e.value) : _share(e.value, whole),
+            color: colorOf(e.key),
+            icon: iconOf(e.key),
+          ),
+      if (whole > 0)
+        for (final e in kept.entries)
+          if (e.value != 0)
+            RingSlice(
+              id: '$_hiddenSlicePrefix${e.key}',
+              name: nameOf(e.key),
+              size: math.max(e.value.abs(), whole * .05),
+              figure: full.format(byAccount ? e.value : e.value.abs()),
+              color: colorOf(e.key),
+              icon: iconOf(e.key),
+              hidden: true,
+            ),
+    ];
+    final selected = shown.containsKey(_selectedChartCategory)
         ? _selectedChartCategory
         : null;
-    final selectedTotal =
-        selectedCategory == null ? null : categoryTotals[selectedCategory];
-    final selectedPercentage = selectedTotal == null || totalSum == 0
-        ? 0.0
-        : selectedTotal / totalSum * 100;
+    final sideColor = showsExpense == null
+        ? null
+        : (showsExpense ? _expenseColor : _incomeColor);
 
-    final sections = categoryTotals.entries.map((entry) {
-      final percentage = totalSum > 0 ? (entry.value / totalSum * 100) : 0.0;
-      final isSelected = entry.key == selectedCategory;
-      final isDimmed = selectedCategory != null && !isSelected;
-      // The label must fit inside its slice: arc length at the badge's
-      // radius (centre hole 54 + half the ring) is what is available.
-      final sliceRadius = isSelected ? 72.0 : 65.0;
-      final share = ringSum > 0 ? entry.value / ringSum : 0.0;
-      final arcWidth = 2 * 3.141592653589793 * (54 + sliceRadius / 2) * share;
-      final showLabel = arcWidth >= (byAccount ? 46 : 26);
-      return PieChartSectionData(
-        color: colorOf(entry.key).withValues(alpha: isDimmed ? 0.2 : 1),
-        value: entry.value,
-        title: '',
-        radius: isSelected ? 72 : 65,
-        badgeWidget: (selectedCategory == null && percentage >= 6.0) ||
-                (isSelected && percentage >= 6.0)
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(iconOf(entry.key),
-                      color: Readable.inkOn(colorOf(entry.key)), size: 18),
-                  const SizedBox(height: 2),
-                  if (showLabel)
-                    SizedBox(
-                      // Never wider than the ring itself (65).
-                      width: (arcWidth - 8).clamp(0.0, 60.0),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                            byAccount
-                                ? fullAmount
-                                    .format(signedBalances[entry.key] ?? 0)
-                                : '${percentage.toStringAsFixed(0)}%',
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Readable.inkOn(colorOf(entry.key)))),
-                      ),
-                    ),
-                ],
-              )
-            : const SizedBox.shrink(),
-        badgePositionPercentageOffset: 0.5,
-      );
-    }).toList();
-    // Room in the ring for the hidden pieces, which the overlay draws.
-    if (totalSum > 0) {
-      for (final value in hiddenTotals.values) {
-        sections.add(PieChartSectionData(
-            color: Colors.transparent, value: value, title: '', radius: 65));
-      }
-    }
-    final hiddenSections = <PieChartSectionData>[];
-    Offset hiddenShift = Offset.zero;
-    if (totalSum > 0 && hiddenSum > 0) {
-      for (final value in categoryTotals.values) {
-        hiddenSections.add(PieChartSectionData(
-            color: Colors.transparent, value: value, title: '', radius: 65));
-      }
-      for (final entry in hiddenTotals.entries) {
-        final share = entry.value / ringSum;
-        final arcWidth = 2 * math.pi * (54 + 30) * share;
-        hiddenSections.add(PieChartSectionData(
-          color: colorOf(entry.key)
-              .withValues(alpha: selectedCategory == null ? 0.38 : 0.15),
-          value: entry.value,
-          title: '',
-          radius: 60,
-          borderSide: BorderSide(
-              color: colorOf(entry.key)
-                  .withValues(alpha: selectedCategory == null ? 0.7 : 0.25),
-              width: 1),
-          badgeWidget: selectedCategory == null && arcWidth >= 22
-              ? Icon(Icons.visibility_off_rounded,
-                  size: 16, color: colorOf(entry.key))
-              : const SizedBox.shrink(),
-          badgePositionPercentageOffset: 0.5,
-        ));
-      }
-      // The hidden pieces sit together at the end of the ring and move out
-      // along the middle of their arc, so they read as split off.
-      final mid = (totalSum + hiddenSum / 2) / ringSum * 2 * math.pi;
-      hiddenShift = Offset(math.cos(mid), math.sin(mid)) * 9;
-    }
-    if (totalSum <= 0) {
-      sections.clear();
-      // Nothing in this period: the ring is the account's colour and the
-      // centre keeps showing the remaining balance.
-      sections.add(
-        PieChartSectionData(
-          color: sideColor != null
-              ? sideColor.withValues(alpha: .25)
-              : !byAccount &&
-                      scopeName != null &&
-                      accountTransactions.isNotEmpty
-                  ? _paymentColorOf(scopeName).withValues(alpha: .35)
-                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-          value: 1,
-          title: '',
-          radius: 65,
-        ),
+    final Widget center;
+    final String centerKey;
+    if (_selectedTransactionIds.isNotEmpty) {
+      centerKey = 'picked';
+      center =
+          RingCenter(name: T.get('selectedNet'), amount: baht(selectedNet));
+    } else if (selected != null) {
+      centerKey = 'slice $selected';
+      center = RingCenter(
+          name: '${nameOf(selected)} ${_share(shown[selected]!.abs(), whole)}',
+          icon: iconOf(selected),
+          amount: baht(shown[selected]!));
+    } else if (showsExpense != null) {
+      centerKey = 'side $showsExpense';
+      center = RingCenter(
+          name: T.get(showsExpense ? 'totalExpense' : 'totalIncome'),
+          color: sideColor,
+          amount: baht(whole));
+    } else {
+      centerKey = 'balance $scopeName';
+      center = RingCenter(
+        name: byAccount ? T.get('allAccounts') : shownName(scopeName ?? ''),
+        icon: byAccount ? null : _paymentIconOf(scopeName ?? ''),
+        amount: baht(accountTransactions.fold(0.0, (t, tx) => t + signed(tx))),
+        hint: T.get('switchAccount'),
+        onTap: _showAccountSwitcher,
       );
     }
-
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
-    // What the ring shows, in words, for screen readers.
-    final spoken = [
-      T.get(byAccount ? 'chartByAccount' : 'chartByCategory'),
-      for (final entry in categoryTotals.entries)
-        '${entry.key == 'transfer' ? T.get('transfer') : shownName(_sliceLabel(entry.key))} '
-            '${byAccount ? '฿${fullAmount.format(signedBalances[entry.key] ?? 0)}' : '${(totalSum > 0 ? entry.value / totalSum * 100 : 0).toStringAsFixed(0)}%'}',
-    ].join(', ');
-    final centerContent = _selectedTransactionIds.isNotEmpty
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ScrambleText(
-                T.get('selectedNet'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: quiet),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  NumberFormat.currency(
-                    locale: locale,
-                    symbol: '฿',
-                    decimalDigits: 2,
-                  ).format(selectedNet),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          )
-        : selectedCategory == null
-            ? (sideColor != null
-                // Only income or only expense: that side's total.
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                          showsExpense!
-                              ? Icons.north_east_rounded
-                              : Icons.south_west_rounded,
-                          size: 16,
-                          color: sideColor),
-                      const SizedBox(height: 2),
-                      Text(
-                        T.get(showsExpense ? 'totalExpense' : 'totalIncome'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: quiet),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          NumberFormat.currency(
-                            locale: locale,
-                            symbol: '฿',
-                            decimalDigits: 2,
-                          ).format(totalSum),
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: sideColor),
-                        ),
-                      ),
-                    ],
-                  )
-                : byAccount
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            T.get('allAccounts'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: quiet),
-                          ),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              NumberFormat.currency(
-                                locale: locale,
-                                symbol: '฿',
-                                decimalDigits: 2,
-                              ).format(signedBalances.values
-                                  .fold<double>(0, (a, b) => a + b)),
-                              style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      )
-                    // One account: its name and its balance in the middle.
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            shownName(scopeName ?? ''),
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: quiet),
-                          ),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              NumberFormat.currency(
-                                locale: locale,
-                                symbol: '฿',
-                                decimalDigits: 2,
-                              ).format(accountTransactions.fold<double>(
-                                  0,
-                                  (t, tx) =>
-                                      t +
-                                      (tx.isExpense ? -tx.amount : tx.amount))),
-                              style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      ))
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(iconOf(selectedCategory),
-                      size: 16, color: colorOf(selectedCategory)),
-                  const SizedBox(height: 2),
-                  Text(
-                    selectedCategory == 'transfer'
-                        ? T.get('transfer')
-                        : shownName(_sliceLabel(selectedCategory)),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${NumberFormat.currency(
-                        locale: locale,
-                        symbol: '฿',
-                        decimalDigits: 2,
-                      ).format(byAccount ? signedBalances[selectedCategory] : selectedTotal)} · ${selectedPercentage.toStringAsFixed(1)}%',
-                      style: TextStyle(fontSize: 11, color: quiet),
-                    ),
-                  ),
-                ],
-              );
-
-    return Column(
-      children: [
-        // The same square as the splash's chart, so the hand-over between the
-        // two is a plain cross-fade in place (no stretching), and a Material
-        // so the centre text never gets the yellow "no Material" underline
-        // while it flies.
-        Center(
-          // The tour rings the pie itself, not the full-width row it sits in.
-          child: KeyedSubtree(
-            key: _tourChartKey,
-            child: Hero(
-              tag: 'keepTangDashboardPieChart',
-              child: Material(
-                type: MaterialType.transparency,
-                child: SizedBox.square(
-                  dimension: 220,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Positioned.fill(
-                        child: Semantics(
-                            image: true,
-                            label: spoken,
-                            child: const SizedBox.expand()),
-                      ),
-                      _sweep(GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        // Pointing at a slice needs eyes; the ring is
-                        // read out as a whole instead.
-                        excludeFromSemantics: true,
-                        onTapUp: (details) {
-                          final category = _pieCategoryAt(
-                              details.localPosition,
-                              const Size.square(220),
-                              totalSum > 0 ? ringTotals : categoryTotals,
-                              selectedCategory);
-                          if (category == null ||
-                              category.startsWith(_hiddenSlicePrefix)) {
-                            return;
-                          }
-                          final focusedCategoryAtPointerDown =
-                              _focusedCategoryAtPointerDown;
-                          _focusedCategoryAtPointerDown = null;
-                          setState(() {
-                            _selectedChartCategory =
-                                focusedCategoryAtPointerDown == category
-                                    ? null
-                                    : category;
-                          });
-                        },
-                        child: PieChart(
-                          PieChartData(
-                            sectionsSpace: 2,
-                            centerSpaceRadius: 54,
-                            sections: sections,
-                            // fl_chart's own touch handling claims every drag
-                            // that starts on the ring, which stopped the page
-                            // from scrolling; taps are read by the
-                            // GestureDetector around the chart instead.
-                            pieTouchData: PieTouchData(enabled: false),
-                          ),
-                          duration: const Duration(milliseconds: 360),
-                          curve: Curves.easeInOutCubic,
-                        ),
-                      )),
-                      if (hiddenSections.isNotEmpty)
-                        _sweep(IgnorePointer(
-                          child: TweenAnimationBuilder<Offset>(
-                            tween: Tween(end: hiddenShift),
-                            duration: const Duration(milliseconds: 360),
-                            curve: Curves.easeInOutCubic,
-                            builder: (context, shift, child) =>
-                                Transform.translate(
-                                    offset: shift, child: child),
-                            child: PieChart(
-                              PieChartData(
-                                sectionsSpace: 2,
-                                centerSpaceRadius: 54,
-                                sections: hiddenSections,
-                                pieTouchData: PieTouchData(enabled: false),
-                              ),
-                              duration: const Duration(milliseconds: 360),
-                              curve: Curves.easeInOutCubic,
-                            ),
-                          ),
-                        )),
-                      IgnorePointer(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                            opacity: animation,
-                            child: ScaleTransition(
-                              scale: Tween<double>(begin: 0.92, end: 1).animate(
-                                CurvedAnimation(
-                                  parent: animation,
-                                  curve: Curves.easeOutCubic,
-                                ),
-                              ),
-                              child: child,
-                            ),
-                          ),
-                          child: SizedBox(
-                            key: ValueKey<String>(
-                              _selectedTransactionIds.isNotEmpty
-                                  ? 'selected-net'
-                                  : '${byAccount ? 'account' : 'category'}-${showsExpense ?? 'both'}-${selectedCategory ?? 'all'}',
-                            ),
-                            width: 92,
-                            child: centerContent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: RingPanel(
+        ringKey: _tourChartKey,
+        slices: slices,
+        selected: selected,
+        draw: _ringAnim,
+        emptyColor: sideColor?.withValues(alpha: .25) ??
+            (!byAccount && scopeName != null && accountTransactions.isNotEmpty
+                ? _paymentColorOf(scopeName).withValues(alpha: .35)
+                : null),
+        spoken: [
+          T.get(byAccount ? 'chartByAccount' : 'chartByCategory'),
+          for (final slice in slices)
+            if (!slice.hidden) '${slice.name} ${slice.figure}',
+        ].join(', '),
+        // A finger on the page has already let go of the slice (see
+        // [_buildPage]), so the one it was on is asked for here.
+        onSelect: (id) {
+          final before = _focusedCategoryAtPointerDown;
+          _focusedCategoryAtPointerDown = null;
+          setState(() => _selectedChartCategory = before == id ? null : id);
+        },
+        center: KeyedSubtree(
+          key: _tourBalanceKey,
+          child: FadeSwitcher(
+            child: KeyedSubtree(key: ValueKey(centerKey), child: center),
           ),
         ),
-        const SizedBox(height: 16),
-      ],
+      ),
     );
   }
 
-  Widget _sweep(Widget ring) => AnimatedBuilder(
-        animation: _ringAnim,
-        child: ring,
-        builder: (context, child) => ClipPath(
-          clipper:
-              _SweepClipper(Curves.easeInOutCubic.transform(_ringAnim.value)),
-          child: child,
-        ),
-      );
+  /// [part] of [whole] in words: "12%", and "<1%" rather than a wrong "0%".
+  static String _share(double part, double whole) {
+    final percent = whole == 0 ? 0.0 : part / whole * 100;
+    return percent > 0 && percent < 1 ? '<1%' : '${percent.round()}%';
+  }
 
   /// Marks the ring keys of hidden pieces, which no category name starts with.
   static const _hiddenSlicePrefix = '\u0000hidden:';
@@ -5263,52 +4532,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       ));
   }
 
-  /// Which slice of the 220 x 220 pie lies under [pos], or null for the
-  /// hole and the corners. Slices start at 3 o'clock and run clockwise,
-  /// sized by their share of the total (as fl_chart draws them).
-  String? _pieCategoryAt(
-      Offset pos, Size size, Map<String, double> totals, String? selected) {
-    final total = totals.values.fold(0.0, (a, b) => a + b);
-    if (total <= 0) return null;
-    final d = pos - size.center(Offset.zero);
-    final r = d.distance;
-    if (r < 54) return null;
-    var angle = math.atan2(d.dy, d.dx) * 180 / math.pi;
-    if (angle < 0) angle += 360;
-    var start = 0.0;
-    for (final e in totals.entries) {
-      final sweep = e.value / total * 360;
-      if (angle >= start && angle < start + sweep) {
-        final outer = 54 + (e.key == selected ? 72 : 65);
-        return r <= outer + 6 ? e.key : null;
-      }
-      start += sweep;
-    }
-    return null;
-  }
-
-  Widget _buildGroupHeaderWidget(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 22, right: 16, top: 18, bottom: 6),
-      child: Row(children: [
-        Container(
-          width: 4,
-          height: 16,
-          decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(2)),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
+  Widget _buildGroupHeaderWidget(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 16, 8),
+        child: Semantics(
+          header: true,
           child: Text(text,
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).colorScheme.onSurface)),
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         ),
-      ]),
-    );
-  }
+      );
 
   void _handleDelete(TransactionModel tx) {
     final previousUndo = _undoTransaction;
@@ -5357,12 +4589,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
     }
 
-    try {
-      await _transactionsCollection
-          .doc(tx.id)
-          .update({'deletedAt': FieldValue.serverTimestamp()});
+    void refused(Object error) {
+      debugPrint('Unable to delete transaction ${tx.id}: $error');
       if (!mounted) return;
+      setState(() {
+        _committedDeleteIds.remove(tx.id);
+        _failedDeleteIds.add(tx.id);
+        _reconcilePendingDeletes(_cachedSnapshot);
+        _cachedPendingDeleteKey = null;
+      });
+      _changeRefused(error);
+    }
 
+    try {
+      await handOver(
+        _transactionsCollection
+            .doc(tx.id)
+            .update({'deletedAt': FieldValue.serverTimestamp()}),
+        onRefused: refused,
+      );
+      if (!mounted) return;
       setState(() {
         _committedDeleteIds.add(tx.id);
         _failedDeleteIds.remove(tx.id);
@@ -5370,21 +4616,20 @@ class _DashboardScreenState extends State<DashboardScreen>
         _cachedPendingDeleteKey = null;
       });
     } catch (error) {
-      debugPrint('Unable to delete transaction ${tx.id}: $error');
-      if (!mounted) return;
-
-      setState(() {
-        _committedDeleteIds.remove(tx.id);
-        _failedDeleteIds.add(tx.id);
-        _reconcilePendingDeletes(_cachedSnapshot);
-        _cachedPendingDeleteKey = null;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: ScrambleText(T.get('saveError'))),
-      );
+      refused(error);
     } finally {
       _finalizingDeleteIds.remove(tx.id);
     }
+  }
+
+  /// The server did not take a change that is on the page already; Firestore
+  /// has taken it back here too.
+  void _changeRefused(Object error) {
+    debugPrint('A change was refused: ${error.runtimeType}');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(T.get('saveError'))),
+    );
   }
 
   void _reconcilePendingDeletes(QuerySnapshot? snapshot) {
@@ -5396,14 +4641,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     for (final id in _committedDeleteIds) {
       final doc = docsById[id];
       final isDeleted = doc == null ||
-          (doc.data() as Map<String, dynamic>)['deletedAt'] != null;
+          TransactionModel.inTrash(doc.data() as Map<String, dynamic>);
       if (isDeleted) releasedIds.add(id);
     }
 
     for (final id in _failedDeleteIds) {
       final doc = docsById[id];
       final isRestored = doc == null ||
-          (doc.data() as Map<String, dynamic>)['deletedAt'] == null;
+          !TransactionModel.inTrash(doc.data() as Map<String, dynamic>);
       if (isRestored) releasedIds.add(id);
     }
 
@@ -5422,7 +4667,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: Material(
         elevation: 6,
         color: theme.colorScheme.inverseSurface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
           child: Row(
@@ -5462,13 +4707,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       BuildContext context, TransactionModel tx,
       {required bool hidden}) async {
     try {
-      await _transactionsCollection.doc(tx.id).update({
-        'hiddenFromDashboard': hidden,
-        // When it was hidden decides whether the account's typed balance
-        // already left it out (see BalanceFillService).
-        'hiddenAt':
-            hidden ? DateTime.now().toIso8601String() : FieldValue.delete(),
-      });
+      await handOver(
+          _transactionsCollection.doc(tx.id).update({
+            'hiddenFromDashboard': hidden,
+            // When it was hidden decides whether the account's typed balance
+            // already left it out (see BalanceFillService).
+            'hiddenAt':
+                hidden ? DateTime.now().toIso8601String() : FieldValue.delete(),
+          }),
+          onRefused: _changeRefused);
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -5495,238 +4742,93 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
       );
 
-  Widget _buildTransactionItem(BuildContext context, TransactionModel tx) {
+  Widget _buildTransactionItem(BuildContext context, TransactionModel tx,
+      {required bool first, required bool last}) {
     final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-    final formattedAmount = NumberFormat('#,##0.00', locale).format(tx.amount);
-    final formattedDate =
-        DateFormat('dd/MM/yyyy HH:mm', locale).format(tx.date);
-    final amountColor = tx.isExpense ? _expenseColor : _incomeColor;
-
-    final isCategoryValid =
-        _categoryIcons.containsKey(tx.category) || tx.category == 'transfer';
-    final isPaymentValid = _paymentIcons.containsKey(tx.paymentMethod);
-
-    final categoryColor = isCategoryValid ? _colorOf(tx.category) : Colors.red;
-    final categoryIcon =
-        isCategoryValid ? _iconOf(tx.category) : Icons.help_outline_rounded;
-    final paymentIcon = isPaymentValid
-        ? _paymentIconOf(tx.paymentMethod)
-        : Icons.help_outline_rounded;
-    final paymentColor =
-        isPaymentValid ? _paymentColorOf(tx.paymentMethod) : Colors.red;
-    final isSelected = _selectedTransactionIds.contains(tx.id);
     final isHidden = tx.hiddenFromDashboard;
     final isSelecting = _selectedTransactionIds.isNotEmpty;
     final colors = Theme.of(context).colorScheme;
-    final mutedColor = colors.onSurfaceVariant.withValues(alpha: 0.85);
+    final known =
+        _categoryIcons.containsKey(tx.category) || tx.category == 'transfer';
 
     // The carried-balance entry is worked out by the app from the balance
     // the user typed, so it is split (as its badge says), never swiped away,
     // hidden or picked for a bulk delete: it would only be put back.
     final isFill = tx.isBalanceFill;
-    return Dismissible(
-      key: ValueKey(tx.id),
-      direction: isSelecting || isFill
-          ? DismissDirection.none
-          : DismissDirection.horizontal,
-      background: Container(
-        color: colors.surfaceContainerHighest,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 20),
-        child: Row(
-          children: [
-            Icon(
+    Widget behind(Color color, Color ink, IconData icon, String label,
+            {bool end = false}) =>
+        Container(
+          color: color,
+          alignment: end ? Alignment.centerRight : Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: ink),
+            const SizedBox(width: 8),
+            Text(label,
+                style: TextStyle(color: ink, fontWeight: FontWeight.w600)),
+          ]),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: EntryRow.shape(first: first, last: last),
+        child: Dismissible(
+          key: ValueKey(tx.id),
+          direction: isSelecting || isFill
+              ? DismissDirection.none
+              : DismissDirection.horizontal,
+          background: behind(
+              colors.surfaceContainerHighest,
+              colors.onSurface,
               isHidden
                   ? Icons.visibility_rounded
                   : Icons.visibility_off_rounded,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            ScrambleText(
-                T.get(isHidden ? 'showOnDashboard' : 'hideFromDashboard'),
-                style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-      secondaryBackground: Container(
-        color: Colors.red,
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            const Icon(Icons.delete_rounded, color: Colors.white),
-            const SizedBox(width: 8),
-            ScrambleText(T.get('delete'),
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          await _hideTransactionFromDashboard(
-            context,
-            tx,
-            hidden: !isHidden,
-          );
-          return false;
-        }
-        return await _confirmDelete(context) ?? false;
-      },
-      onDismissed: (_) => _handleDelete(tx),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onLongPress: isFill ? null : () => _toggleTransactionSelection(tx),
-        // A mouse has no long press worth waiting for.
-        onSecondaryTap: isFill ? null : () => _toggleTransactionSelection(tx),
-        onTap: () {
-          if (isSelecting) {
-            if (!isFill) _toggleTransactionSelection(tx);
-          } else if (isFill) {
-            _showSplitSheet(tx);
-          } else {
-            _showEditDialog(tx);
-          }
-        },
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-          decoration: BoxDecoration(
-            color: isHidden
-                ? colors.surfaceContainerHighest.withValues(alpha: 0.72)
-                : (isSelected
-                    ? colors.primaryContainer
-                    : Theme.of(context).cardColor),
-            borderRadius: BorderRadius.circular(20),
-            border: isSelected
-                ? Border.all(color: colors.primary.withValues(alpha: 0.6))
-                : null,
-            // A soft, low shadow: the cards float a little off the page.
-            boxShadow: isHidden
-                ? null
-                : [
-                    BoxShadow(
-                      color: (Theme.of(context).brightness == Brightness.dark
-                              ? Colors.black
-                              : categoryColor)
-                          .withValues(
-                              alpha: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? .35
-                                  : .10),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
-                leading: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(15),
-                    color: isSelected && !isHidden
-                        ? colors.primary
-                        : (isHidden ? mutedColor : categoryColor)
-                            .withValues(alpha: isHidden ? 0.16 : 0.14),
-                  ),
-                  child: Icon(
-                    isSelected && !isHidden
-                        ? Icons.check_rounded
-                        : categoryIcon,
-                    color: isHidden
-                        ? mutedColor
-                        : (isSelected ? colors.onPrimary : categoryColor),
-                  ),
-                ),
-                title: Text(
-                  tx.title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: isHidden ? mutedColor : null,
-                  ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(formattedDate,
-                        style: isHidden ? TextStyle(color: mutedColor) : null),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Icon(categoryIcon,
-                            size: 14,
-                            color: isHidden ? mutedColor : categoryColor),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            tx.category == 'transfer'
-                                ? T.get('transfer')
-                                : shownName(tx.category),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: isHidden
-                                    ? mutedColor
-                                    : colors.onSurfaceVariant,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        const Text(' • '),
-                        Icon(paymentIcon,
-                            size: 14,
-                            color: isHidden ? mutedColor : paymentColor),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            shownName(tx.paymentMethod),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: isHidden
-                                    ? mutedColor
-                                    : colors.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (tx.isBalanceFill)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Row(children: [
-                          Icon(Icons.auto_awesome_rounded,
-                              size: 13, color: colors.primary),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(T.get('balanceFillBadge'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.primary)),
-                          ),
-                        ]),
-                      ),
-                  ],
-                ),
-                trailing: Text(
-                  '${tx.isExpense ? '-' : '+'}฿$formattedAmount',
-                  style: TextStyle(
-                      color: isHidden ? mutedColor : amountColor,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16),
-                ),
-              ),
-            ],
+              T.get(isHidden ? 'showOnDashboard' : 'hideFromDashboard')),
+          secondaryBackground: behind(const Color(0xFFC42B32), Colors.white,
+              Icons.delete_rounded, T.get('delete'),
+              end: true),
+          confirmDismiss: (direction) async {
+            if (direction == DismissDirection.startToEnd) {
+              await _hideTransactionFromDashboard(
+                context,
+                tx,
+                hidden: !isHidden,
+              );
+              return false;
+            }
+            return await _confirmDelete(context) ?? false;
+          },
+          onDismissed: (_) => _handleDelete(tx),
+          child: EntryRow(
+            title: tx.title,
+            when: _query.when(tx.date),
+            category: tx.category == 'transfer'
+                ? T.get('transfer')
+                : shownName(tx.category),
+            account: shownName(tx.paymentMethod),
+            amount: '${tx.isExpense ? '-' : '+'}'
+                '${NumberFormat('#,##0.00', locale).format(tx.amount)}',
+            amountColor: tx.isExpense ? _expenseColor : _incomeColor,
+            icon: known ? _iconOf(tx.category) : Icons.help_outline_rounded,
+            color: known ? _colorOf(tx.category) : Colors.red,
+            badge: isFill ? T.get('balanceFillBadge') : null,
+            selected: _selectedTransactionIds.contains(tx.id),
+            hidden: isHidden,
+            first: first,
+            last: last,
+            onLongPress: isFill ? null : () => _toggleTransactionSelection(tx),
+            // A mouse has no long press worth waiting for.
+            onSecondaryTap:
+                isFill ? null : () => _toggleTransactionSelection(tx),
+            onTap: () {
+              if (isSelecting) {
+                if (!isFill) _toggleTransactionSelection(tx);
+              } else if (isFill) {
+                _showSplitSheet(tx);
+              } else {
+                _showEditDialog(tx);
+              }
+            },
           ),
         ),
       ),
@@ -5736,8 +4838,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildContent(
     List<TransactionModel> allTransactions, {
     String? paymentScope,
-    required Widget paymentSelector,
-    double? profileBalance,
     double topInset = 0,
   }) {
     if (!_tourCheckedOnce) {
@@ -5881,142 +4981,91 @@ class _DashboardScreenState extends State<DashboardScreen>
     // tapped and added; only the dashboard totals are based on selected rows.
     final listItems = _cachedVisibleListItems;
 
-    return CustomScrollView(
-      controller: _dashboardScrollController,
-      // The profile header is part of the scroll content, so the page moves
-      // exactly as far as the finger does (nothing collapses mid-drag).
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverToBoxAdapter(child: SizedBox(height: topInset)),
-        SliverToBoxAdapter(
-            child: KeyedSubtree(
-          key: _tourBalanceKey,
-          child: _buildUserProfileHeader(
-              currentBalance: profileBalance,
-              trailing: paymentSelector,
-              paymentScope: paymentScope),
-        )),
-        SliverToBoxAdapter(
-          child: Column(
-            children: [
-              // No fade or rise here: the ring animates itself.
-              _buildAccountOverview(
-                paymentScope: paymentScope,
-                accountTransactions:
-                    isSelecting ? selectedTransactions : accountTransactions,
-                chartTransactions: filteredForStats,
-                hiddenChartTransactions: isSelecting
-                    ? const []
-                    : paymentScope == null
-                        ? _cachedHiddenScopeTransactions
-                            .where((tx) => tx.category != 'transfer')
-                            .toList()
-                        : _cachedHiddenScopeTransactions,
-                hiddenAccountTransactions:
-                    isSelecting ? const [] : _cachedHiddenAccountTransactions,
-                income: totalIncome,
-                expense: totalExpense,
-                selectedNet: isSelecting ? selectedNet : 0,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    ScrambleText(T.get('history'),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              KeyedSubtree(key: _tourFiltersKey, child: _buildFilterBar()),
-              const SizedBox(height: 8),
-              _buildSearchField(),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-        listItems.isEmpty
-            ? SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                    child: accountTransactions.isEmpty
-                        ? StateMessage(
-                            kind: StateKind.empty,
-                            icon: Icons.receipt_long_rounded,
-                            title: T.get('noData'),
-                            message: T.get('noDataHint'),
-                          )
-                        : StateMessage(
-                            kind: StateKind.empty,
-                            icon: Icons.filter_alt_off_rounded,
-                            title: T.get('noMatch'),
-                            message: T.get('noMatchHint'),
-                          )),
-              )
-            : SliverFadeTransition(
-                opacity: _changeFade,
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final item = listItems[index];
-                      if (item is String) return _buildGroupHeaderWidget(item);
-                      return _buildTransactionItem(
-                          context, item as TransactionModel);
-                    },
-                    childCount: listItems.length,
+    return HideOnScroll(
+        hidden: _chromeHidden,
+        stay: isSelecting,
+        child: CustomScrollView(
+          controller: _dashboardScrollController,
+          // Everything is part of the scroll content, so the page moves exactly
+          // as far as the finger does (nothing collapses mid-drag).
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: topInset)),
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  // No fade or rise here: the ring animates itself.
+                  _buildAccountOverview(
+                    paymentScope: paymentScope,
+                    accountTransactions: isSelecting
+                        ? selectedTransactions
+                        : accountTransactions,
+                    chartTransactions: filteredForStats,
+                    hiddenChartTransactions: isSelecting
+                        ? const []
+                        : paymentScope == null
+                            ? _cachedHiddenScopeTransactions
+                                .where((tx) => tx.category != 'transfer')
+                                .toList()
+                            : _cachedHiddenScopeTransactions,
+                    hiddenAccountTransactions: isSelecting
+                        ? const []
+                        : _cachedHiddenAccountTransactions,
+                    income: totalIncome,
+                    expense: totalExpense,
+                    selectedNet: isSelecting ? selectedNet : 0,
                   ),
-                ),
+                  KeyedSubtree(key: _tourFiltersKey, child: _buildFilterBar()),
+                  if (_searching) _buildSearchField(),
+                ],
               ),
-        // Room for the two floating buttons (and the undo notice), so the last
-        // transactions can be scrolled clear of them and of the system bar.
-        SliverToBoxAdapter(
-          child: SizedBox(height: 190 + MediaQuery.paddingOf(context).bottom),
-        ),
-      ],
-    );
-  }
-
-  /// The small account button beside the profile: shows the chosen account's
-  /// icon; tapping it opens the account cards.
-  Widget _buildPaymentPageSelector(List<String> payments) {
-    final selectedIndex =
-        _selectedPaymentPage.clamp(0, payments.length).toInt();
-    final colors = Theme.of(context).colorScheme;
-    final all = selectedIndex == 0;
-    final name = all ? T.get('allAccounts') : payments[selectedIndex - 1];
-    final icon = all
-        ? Icons.account_balance_wallet_rounded
-        : _paymentIconOf(payments[selectedIndex - 1]);
-    final color = all ? colors.primary : _paymentColorOf(name);
-    return Tooltip(
-      message: name,
-      child: Material(
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .8)),
-        ),
-        child: InkWell(
-          customBorder:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          onTap: _showAccountSwitcher,
-          child: SizedBox(
-            width: 58,
-            height: 40,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: color),
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: colors.onSurfaceVariant),
-              ],
             ),
-          ),
-        ),
-      ),
-    );
+            listItems.isEmpty
+                ? SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                        child: accountTransactions.isEmpty
+                            ? StateMessage(
+                                kind: StateKind.empty,
+                                icon: Icons.receipt_long_rounded,
+                                title: T.get('noData'),
+                                message: T.get('noDataHint'),
+                              )
+                            : StateMessage(
+                                kind: StateKind.empty,
+                                icon: Icons.filter_alt_off_rounded,
+                                title: T.get('noMatch'),
+                                message: T.get('noMatchHint'),
+                              )),
+                  )
+                : SliverFadeTransition(
+                    opacity: _changeFade,
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final item = listItems[index];
+                          if (item is String) {
+                            return _buildGroupHeaderWidget(item);
+                          }
+                          return _buildTransactionItem(
+                              context, item as TransactionModel,
+                              first:
+                                  index == 0 || listItems[index - 1] is String,
+                              last: index == listItems.length - 1 ||
+                                  listItems[index + 1] is String);
+                        },
+                        childCount: listItems.length,
+                      ),
+                    ),
+                  ),
+            // The bar at the bottom lies over the page (so the page can use its
+            // room while it scrolls); the last entry still comes clear of it.
+            SliverToBoxAdapter(
+              child:
+                  SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+            ),
+          ],
+        ));
   }
 
   /// Account cards: pick the account the page shows, and drag to rearrange.
@@ -6202,120 +5251,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildUserProfileHeader(
-      {required double? currentBalance,
-      Widget? trailing,
-      String? paymentScope}) {
-    // The card takes the chosen account's name, icon and colour; all
-    // accounts use the app's accent.
-    final displayName =
-        paymentScope == null ? T.get('allAccounts') : shownName(paymentScope);
-    final colors = Theme.of(context).colorScheme;
-    final Color from, to;
-    if (paymentScope == null) {
-      from = Readable.underWhite(colors.primary);
-      to = Readable.underWhite(colors.secondary);
-    } else {
-      from = Readable.underWhite(_paymentColorOf(paymentScope));
-      final hsl = HSLColor.fromColor(from);
-      to = hsl
-          .withLightness((hsl.lightness - .16).clamp(0.0, 1.0))
-          .withHue((hsl.hue + 18) % 360)
-          .toColor();
-    }
-    final locale = languageNotifier.value == 'th' ? 'th' : 'en';
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(28),
-        onTap: _showAccountSwitcher,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: LinearGradient(
-              colors: [from, to],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                  color: from.withValues(alpha: .30),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10)),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.white.withValues(alpha: .22),
-                foregroundColor: Colors.white,
-                child: Icon(
-                    paymentScope == null
-                        ? Icons.account_balance_wallet_rounded
-                        : _paymentIconOf(paymentScope),
-                    size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    ScrambleText(
-                      T.get('currentBalance'),
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: .95),
-                          fontSize: 11),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        currentBalance == null
-                            ? '--'
-                            : NumberFormat.currency(
-                                locale: locale,
-                                symbol: '฿',
-                                decimalDigits: 2,
-                              ).format(currentBalance),
-                        maxLines: 1,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                // The account button lives beside the profile.
-                trailing,
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Back: first to the top of the page, then once more (within two
@@ -6341,298 +5276,217 @@ class _DashboardScreenState extends State<DashboardScreen>
             }
           },
           onPointerCancel: (_) => _focusedCategoryAtPointerDown = null,
-          child: PatternBackground(
-              pattern: BgPattern.circuit,
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                extendBodyBehindAppBar: true,
-                appBar: PreferredSize(
-                  preferredSize: const Size.fromHeight(kToolbarHeight),
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _chromeHidden,
-                    builder: (context, hidden, child) => IgnorePointer(
-                      ignoring: hidden,
-                      child: AnimatedSlide(
-                        offset: hidden ? const Offset(0, -1) : Offset.zero,
-                        duration: Duration(milliseconds: hidden ? 180 : 140),
-                        curve: Curves.easeOutCubic,
-                        child: child,
-                      ),
+          child: Scaffold(
+            extendBodyBehindAppBar: true,
+            extendBody: true,
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _chromeHidden,
+                builder: (context, hidden, child) => IgnorePointer(
+                  ignoring: hidden,
+                  child: AnimatedSlide(
+                    offset: hidden ? const Offset(0, -1) : Offset.zero,
+                    duration: Duration(milliseconds: hidden ? 180 : 140),
+                    curve: Curves.easeOutCubic,
+                    child: child,
+                  ),
+                ),
+                child: AppBar(
+                  // Solid, so what slides under it never mixes with the
+                  // title and the buttons.
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  titleSpacing: 16,
+                  title: ScrambleText(T.get('appTitle')),
+                  actions: [
+                    // Draws nothing: a home-screen widget that opened
+                    // the app shows its account here.
+                    WidgetLaunchListener(
+                      onOpenAccount: _onWidgetAccount,
+                      child: const SizedBox.shrink(),
                     ),
-                    child: AppBar(
-                      // Clear over the page background at the top; solid as
-                      // soon as the page slides under it, so the title and
-                      // the settings button never sit on the cards or chart.
-                      backgroundColor: WidgetStateColor.resolveWith((states) =>
-                          states.contains(WidgetState.scrolledUnder)
-                              ? Theme.of(context).scaffoldBackgroundColor
-                              : Colors.transparent),
-                      title: ScrambleText(T.get('appTitle')),
-                      actions: [
-                        // Draws nothing: a home-screen widget that opened
-                        // the app shows its account here.
-                        WidgetLaunchListener(
-                          onOpenAccount: _onWidgetAccount,
-                          child: const SizedBox.shrink(),
-                        ),
-                        NoticeBell(
-                          slipsWaiting: () async =>
-                              (await _slipInbox.loadDrafts()).length,
-                          onOpenSlipInbox: _showSlipInboxSheet,
-                          onOpenSlipPage: _openSlipPage,
-                        ),
-                        IconButton(
-                          key: _tourSettingsKey,
-                          icon: const Icon(Icons.settings_rounded),
-                          tooltip: T.get('settings'),
-                          onPressed: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => const SettingsScreen()),
-                            );
-                            if (mounted) {
-                              setState(() => _selectedPaymentPage = 0);
+                    NoticeBell(
+                      slipsWaiting: () async =>
+                          (await _slipInbox.loadDrafts()).length,
+                      onOpenSlipInbox: _showSlipInboxSheet,
+                      onOpenSlipPage: _openSlipPage,
+                    ),
+                    IconButton(
+                      key: _tourSettingsKey,
+                      icon: const Icon(Icons.settings_rounded),
+                      tooltip: T.get('settings'),
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) => const SettingsScreen()),
+                        );
+                        if (mounted) {
+                          setState(() => _selectedPaymentPage = 0);
+                        }
+                        _loadCustomSettings();
+                        // Settings may have asked for the tour again.
+                        if (mounted) _queueTour();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            body: ContentWidth(
+                maxWidth: 840,
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: _transactionsStream,
+                          initialData: widget.initialSnapshot,
+                          builder: (context, snapshot) {
+                            // The bar floats over the page, so every body starts
+                            // below it and scrolls up underneath it.
+                            final topInset = MediaQuery.paddingOf(context).top;
+                            if (snapshot.hasError && !snapshot.hasData) {
+                              return Column(
+                                children: [
+                                  SizedBox(height: topInset),
+                                  Expanded(
+                                    child: Center(
+                                        child: StateMessage(
+                                      kind: StateKind.error,
+                                      title: T.get('loadError'),
+                                      message: T.get('loadErrorHint'),
+                                    )),
+                                  ),
+                                ],
+                              );
                             }
-                            _loadCustomSettings();
-                            // Settings may have asked for the tour again.
-                            if (mounted) _queueTour();
+                            if (!snapshot.hasData) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: topInset),
+                                child: const DashboardSkeletonBody(),
+                              );
+                            }
+
+                            final querySnapshot = snapshot.data!;
+                            if (!identical(_cachedSnapshot, querySnapshot)) {
+                              _cachedSnapshot = querySnapshot;
+                              if (!querySnapshot.metadata.isFromCache) {
+                                unawaited(GuestService.markEntriesOnPhone());
+                              }
+                              _reconcilePendingDeletes(querySnapshot);
+                              _cachedParsedTransactions = querySnapshot.docs
+                                  .where((doc) => !TransactionModel.inTrash(
+                                      doc.data() as Map<String, dynamic>))
+                                  .map((doc) {
+                                final data = Map<String, dynamic>.from(
+                                    doc.data() as Map<String, dynamic>);
+                                data['id'] = doc.id;
+                                return TransactionModel.fromMap(data);
+                              }).toList();
+                              _cachedPendingDeleteKey = null;
+                            }
+                            final pendingDeleteKey = (_pendingDeleteIds.toList()
+                                  ..sort())
+                                .join('\u0000');
+                            if (_cachedPendingDeleteKey != pendingDeleteKey) {
+                              _cachedPendingDeleteKey = pendingDeleteKey;
+                              _cachedAvailableTransactions =
+                                  _cachedParsedTransactions
+                                      .where((tx) =>
+                                          !_pendingDeleteIds.contains(tx.id))
+                                      .toList();
+                              _cachedTransactionsById
+                                ..clear()
+                                ..addEntries(_cachedAvailableTransactions
+                                    .map((tx) => MapEntry(tx.id, tx)));
+                              _scheduleFillReconcile();
+                            }
+                            final allTransactions =
+                                _cachedAvailableTransactions;
+                            NoahSyncService.publishSoon(
+                              allTransactions,
+                              linked: () => AccountService.user != null,
+                            );
+                            HomeWidgetService.publishSoon(
+                              allTransactions,
+                              session: _widgetSession,
+                              accounts: _paymentIcons.keys.toList(),
+                              accountColor: (a) =>
+                                  _paymentColorOf(a).toARGB32(),
+                              categoryColor: (c) => _colorOf(c).toARGB32(),
+                            );
+
+                            final payments = _paymentIcons.keys.toList();
+                            final selectedIndex = _selectedPaymentPage
+                                .clamp(0, payments.length)
+                                .toInt();
+                            final paymentScope = selectedIndex == 0
+                                ? null
+                                : payments[selectedIndex - 1];
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: _buildContent(
+                                    allTransactions,
+                                    paymentScope: paymentScope,
+                                    topInset: topInset,
+                                  ),
+                                ),
+                              ],
+                            );
                           },
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                body: ContentWidth(
-                    maxWidth: 840,
-                    child: SafeArea(
-                      top: false,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: StreamBuilder<QuerySnapshot>(
-                              stream: _transactionsStream,
-                              initialData: widget.initialSnapshot,
-                              builder: (context, snapshot) {
-                                // The bar floats over the page, so every body starts
-                                // below it and scrolls up underneath it.
-                                final topInset =
-                                    MediaQuery.paddingOf(context).top;
-                                final paymentSelector =
-                                    _buildPaymentPageSelector(
-                                  _paymentIcons.keys.toList(),
-                                );
-                                if (snapshot.hasError && !snapshot.hasData) {
-                                  return Column(
-                                    children: [
-                                      SizedBox(height: topInset),
-                                      _buildUserProfileHeader(
-                                          currentBalance: null,
-                                          trailing: paymentSelector),
-                                      Expanded(
-                                        child: Center(
-                                            child: StateMessage(
-                                          kind: StateKind.error,
-                                          title: T.get('loadError'),
-                                          message: T.get('loadErrorHint'),
-                                        )),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                if (!snapshot.hasData) {
-                                  return Padding(
-                                    padding: EdgeInsets.only(top: topInset),
-                                    child: const DashboardSkeletonBody(),
-                                  );
-                                }
-
-                                final querySnapshot = snapshot.data!;
-                                if (!identical(
-                                    _cachedSnapshot, querySnapshot)) {
-                                  _cachedSnapshot = querySnapshot;
-                                  _reconcilePendingDeletes(querySnapshot);
-                                  _cachedParsedTransactions = querySnapshot.docs
-                                      .where((doc) =>
-                                          (doc.data() as Map<String, dynamic>)[
-                                              'deletedAt'] ==
-                                          null)
-                                      .map((doc) {
-                                    final data = Map<String, dynamic>.from(
-                                        doc.data() as Map<String, dynamic>);
-                                    data['id'] = doc.id;
-                                    return TransactionModel.fromMap(data);
-                                  }).toList();
-                                  _cachedPendingDeleteKey = null;
-                                }
-                                final pendingDeleteKey =
-                                    (_pendingDeleteIds.toList()..sort())
-                                        .join('\u0000');
-                                if (_cachedPendingDeleteKey !=
-                                    pendingDeleteKey) {
-                                  _cachedPendingDeleteKey = pendingDeleteKey;
-                                  _cachedAvailableTransactions =
-                                      _cachedParsedTransactions
-                                          .where((tx) => !_pendingDeleteIds
-                                              .contains(tx.id))
-                                          .toList();
-                                  _cachedTransactionsById
-                                    ..clear()
-                                    ..addEntries(_cachedAvailableTransactions
-                                        .map((tx) => MapEntry(tx.id, tx)));
-                                  _scheduleFillReconcile();
-                                }
-                                final allTransactions =
-                                    _cachedAvailableTransactions;
-                                NoahSyncService.publishSoon(
-                                  allTransactions,
-                                  linked: () => AccountService.user != null,
-                                );
-                                HomeWidgetService.publishSoon(
-                                  allTransactions,
-                                  session: _widgetSession,
-                                  accounts: _paymentIcons.keys.toList(),
-                                  accountColor: (a) =>
-                                      _paymentColorOf(a).toARGB32(),
-                                  categoryColor: (c) => _colorOf(c).toARGB32(),
-                                );
-
-                                final payments = _paymentIcons.keys.toList();
-                                final selectedIndex = _selectedPaymentPage
-                                    .clamp(0, payments.length)
-                                    .toInt();
-                                final paymentScope = selectedIndex == 0
-                                    ? null
-                                    : payments[selectedIndex - 1];
-                                final accountTransactions =
-                                    allTransactions.where(
-                                  (tx) =>
-                                      !tx.hiddenFromDashboard &&
-                                      (paymentScope == null ||
-                                          tx.paymentMethod == paymentScope),
-                                );
-                                final currentBalance =
-                                    accountTransactions.fold<double>(
-                                  0,
-                                  (total, tx) =>
-                                      total +
-                                      (tx.isExpense ? -tx.amount : tx.amount),
-                                );
-                                return Column(
-                                  children: [
-                                    Expanded(
-                                      child: _buildContent(
-                                        allTransactions,
-                                        paymentScope: paymentScope,
-                                        paymentSelector: paymentSelector,
-                                        profileBalance: currentBalance,
-                                        topInset: topInset,
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ],
                       ),
-                    )),
-                bottomNavigationBar: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) => SizeTransition(
-                    sizeFactor: animation,
-                    alignment: Alignment.topCenter,
-                    child: SlideTransition(
-                      position:
-                          Tween(begin: const Offset(0, .4), end: Offset.zero)
-                              .animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
+                    ],
                   ),
-                  child: _selectedTransactionIds.isEmpty
-                      ? const SizedBox.shrink(key: ValueKey('no-selection'))
-                      : KeyedSubtree(
-                          key: const ValueKey('selection'),
-                          child: _buildSelectionBar(),
-                        ),
+                )),
+            bottomNavigationBar: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => SizeTransition(
+                sizeFactor: animation,
+                alignment: Alignment.topCenter,
+                child: SlideTransition(
+                  position: Tween(begin: const Offset(0, .4), end: Offset.zero)
+                      .animate(animation),
+                  child: FadeTransition(opacity: animation, child: child),
                 ),
-                floatingActionButton: ValueListenableBuilder<bool>(
-                  valueListenable: _chromeHidden,
-                  // While entries are picked the action bar takes their
-                  // place, so the add buttons step aside.
-                  builder: (context, chromeHidden, _) {
-                    final hidden =
-                        chromeHidden || _selectedTransactionIds.isNotEmpty;
-                    return IgnorePointer(
-                      ignoring: hidden,
-                      child: AnimatedSlide(
-                        offset: hidden ? const Offset(0, 1.3) : Offset.zero,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeInOutCubic,
-                        child: AnimatedOpacity(
-                          opacity: hidden ? 0 : 1,
+              ),
+              child: _selectedTransactionIds.isEmpty
+                  ? ValueListenableBuilder<bool>(
+                      key: const ValueKey('no-selection'),
+                      valueListenable: _chromeHidden,
+                      builder: (context, hidden, bar) => IgnorePointer(
+                        ignoring: hidden,
+                        child: AnimatedSlide(
+                          offset: hidden ? const Offset(0, 1) : Offset.zero,
                           duration: const Duration(milliseconds: 180),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (SlipReaderService.supported) ...[
-                                FloatingActionButton(
-                                  key: _tourSlipKey,
-                                  heroTag: 'addFromSlipFab',
-                                  tooltip: T.get('scanSlip'),
-                                  onPressed: _openSlipPage,
-                                  child: const Icon(
-                                      Icons.document_scanner_rounded),
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                              FloatingActionButton(
-                                key: _tourAddKey,
-                                heroTag: 'addTransactionFab',
-                                tooltip: T.get('addTransaction'),
-                                onPressed: () =>
-                                    _showAddTransactionSheet(context),
-                                child: const Icon(Icons.add_rounded),
-                              ),
-                              if (_undoTransaction != null) ...[
-                                const SizedBox(height: 10),
-                                _buildUndoNotice(_undoTransaction!),
-                              ],
-                            ],
-                          ),
+                          curve: Curves.easeOutCubic,
+                          child: bar,
                         ),
                       ),
-                    );
-                  },
-                ),
-              )),
+                      child: AddBar(
+                        addKey: _tourAddKey,
+                        scanKey: _tourSlipKey,
+                        onAdd: () => _showAddTransactionSheet(context),
+                        onScan:
+                            SlipReaderService.supported ? _openSlipPage : null,
+                        above: _undoTransaction == null
+                            ? null
+                            : _buildUndoNotice(_undoTransaction!),
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('selection'),
+                      child: _buildSelectionBar(),
+                    ),
+            ),
+          ),
         );
       },
     );
   }
-}
-
-/// The part of the ring drawn so far: a sector from 3 o'clock, where the
-/// first slice starts, running clockwise.
-class _SweepClipper extends CustomClipper<Path> {
-  const _SweepClipper(this.progress);
-  final double progress;
-
-  @override
-  Path getClip(Size size) {
-    final whole = Offset.zero & size;
-    if (progress >= 1) return Path()..addRect(whole.inflate(size.width));
-    final center = whole.center;
-    return Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(Rect.fromCircle(center: center, radius: size.width), 0,
-          progress * 2 * math.pi, false)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_SweepClipper old) => old.progress != progress;
 }

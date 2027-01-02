@@ -68,7 +68,8 @@ class ThemeModeTile extends StatelessWidget {
                     Expanded(
                       child: Container(
                         decoration: BoxDecoration(
-                            color: card, borderRadius: BorderRadius.circular(6)),
+                            color: card,
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   ],

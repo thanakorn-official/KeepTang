@@ -11,6 +11,7 @@ import '../onboarding_state.dart';
 import '../onboarding_widgets.dart';
 import '../../widgets/balance_input_box.dart';
 import '../../widgets/scramble_text.dart';
+import '../../utils/app_tokens.dart';
 
 typedef PaymentValidator = String? Function({
   required String name,
@@ -137,13 +138,12 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   Widget _typeTile(PaymentAccountType t) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _type == t;
-    final color = accountColor(t, null);
     return Expanded(
       child: Semantics(
         button: true,
         selected: selected,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
           onTap: () => setState(() {
             _type = t;
             if (t == PaymentAccountType.cash) _bank.clear();
@@ -152,21 +152,21 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.circularMd,
               color: selected
-                  ? color.withValues(alpha: .14)
-                  : scheme.surfaceContainerLow,
-              border: Border.all(
-                  color: selected ? color : scheme.outlineVariant,
-                  width: selected ? 2 : 1),
+                  ? scheme.inverseSurface
+                  : Theme.of(context).inputDecorationTheme.fillColor,
             ),
             child: Column(children: [
               Icon(iconForAccountType(t),
-                  color: selected ? color : scheme.onSurfaceVariant),
+                  color: selected
+                      ? scheme.onInverseSurface
+                      : scheme.onSurfaceVariant),
               const SizedBox(height: 4),
               Text(labelForAccountType(t),
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
+                      color: selected ? scheme.onInverseSurface : null,
                       fontWeight:
                           selected ? FontWeight.w700 : FontWeight.w500)),
             ]),
@@ -319,7 +319,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                             color: _iconCode == icon.codePoint
                                 ? Theme.of(context).colorScheme.secondary
                                 : Theme.of(context).colorScheme.outlineVariant),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(icon,
                           color: _iconCode == icon.codePoint

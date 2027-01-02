@@ -256,7 +256,7 @@ class BalanceFillService {
         existing = d;
         continue;
       }
-      if (d['deletedAt'] != null) continue;
+      if (TransactionModel.inTrash(d)) continue;
       final hidden = d['hiddenFromDashboard'] == true;
       if (!countsForFill(
           hidden: hidden,
@@ -301,7 +301,7 @@ class BalanceFillService {
         existing['amount'] == data['amount'] &&
         existing['date'] == data['date'] &&
         existing['isExpense'] == data['isExpense'] &&
-        existing['deletedAt'] == null;
+        !TransactionModel.inTrash(existing);
     if (!same) await ref.set(data);
     return (plan: p, now: now);
   }

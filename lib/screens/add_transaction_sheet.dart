@@ -15,6 +15,8 @@ import '../utils/money.dart';
 import '../widgets/scramble_text.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/kind_tabs.dart';
+import '../widgets/amount_panel.dart';
+import '../widgets/pick_chip.dart';
 
 export '../widgets/kind_tabs.dart' show TxKind, kindColor;
 
@@ -102,7 +104,7 @@ Future<void> showAddTransactionSheet(
     useSafeArea: true,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
     builder: (_) => _AddTransactionSheet(
       categories: categories,
       payments: payments,
@@ -254,7 +256,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     super.dispose();
   }
 
-  Color get _color => kindColor(_kind);
+  Color get _color => AmountPanel.ink(context, _kind);
 
   Future<void> _scan() async {
     final read = widget.readSlip;
@@ -455,18 +457,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
   Widget _amountHero() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          colors: [
-            _color.withValues(alpha: .16),
-            _color.withValues(alpha: .05)
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: _color.withValues(alpha: .35)),
-      ),
+      decoration: AmountPanel.ground(context, error: _amountError != null),
       child: Column(
         children: [
           // The amount is a display number: it keeps a readable size but
@@ -477,10 +468,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(Money.symbol,
-                    style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        color: _color)),
+                    style: AmountPanel.figure
+                        .copyWith(fontSize: 26, color: _color)),
                 const SizedBox(width: 6),
                 Flexible(
                   child: IntrinsicWidth(
@@ -495,10 +484,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                         ],
-                        style: TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.w800,
-                            color: _color),
+                        style: AmountPanel.figure
+                            .copyWith(fontSize: 40, color: _color),
                         // Transparent and borderless: only the typed digits
                         // show, and the placeholder is clearly not a value.
                         decoration: InputDecoration(
@@ -551,13 +538,6 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                   child: SkeletonBlock(width: 18, height: 18, radius: 9))
               : const Icon(Icons.document_scanner_rounded),
           label: ScrambleText(T.get('scanSlipShort')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _color,
-            side: BorderSide(color: _color.withValues(alpha: .5)),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
         ),
         if (_slipMessage != null)
           Padding(
@@ -572,10 +552,10 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
             padding: const EdgeInsets.only(top: 8),
             // Tap to see the whole slip.
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               onTap: () => showSlipBytesViewer(context, _slipImage!),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
                 child: Image.memory(_slipImage!,
                     cacheWidth: 600,
                     height: 110,
@@ -601,52 +581,13 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         ),
       );
 
-  Widget _chip(SheetOption o, bool selected, VoidCallback onTap) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: shownName(o.name),
-      excludeSemantics: true,
-      onTap: _saving ? null : onTap,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+  Widget _chip(SheetOption o, bool selected, VoidCallback onTap) => PickChip(
+        label: shownName(o.name),
+        icon: o.icon,
+        color: o.color,
+        selected: selected,
         onTap: _saving ? null : onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? o.color.withValues(alpha: .16)
-                : scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: selected ? o.color : scheme.outlineVariant,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: o.color.withValues(alpha: selected ? .95 : .2),
-                child: Icon(o.icon,
-                    size: 15, color: selected ? Colors.white : o.color),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(shownName(o.name),
-                    style: TextStyle(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+      );
 
   // ---- smart add pieces ----------------------------------------------
 
@@ -656,11 +597,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     if (src == _Src.none) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final (icon, key, color) = switch (src) {
-      _Src.history => (
-          Icons.auto_awesome_rounded,
-          'srcHistory',
-          scheme.tertiary
-        ),
+      _Src.history => (Icons.history_rounded, 'srcHistory', scheme.tertiary),
       _Src.slip => (Icons.document_scanner_rounded, 'srcSlip', scheme.primary),
       _Src.none => (Icons.circle_rounded, '', scheme.primary),
     };
@@ -685,19 +622,11 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Tooltip(
-            message: T.get('smartShortcuts'),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.auto_awesome_rounded,
-                  size: 15, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 5),
-              Text(T.get('smartShortcutsShort'),
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurfaceVariant)),
-            ]),
-          ),
+          Text(T.get('smartShortcutsShort'),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant)),
           const SizedBox(height: 6),
           SizedBox(
             height: math.max(
@@ -711,7 +640,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 return Semantics(
                   button: true,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: _saving ? null : () => _applyEntry(sc.entry),
                     onLongPress: () {
                       setState(() {
@@ -722,16 +651,15 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: scheme.outlineVariant),
+                        color: Theme.of(context).inputDecorationTheme.fillColor,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(children: [
                         Icon(sc.icon,
                             size: 16,
                             color: sc.entry.favorite
                                 ? Colors.amber.shade700
-                                : _color),
+                                : scheme.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(sc.entry.title,
                             style: const TextStyle(
@@ -759,20 +687,18 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
+        color: Theme.of(context).inputDecorationTheme.fillColor,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(children: [
         for (final e in _titleSuggestions)
           InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             onTap: _saving ? null : () => _applyEntry(e),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               child: Row(children: [
-                Icon(Icons.auto_awesome_rounded,
-                    size: 15, color: scheme.tertiary),
+                Icon(Icons.history_rounded, size: 15, color: scheme.tertiary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(e.title,
@@ -813,8 +739,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           label: Text('${T.get(labelKey)} ${Money.short(satang)}',
               style: TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w700, color: _color)),
-          side: BorderSide(color: _color.withValues(alpha: .35)),
-          backgroundColor: _color.withValues(alpha: .07),
+          backgroundColor: Theme.of(context).cardColor,
           onPressed: () => setState(() {
             _amount.text = (satang / 100).toStringAsFixed(2);
             _amountSrc = _Src.history;
@@ -864,15 +789,14 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
+        color: Theme.of(context).inputDecorationTheme.fillColor,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(Icons.receipt_long_rounded, size: 16, color: _color),
+            const Icon(Icons.receipt_long_rounded, size: 18),
             const SizedBox(width: 6),
             Expanded(
               child: Text(T.get('receiptItems'),
@@ -964,9 +888,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.outlineVariant),
+            color: Theme.of(context).inputDecorationTheme.fillColor,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1027,17 +950,16 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         onTap: _saving || _reading ? null : onTap,
         child: Ink(
           padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: scheme.outlineVariant),
+            color: Theme.of(context).inputDecorationTheme.fillColor,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: [
-            Icon(icon, size: 18, color: _color),
+            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
                 // A date is no use cut short: with large text it gets smaller.
@@ -1056,15 +978,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       InputDecoration(
         labelText: label,
         errorText: error,
-        prefixIcon: Icon(icon, color: _color),
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: _color, width: 2)),
+        prefixIcon: Icon(icon),
       );
 
   @override
@@ -1169,19 +1083,12 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                 width: double.infinity,
                 height: 54,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _color,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
-                  ),
                   onPressed: _saving || _reading ? null : _save,
                   child: _saving
                       ? const SizedBox(
                           width: 22,
                           height: 22,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: Colors.white))
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
                       : ScrambleText(
                           T.get(transfer ? 'confirmTransfer' : 'save'),
                           style: const TextStyle(

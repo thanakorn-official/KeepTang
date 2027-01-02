@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../utils/app_tokens.dart';
 import 'scramble_text.dart';
 
-/// Title block shared by every bottom sheet: a tinted icon badge, a title and
-/// an optional subtitle, with an optional trailing widget.
+/// Title block shared by every bottom sheet: a picture, a title and an
+/// optional subtitle, with an optional trailing widget.
 class SheetHeader extends StatelessWidget {
   const SheetHeader({
     super.key,
@@ -30,15 +30,7 @@ class SheetHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: .14),
-              borderRadius: AppRadius.circularSm,
-            ),
-            child: Icon(icon, color: tint),
-          ),
+          Icon(icon, color: tint, size: 28),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -117,15 +109,7 @@ class SheetChoice extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: .15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: tint),
-                  ),
+                  Icon(icon, color: tint, size: 26),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
