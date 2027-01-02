@@ -174,7 +174,7 @@ class StepScaffold extends StatelessWidget {
                                       child: CircularProgressIndicator(
                                           strokeWidth: 2.5))
                                   : Text(primaryLabel!,
-                                      style: const TextStyle(fontSize: 16)),
+                                      style: const TextStyle(fontSize: 17)),
                             ),
                           ),
                         if (onSkip != null)
@@ -243,7 +243,7 @@ class ChoiceCard extends StatelessWidget {
                       children: [
                         Text(title,
                             style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.w800)),
+                                fontSize: 18, fontWeight: FontWeight.w800)),
                       ],
                     ),
                   ),
@@ -357,7 +357,7 @@ class BankShortcutGroups extends StatelessWidget {
             Text(title,
                 style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 13,
+                    fontSize: 14.5,
                     color: scheme.onSurface)),
           ]),
           const SizedBox(height: 10),
@@ -488,7 +488,7 @@ class AccountCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 16,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.w700)),
                             Text(
                               [
@@ -499,7 +499,7 @@ class AccountCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   color: Colors.white.withValues(alpha: .8),
-                                  fontSize: 12),
+                                  fontSize: 13.5),
                             ),
                           ],
                         ),
@@ -515,7 +515,7 @@ class AccountCard extends StatelessWidget {
                           ),
                           child: Text(badge!,
                               style: const TextStyle(
-                                  color: Colors.white, fontSize: 11)),
+                                  color: Colors.white, fontSize: 12.5)),
                         ),
                       if (buttons.isNotEmpty)
                         Container(
@@ -560,7 +560,7 @@ class AccountCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Colors.white.withValues(alpha: .75),
-                              fontSize: 11)),
+                              fontSize: 12.5)),
                     ),
                   ],
                 ],

@@ -74,16 +74,16 @@ class EntryRow extends StatelessWidget {
     final money = Text(amount,
         maxLines: 1,
         style: TextStyle(
-            fontSize: 16,
+            fontSize: 17,
             height: 1.35,
             fontWeight: FontWeight.w700,
             color: hidden ? quiet : amountColor));
-    final small = TextStyle(fontSize: 13, height: 1.4, color: quiet);
+    final small = TextStyle(fontSize: 14.5, height: 1.4, color: quiet);
     final name = Text(title,
         maxLines: large ? 3 : 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-            fontSize: 15.5,
+            fontSize: 16,
             height: 1.4,
             fontWeight: FontWeight.w600,
             color: ink));

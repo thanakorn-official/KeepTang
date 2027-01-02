@@ -130,6 +130,8 @@ void main() {
     testWidgets('fits on a $name', (tester) async {
       await pumpSheet(tester, size: size, textScale: scale);
       expect(tester.takeException(), isNull);
+      // The page with the fields has room to be read and scrolled.
+      expect(tester.getSize(find.byType(PageView)).height, greaterThan(200));
     });
   }
 }

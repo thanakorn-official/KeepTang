@@ -417,7 +417,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
           T.get(key),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),

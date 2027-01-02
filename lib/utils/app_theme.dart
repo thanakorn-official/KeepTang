@@ -155,7 +155,7 @@ class AppThemes {
     ).textTheme;
     const buttonText = TextStyle(
       fontFamily: AppTypography.text,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: FontWeight.w600,
       height: 1.35,
     );
@@ -344,7 +344,7 @@ class AppThemes {
         contentTextStyle: TextStyle(
           fontFamily: AppTypography.text,
           color: scheme.onInverseSurface,
-          fontSize: 14,
+          fontSize: 15,
           height: 1.4,
         ),
         actionTextColor: scheme.inversePrimary,

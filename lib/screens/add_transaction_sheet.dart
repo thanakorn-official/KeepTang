@@ -519,7 +519,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
               child: Text(_amountError!,
                   style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
-                      fontSize: 12)),
+                      fontSize: 13.5)),
             ),
         ],
       ),
@@ -544,7 +544,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(_slipMessage!,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13.5,
                     color: _slipError ? scheme.error : scheme.primary)),
           ),
         if (_slipImage != null)
@@ -574,7 +574,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         header: true,
         label: T.get(key),
         child: Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 8),
+          padding: const EdgeInsets.only(top: 24, bottom: 8),
           child: Align(
               alignment: Alignment.centerLeft,
               child: _srcBadge(src, pad: false)),
@@ -624,7 +624,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         children: [
           Text(T.get('smartShortcutsShort'),
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                   color: scheme.onSurfaceVariant)),
           const SizedBox(height: 6),
@@ -663,11 +663,12 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                         const SizedBox(width: 6),
                         Text(sc.entry.title,
                             style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w700)),
+                                fontSize: 14.5, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 6),
                         Text(Money.short(sc.entry.lastAmountSatang),
                             style: TextStyle(
-                                fontSize: 12, color: scheme.onSurfaceVariant)),
+                                fontSize: 13.5,
+                                color: scheme.onSurfaceVariant)),
                       ]),
                     ),
                   ),
@@ -711,7 +712,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                     padding: const EdgeInsets.only(right: 8),
                     child: Text(shownName(e.category!),
                         style: TextStyle(
-                            fontSize: 11, color: scheme.onSurfaceVariant)),
+                            fontSize: 12.5, color: scheme.onSurfaceVariant)),
                   ),
                 Text(Money.short(e.lastAmountSatang),
                     style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -738,7 +739,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           visualDensity: VisualDensity.compact,
           label: Text('${T.get(labelKey)} ${Money.short(satang)}',
               style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w700, color: _color)),
+                  fontSize: 13.5, fontWeight: FontWeight.w700, color: _color)),
           backgroundColor: Theme.of(context).cardColor,
           onPressed: () => setState(() {
             _amount.text = (satang / 100).toStringAsFixed(2);
@@ -769,7 +770,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                           : 'priceLow')
                       .replaceAll('{amount}', Money.short(check.typicalSatang)),
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: scheme.error),
                 ),
@@ -801,7 +802,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
             Expanded(
               child: Text(T.get('receiptItems'),
                   style: const TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 13)),
+                      fontWeight: FontWeight.w800, fontSize: 14.5)),
             ),
             TextButton(
               onPressed: () => setState(() {
@@ -823,29 +824,29 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                   width: 30,
                   child: Text('${i.quantity}×',
                       style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant)),
+                          fontSize: 13.5, color: scheme.onSurfaceVariant)),
                 ),
                 Expanded(
                   child: Text(i.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13)),
+                      style: const TextStyle(fontSize: 14.5)),
                 ),
                 Text('${Money.symbol}${i.total.toStringAsFixed(2)}',
                     style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700)),
+                        fontSize: 14.5, fontWeight: FontWeight.w700)),
               ]),
             ),
           const Divider(height: 14),
           Row(children: [
             Expanded(
               child: Text(T.get('receiptSum'),
-                  style:
-                      TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  style: TextStyle(
+                      fontSize: 13.5, color: scheme.onSurfaceVariant)),
             ),
             Text('${Money.symbol}${sum.toStringAsFixed(2)}',
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                style: const TextStyle(
+                    fontSize: 14.5, fontWeight: FontWeight.w800)),
           ]),
         ],
       ),
@@ -896,7 +897,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
             children: [
               ScrambleText(T.get(key),
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: scheme.onSurfaceVariant)),
               const SizedBox(height: 8),
@@ -940,7 +941,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(_accountError!,
-                style: TextStyle(color: scheme.error, fontSize: 12)),
+                style: TextStyle(color: scheme.error, fontSize: 13.5)),
           ),
       ],
     );
@@ -1049,7 +1050,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                             Expanded(
                               child: Text(T.get('slipDuplicate'),
                                   style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 13.5,
                                       color:
                                           Theme.of(context).colorScheme.error)),
                             ),
@@ -1092,7 +1093,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
                       : ScrambleText(
                           T.get(transfer ? 'confirmTransfer' : 'save'),
                           style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
+                              fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],

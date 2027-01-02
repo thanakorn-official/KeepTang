@@ -11,6 +11,7 @@ import '../utils/money.dart';
 import 'balance_input_box.dart';
 import 'disc.dart';
 import '../utils/app_tokens.dart';
+import '../utils/readable.dart';
 
 /// An account the slips point at that the app does not have yet.
 class NewAccountDraft {
@@ -155,6 +156,7 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final last = _page == _count - 1;
+    final tight = _tight(context);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -183,10 +185,12 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
                             fontSize: 20, fontWeight: FontWeight.w800)),
                   ),
                 ]),
-                const SizedBox(height: 8),
-                Text(T.get('newAccDesc'),
-                    style: TextStyle(
-                        color: scheme.onSurfaceVariant, height: 1.35)),
+                // On a small screen or with large text it scrolls with the
+                // page instead, or the fields below are left no room.
+                if (!tight) ...[
+                  const SizedBox(height: 8),
+                  _about(scheme),
+                ],
               ],
             ),
           ),
@@ -225,10 +229,12 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(T.get('newAccSwipe'),
-                    style: TextStyle(
-                        fontSize: 12, color: scheme.onSurfaceVariant)),
+                if (!tight) ...[
+                  const SizedBox(height: 4),
+                  Text(T.get('newAccSwipe'),
+                      style: TextStyle(
+                          fontSize: 13.5, color: scheme.onSurfaceVariant)),
+                ],
               ]),
             ),
           Padding(
@@ -323,6 +329,12 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
         ),
       );
 
+  static bool _tight(BuildContext context) =>
+      Readable.largeText(context) || MediaQuery.sizeOf(context).height < 640;
+
+  Widget _about(ColorScheme scheme) => Text(T.get('newAccDesc'),
+      style: TextStyle(color: scheme.onSurfaceVariant, height: 1.35));
+
   Widget _pageFor(int i, ColorScheme scheme) {
     final d = widget.drafts[i];
     final tint = accountColor(d.type, d.bankName);
@@ -332,6 +344,10 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_tight(context)) ...[
+            _about(scheme),
+            const SizedBox(height: 12),
+          ],
           if (_count > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -383,7 +399,7 @@ class _NewAccountsSheetState extends State<NewAccountsSheet> {
           ),
           const SizedBox(height: 6),
           Text(T.get('obBalanceHelp'),
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant)),
         ],
       ),
     );

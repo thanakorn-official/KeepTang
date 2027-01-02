@@ -83,7 +83,7 @@ class PrivacyScreen extends StatelessWidget {
                   icon: const Icon(Icons.download_rounded),
                   label: Text(T.get('exportTitle'),
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                          fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],

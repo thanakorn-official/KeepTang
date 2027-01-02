@@ -68,7 +68,7 @@ class AutoScanButton extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(word,
                       style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w800,
                           color: fg)),
                   AnimatedRotation(
@@ -157,7 +157,7 @@ class AutoScanCard extends StatelessWidget {
               child: Text(
                   T.get(on ? 'autoScanBoxTitle' : 'autoScanBoxTitleOff'),
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800)),
+                      fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             InfoButton(
                 [
@@ -186,7 +186,7 @@ class AutoScanCard extends StatelessWidget {
             Expanded(
               child: Text(T.get(statusKey),
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: statusColor)),
             ),

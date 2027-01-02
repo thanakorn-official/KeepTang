@@ -61,14 +61,14 @@ class AccountDonut extends StatelessWidget {
                 children: [
                   ScrambleText(T.get('obTotal'),
                       style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant)),
+                          fontSize: 13.5, color: scheme.onSurfaceVariant)),
                   SizedBox(
                     width: 110,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(Money.format(total, withSymbol: true),
                           style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w800)),
+                              fontSize: 19, fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ],

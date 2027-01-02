@@ -120,7 +120,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     : const Icon(Icons.system_update_rounded),
                 label: Text(T.get('aboutCheckUpdate'),
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+                        fontSize: 17, fontWeight: FontWeight.w700)),
               ),
             ),
             AnimatedSize(

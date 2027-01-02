@@ -165,7 +165,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               const SizedBox(height: 4),
               Text(labelForAccountType(t),
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14.5,
                       color: selected ? scheme.onInverseSurface : null,
                       fontWeight:
                           selected ? FontWeight.w700 : FontWeight.w500)),

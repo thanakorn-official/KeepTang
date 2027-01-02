@@ -73,12 +73,15 @@ abstract final class AppTypography {
     TextTheme base, {
     required Color color,
   }) {
-    TextStyle? withMetrics(TextStyle? style, double height) =>
-        style?.copyWith(height: height, color: color, letterSpacing: 0);
+    TextStyle? withMetrics(TextStyle? style, double height, {double? size}) =>
+        style?.copyWith(
+            height: height, color: color, letterSpacing: 0, fontSize: size);
     TextStyle? headline(TextStyle? style, double height) =>
         withMetrics(style, height)
             ?.copyWith(fontFamily: display, fontWeight: FontWeight.w700);
 
+    // One step larger than Material's own, which is drawn for Latin letters:
+    // Thai is smaller inside the same size, with marks above and below.
     return base.copyWith(
       displayLarge: headline(base.displayLarge, 1.30),
       displayMedium: headline(base.displayMedium, 1.30),
@@ -87,14 +90,14 @@ abstract final class AppTypography {
       headlineMedium: headline(base.headlineMedium, 1.35),
       headlineSmall: headline(base.headlineSmall, 1.35),
       titleLarge: headline(base.titleLarge, 1.38),
-      titleMedium: withMetrics(base.titleMedium, 1.38),
-      titleSmall: withMetrics(base.titleSmall, 1.38),
-      bodyLarge: withMetrics(base.bodyLarge, 1.45),
-      bodyMedium: withMetrics(base.bodyMedium, 1.42),
-      bodySmall: withMetrics(base.bodySmall, 1.40),
-      labelLarge: withMetrics(base.labelLarge, 1.35),
-      labelMedium: withMetrics(base.labelMedium, 1.35),
-      labelSmall: withMetrics(base.labelSmall, 1.35),
+      titleMedium: withMetrics(base.titleMedium, 1.38, size: 17),
+      titleSmall: withMetrics(base.titleSmall, 1.38, size: 15),
+      bodyLarge: withMetrics(base.bodyLarge, 1.45, size: 17),
+      bodyMedium: withMetrics(base.bodyMedium, 1.45, size: 15),
+      bodySmall: withMetrics(base.bodySmall, 1.45, size: 14),
+      labelLarge: withMetrics(base.labelLarge, 1.35, size: 15),
+      labelMedium: withMetrics(base.labelMedium, 1.35, size: 13.5),
+      labelSmall: withMetrics(base.labelSmall, 1.35, size: 12.5),
     );
   }
 

@@ -144,8 +144,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                   style: TextStyle(color: scheme.onSurfaceVariant)),
               const SizedBox(height: 4),
               Text(T.get('updateAllowInstall'),
-                  style:
-                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                  style: TextStyle(
+                      fontSize: 14.5, color: scheme.onSurfaceVariant)),
             ] else ...[
               if (_error != null)
                 Padding(
@@ -160,7 +160,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                   icon: const Icon(Icons.system_update_rounded),
                   label: Text(T.get('updateNow'),
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                          fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ),
               const SizedBox(height: 6),

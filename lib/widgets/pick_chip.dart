@@ -55,7 +55,7 @@ class PickChip extends StatelessWidget {
                   child: Text(
                     label,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 15.5,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color:
                           selected ? scheme.onInverseSurface : scheme.onSurface,
@@ -66,7 +66,7 @@ class PickChip extends StatelessWidget {
                   const SizedBox(width: 7),
                   Text('$count',
                       style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14.5,
                           color: selected
                               ? scheme.onInverseSurface
                               : scheme.onSurfaceVariant)),

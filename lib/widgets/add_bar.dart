@@ -57,7 +57,7 @@ class AddBar extends StatelessWidget {
                           minimumSize: const Size(64, 52),
                           textStyle: const TextStyle(
                               fontFamily: AppTypography.text,
-                              fontSize: 16,
+                              fontSize: 17,
                               fontWeight: FontWeight.w600)),
                       onPressed: onAdd,
                       icon: const Icon(Icons.add_rounded, size: 22),
@@ -77,7 +77,7 @@ class AddBar extends StatelessWidget {
                             foregroundColor: colors.onSurface,
                             textStyle: const TextStyle(
                                 fontFamily: AppTypography.text,
-                                fontSize: 16,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w600)),
                         onPressed: onScan,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [

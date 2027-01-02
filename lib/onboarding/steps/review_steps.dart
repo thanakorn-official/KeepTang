@@ -73,7 +73,7 @@ class ReviewStep extends StatelessWidget {
                         Flexible(
                           child: Text(title,
                               style: const TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.w800)),
+                                  fontSize: 18, fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(width: 6),
                         Icon(
