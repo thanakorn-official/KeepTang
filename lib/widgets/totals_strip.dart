@@ -59,7 +59,7 @@ class TotalsStrip extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 14.5,
                                 fontWeight:
                                     picked ? FontWeight.w700 : FontWeight.w400,
                                 color: quiet)),
@@ -72,7 +72,7 @@ class TotalsStrip extends StatelessWidget {
                       child: Text(figure,
                           style: TextStyle(
                               fontFamily: AppTypography.display,
-                              fontSize: 18,
+                              fontSize: 19,
                               height: 1.35,
                               fontWeight: FontWeight.w700,
                               color: color)),
@@ -94,7 +94,7 @@ class TotalsStrip extends StatelessWidget {
             padding: const EdgeInsets.only(left: 2, bottom: 6),
             child: Text(caption,
                 style: TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w600, color: quiet)),
+                    fontSize: 14.5, fontWeight: FontWeight.w600, color: quiet)),
           ),
         Material(
           color: theme.cardColor,

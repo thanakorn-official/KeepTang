@@ -230,7 +230,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                                         .replaceAll('{n}', '$hidden'),
                                 ].join('\n'),
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13.5,
                                     color: scheme.onSurfaceVariant),
                               ),
                             ),
@@ -252,7 +252,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
               Text(T.get('smartMemoryEmpty'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700)),
+                      fontSize: 17, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(T.get('smartMemoryEmptyHint'),
                   textAlign: TextAlign.center,
@@ -261,7 +261,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                 const SizedBox(height: 10),
                 Text(T.count('frequentHidden', hidden),
                     style: TextStyle(
-                        fontSize: 12, color: scheme.onSurfaceVariant)),
+                        fontSize: 13.5, color: scheme.onSurfaceVariant)),
               ],
             ],
           ),
@@ -324,7 +324,7 @@ class _SmartMemoryScreenState extends State<SmartMemoryScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
+                              fontSize: 17, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         chip(Icons.local_fire_department_rounded,

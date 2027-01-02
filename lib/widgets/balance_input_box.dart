@@ -145,7 +145,7 @@ class BalanceInputBox extends StatelessWidget {
     Widget quick(String label, VoidCallback onTap) => ActionChip(
           label: Text(label,
               style:
-                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           onPressed: enabled ? onTap : null,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           shape:
@@ -170,7 +170,7 @@ class BalanceInputBox extends StatelessWidget {
             Expanded(
               child: Text(T.get('balBoxTitle'),
                   style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w800)),
+                      fontSize: 17, fontWeight: FontWeight.w800)),
             ),
             if (enabled && controller.text.isNotEmpty)
               IconButton(
@@ -234,7 +234,7 @@ class BalanceInputBox extends StatelessWidget {
               key: ValueKey(error ?? words ?? ''),
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: words != null || error != null
                     ? FontWeight.w700
                     : FontWeight.w400,

@@ -352,11 +352,11 @@ class _CoachOverlayState extends State<_CoachOverlay>
             Expanded(
               child: Text(step.title,
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800)),
+                      fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             Text('${_index + 1}/${widget.steps.length}',
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: scheme.onSurfaceVariant)),
             // Leaving the tour is always one tap away.
@@ -372,7 +372,7 @@ class _CoachOverlayState extends State<_CoachOverlay>
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Text(step.text,
-                style: const TextStyle(fontSize: 15, height: 1.35)),
+                style: const TextStyle(fontSize: 16, height: 1.35)),
           ),
           const SizedBox(height: 10),
           Row(children: [

@@ -587,7 +587,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.only(top: 18, bottom: 10),
                 child: Text(text,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 14)),
+                        fontWeight: FontWeight.w800, fontSize: 15)),
               );
 
           return Padding(
@@ -621,7 +621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 19,
                               fontWeight: FontWeight.w800,
                               color: name.isEmpty
                                   ? scheme.onSurfaceVariant
@@ -636,7 +636,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       controller: controller,
                       autofocus: !isEditing,
                       textInputAction: TextInputAction.done,
-                      style: const TextStyle(fontSize: 17),
+                      style: const TextStyle(fontSize: 18),
                       onChanged: (_) => setDialogState(() => error = null),
                       onSubmitted: (_) => save(),
                       decoration: InputDecoration(
@@ -715,7 +715,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onPressed: name.isEmpty ? null : save,
                         icon: const Icon(Icons.check_rounded),
                         label: Text(T.get('save'),
-                            style: const TextStyle(fontSize: 16)),
+                            style: const TextStyle(fontSize: 17)),
                       ),
                     ),
                     if (isEditing && oldCategory != _unspecified) ...[
@@ -836,7 +836,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w700)),
+                                    fontSize: 17, fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ),
@@ -1124,7 +1124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: CircleAvatar(
                         child: Text(code.toUpperCase(),
                             style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w800)),
+                                fontSize: 13.5, fontWeight: FontWeight.w800)),
                       ),
                       title: Text(T.get(
                           code == 'th' ? 'thaiLanguage' : 'englishLanguage')),
@@ -1150,7 +1150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           T.get(key),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),

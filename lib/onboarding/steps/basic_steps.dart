@@ -65,7 +65,7 @@ class WelcomeStep extends StatelessWidget {
                     child: FilledButton(
                       onPressed: onStart,
                       child: ScrambleText(T.get('obGetStarted'),
-                          style: const TextStyle(fontSize: 17)),
+                          style: const TextStyle(fontSize: 18)),
                     ),
                   ),
                   const SizedBox(height: 6),

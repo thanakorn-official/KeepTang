@@ -814,7 +814,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                   if (item.plan.issuerBank != null)
                                     Text(item.plan.issuerBank!,
                                         style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 14.5,
                                             fontWeight: FontWeight.w700,
                                             color: accountColor(
                                                 PaymentAccountType.bank,
@@ -838,7 +838,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                   style: TextStyle(
                                       color: tint,
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 13)),
+                                      fontSize: 14.5)),
                               MediaQuery.withClampedTextScaling(
                                 maxScaleFactor: 1.15,
                                 child: TextField(
@@ -870,7 +870,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                       style: TextStyle(
                                           color:
                                               Theme.of(ctx).colorScheme.error,
-                                          fontSize: 13,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w600)),
                                 ),
                             ]),
@@ -1499,7 +1499,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600)),
+                      fontSize: 15, fontWeight: FontWeight.w600)),
             ),
           ]),
         );
@@ -1541,7 +1541,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                   color: color)),
                         ),
@@ -1594,14 +1594,14 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                           DateFormat('d MMM y · HH:mm')
                                               .format(item.at),
                                           style: TextStyle(
-                                              fontSize: 14, color: muted),
+                                              fontSize: 15, color: muted),
                                         ),
                                       ]),
                                   if (p.issuerBank != null) ...[
                                     const SizedBox(height: 4),
                                     Text(p.issuerBank!,
                                         style: TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 14.5,
                                             fontWeight: FontWeight.w700,
                                             color: bankColor)),
                                   ],
@@ -1657,7 +1657,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                              fontSize: 14, color: muted)),
+                                              fontSize: 15, color: muted)),
                                     ),
                                   ]),
                                 ],
@@ -1672,7 +1672,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                              fontSize: 13, color: muted)),
+                                              fontSize: 14.5, color: muted)),
                                     ),
                                   ]),
                                 ],
@@ -1726,7 +1726,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                                     'obReasonPossibleDuplicate',
                                                 }),
                                                 style: TextStyle(
-                                                    fontSize: 14,
+                                                    fontSize: 15,
                                                     fontWeight: FontWeight.w600,
                                                     color: Colors
                                                         .orange.shade900)),
@@ -1740,7 +1740,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                   const SizedBox(width: 6),
                                   Text(T.get('slipTapFix'),
                                       style: TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
                                           color: scheme.primary)),
                                 ]),
@@ -1801,7 +1801,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                       ? Icon(Icons.check_rounded, color: scheme.onPrimary)
                       : Text('${i + 1}',
                           style: TextStyle(
-                              fontSize: 17,
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: i + 1 == current
                                   ? scheme.onPrimary
@@ -1813,7 +1813,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight:
                           i + 1 == current ? FontWeight.w800 : FontWeight.w500,
                       color: i + 1 <= current
@@ -1862,7 +1862,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
               Expanded(
                 child: Text(title,
                     style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w800)),
+                        fontSize: 19, fontWeight: FontWeight.w800)),
               ),
               Icon(Icons.chevron_right_rounded,
                   size: 30, color: scheme.onSurfaceVariant),
@@ -1892,7 +1892,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13)),
+                    style: const TextStyle(fontSize: 14.5)),
               ]),
             ),
           ),
@@ -1938,7 +1938,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 13,
                           height: 1.15,
                           fontWeight: FontWeight.w600,
                           color:
@@ -2050,11 +2050,11 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 ),
                 title: Text(title(key),
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
+                        fontSize: 17, fontWeight: FontWeight.w800)),
                 subtitle: Text(
                   '${items.length} ${T.get('obFolderCount')}'
                   '${key == skippedKey ? '' : '  ${Money.format(items.fold<int>(0, (total, i) => total + (i.amountSatang ?? 0)), withSymbol: true)}'}',
-                  style: const TextStyle(fontSize: 13),
+                  style: const TextStyle(fontSize: 14.5),
                 ),
                 trailing: pickable.isEmpty
                     ? null
@@ -2172,7 +2172,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                   Expanded(
                     child: Text(title,
                         style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 17,
                             fontWeight:
                                 state == 1 ? FontWeight.w800 : FontWeight.w600,
                             color: state == 0
@@ -2183,7 +2183,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 if (detail != null)
                   Text(detail,
                       style: TextStyle(
-                          fontSize: 14, color: scheme.onSurfaceVariant)),
+                          fontSize: 15, color: scheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -2220,12 +2220,12 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                 Row(children: [
                   Text(fraction == null ? '' : '${(fraction * 100).round()}%',
                       style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800)),
+                          fontSize: 16, fontWeight: FontWeight.w800)),
                   const Spacer(),
                   if (eta != null)
                     Text(eta,
                         style: TextStyle(
-                            fontSize: 14, color: scheme.onSurfaceVariant)),
+                            fontSize: 15, color: scheme.onSurfaceVariant)),
                 ]),
                 const Divider(height: 24),
                 step(
@@ -2390,7 +2390,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
           const SizedBox(width: 10),
           Expanded(
               child: Text(text,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
           if (action != null) action,
         ]),
       );
@@ -2419,7 +2419,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                       ? T.get('slipNothingSelected')
                       : T.count('slipSaveN', selectable),
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800),
+                      fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -2671,7 +2671,7 @@ class _SlipImportScreenState extends State<SlipImportScreen>
                                     borderRadius: BorderRadius.circular(14)),
                               ),
                               child: Text(T.get('obContinue'),
-                                  style: const TextStyle(fontSize: 16)),
+                                  style: const TextStyle(fontSize: 17)),
                             ),
                           ),
                         ),

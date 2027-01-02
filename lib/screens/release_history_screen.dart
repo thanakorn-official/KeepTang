@@ -242,7 +242,7 @@ class ReleaseDetailScreen extends StatelessWidget {
                   icon: const Icon(Icons.arrow_upward_rounded),
                   label: Text(T.get('historyUpdateNow'),
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                          fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
               ),
               const SizedBox(height: 16),

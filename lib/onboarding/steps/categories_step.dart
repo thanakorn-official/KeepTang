@@ -237,7 +237,7 @@ class _CategoryCard extends StatelessWidget {
                         if (customTag != null)
                           Text(customTag!,
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12.5,
                                   color: scheme.onSurfaceVariant)),
                       ],
                     ),

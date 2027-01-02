@@ -49,7 +49,7 @@ class PreferenceButtons extends StatelessWidget {
                               // Part of the icon, like the letters in it.
                               textScaler: TextScaler.noScaling,
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),

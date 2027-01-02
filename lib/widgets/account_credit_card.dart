@@ -88,7 +88,7 @@ class AccountCreditCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 17,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -123,7 +123,7 @@ class AccountCreditCard extends StatelessWidget {
                                     style: TextStyle(
                                       color:
                                           Colors.white.withValues(alpha: .95),
-                                      fontSize: 11,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                   FittedBox(
@@ -151,7 +151,7 @@ class AccountCreditCard extends StatelessWidget {
                                   footnote!,
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: .95),
-                                    fontSize: 12,
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),

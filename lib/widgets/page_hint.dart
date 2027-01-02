@@ -66,7 +66,7 @@ class SectionTitle extends StatelessWidget {
             title,
             maxLines: Readable.largeText(context) ? 2 : 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.title(scheme.onSurface, fontSize: 16),
+            style: AppTypography.title(scheme.onSurface, fontSize: 17),
           ),
         ),
         if (trailing != null) trailing!,

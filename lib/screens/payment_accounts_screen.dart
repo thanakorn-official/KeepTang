@@ -391,7 +391,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(T.get('balance'),
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14)),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 15)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(Money.format(total, withSymbol: true),
@@ -423,10 +423,10 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
         Expanded(
           child: Text('${_groupTitle(t)} (${items.length})',
               style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         ),
         Text(Money.format(sub, withSymbol: true),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
       ]),
     );
   }
@@ -530,7 +530,7 @@ class _PaymentAccountsScreenState extends State<PaymentAccountsScreen> {
                         padding: const EdgeInsets.fromLTRB(2, 4, 2, 10),
                         child: ScrambleText(T.get('obLegacyNames'),
                             style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 15)),
+                                fontWeight: FontWeight.w800, fontSize: 16)),
                       ),
                       for (final name in _legacyNames)
                         Card(

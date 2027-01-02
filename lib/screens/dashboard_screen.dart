@@ -884,7 +884,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                             style: TextStyle(
                                                 color: kindColor,
                                                 fontWeight: FontWeight.w700,
-                                                fontSize: 13)),
+                                                fontSize: 14.5)),
                                         MediaQuery.withClampedTextScaling(
                                           maxScaleFactor: 1.15,
                                           child: Row(
@@ -1458,7 +1458,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                           overflow: TextOverflow
                                                               .ellipsis,
                                                           style: TextStyle(
-                                                              fontSize: 12.5,
+                                                              fontSize: 13.5,
                                                               color: scheme
                                                                   .onSurfaceVariant),
                                                         ),
@@ -1474,7 +1474,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                       style: const TextStyle(
-                                                          fontSize: 13.5,
+                                                          fontSize: 14.5,
                                                           fontWeight:
                                                               FontWeight.w600),
                                                     ),
@@ -1491,7 +1491,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                                           overflow: TextOverflow
                                                               .ellipsis,
                                                           style: TextStyle(
-                                                              fontSize: 12,
+                                                              fontSize: 13.5,
                                                               color: scheme
                                                                   .onSurfaceVariant),
                                                         ),
@@ -1927,7 +1927,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(height: 16),
                   ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
+                          fontWeight: FontWeight.bold, fontSize: 14.5)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -1960,7 +1960,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(height: 16),
                   ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
+                          fontWeight: FontWeight.bold, fontSize: 14.5)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -2063,7 +2063,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(height: 16),
                   ScrambleText(T.get('selectIcon'),
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
+                          fontWeight: FontWeight.bold, fontSize: 14.5)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -2098,7 +2098,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   const SizedBox(height: 16),
                   ScrambleText(T.get('pickColor'),
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
+                          fontWeight: FontWeight.bold, fontSize: 14.5)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -2222,7 +2222,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: ink),
           style: TextStyle(
               fontFamily: AppTypography.text,
-              fontSize: 14,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               color: Theme.of(context).colorScheme.onSurface),
           selectedItemBuilder: (context) => [
@@ -2273,7 +2273,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       const SizedBox(width: 6),
                       Text('$count',
                           style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: ink)),
                     ],
@@ -2399,7 +2399,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         Expanded(
                           child: Text(title,
                               style: const TextStyle(
-                                  fontSize: 15.5, fontWeight: FontWeight.w700)),
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
                         ),
                         // Nothing picked means everything; taking the last
                         // one away brings "all" back.
@@ -2549,7 +2549,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 Navigator.pop(sheetContext);
                               },
                               icon: const Icon(Icons.restart_alt_rounded),
-                              label: ScrambleText(T.get('clearFilters')),
+                              label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: ScrambleText(T.get('clearFilters'))),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -2876,7 +2878,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 style: TextStyle(
                                     color: editColor,
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 13)),
+                                    fontSize: 14.5)),
                             MediaQuery.withClampedTextScaling(
                               maxScaleFactor: 1.15,
                               child: Row(
@@ -3228,8 +3230,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                       fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(T.get('splitDesc'),
-                  style:
-                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                  style: TextStyle(
+                      fontSize: 14.5, color: scheme.onSurfaceVariant)),
               const SizedBox(height: 14),
               // What is left in the original entry, live.
               AnimatedContainer(
@@ -3251,7 +3253,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 ? T.get('splitOver')
                                 : T.get('splitRemaining'),
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13.5,
                                 color: left < 0
                                     ? scheme.error
                                     : scheme.onSurfaceVariant)),
@@ -3328,7 +3330,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                           decimal: true),
                                   onChanged: (_) => setSheet(() {}),
                                   style: const TextStyle(
-                                      fontSize: 18,
+                                      fontSize: 19,
                                       fontWeight: FontWeight.w700),
                                   decoration: InputDecoration(
                                     labelText: T.get('amountLabel'),
@@ -3392,7 +3394,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.call_split_rounded),
                   label: Text(T.get('splitSave'),
-                      style: const TextStyle(fontSize: 16)),
+                      style: const TextStyle(fontSize: 17)),
                 ),
               ),
             ],
@@ -4538,7 +4540,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           header: true,
           child: Text(text,
               style:
-                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
       );
 
@@ -4686,7 +4688,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.colorScheme.onInverseSurface,
-                    fontSize: 13,
+                    fontSize: 14.5,
                   ),
                 ),
               ),
@@ -5185,7 +5187,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       maxLines: Readable.largeText(context) ? 4 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 12, color: colors.onSurfaceVariant)),
+                          fontSize: 13.5, color: colors.onSurfaceVariant)),
                 ),
                 Flexible(
                   child: ListView(

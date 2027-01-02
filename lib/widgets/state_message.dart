@@ -92,7 +92,7 @@ class StateMessage extends StatelessWidget {
                             color: scheme.onSurfaceVariant,
                           ) ??
                           TextStyle(
-                            fontSize: 14,
+                            fontSize: 15,
                             height: 1.42,
                             color: scheme.onSurfaceVariant,
                           ),

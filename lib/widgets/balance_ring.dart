@@ -89,7 +89,7 @@ class RingPanel extends StatelessWidget {
           final stacked = box.maxWidth < 320 || Readable.largeText(context);
           final ring = BalanceRing(
             key: ringKey,
-            size: stacked ? 208 : (box.maxWidth * .5).clamp(168.0, 236.0),
+            size: stacked ? 208 : (box.maxWidth * .47).clamp(160.0, 236.0),
             slices: slices,
             center: center,
             draw: draw,
@@ -108,7 +108,7 @@ class RingPanel extends StatelessWidget {
                 ])
               : Row(children: [
                   ring,
-                  const SizedBox(width: AppSpacing.lg),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
@@ -415,7 +415,7 @@ class _RingLegendState extends State<RingLegend> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: widget.selected == s.id
                                   ? FontWeight.w700
                                   : FontWeight.w400,
@@ -424,7 +424,7 @@ class _RingLegendState extends State<RingLegend> {
                     const SizedBox(width: AppSpacing.sm),
                     Text(s.figure,
                         style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: s.hidden ? quiet : colors.onSurface)),
                   ]),
@@ -493,7 +493,7 @@ class RingCenter extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: colors.onSurfaceVariant)),
             ),
