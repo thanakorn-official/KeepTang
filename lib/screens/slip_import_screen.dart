@@ -1839,11 +1839,9 @@ class _SlipImportScreenState extends State<SlipImportScreen>
     );
   }
 
-  /// A big, plainly labelled button for picking slips.
   /// One big labelled button. The label says it all; the page's one hint
   /// line sits under its heading.
-  Widget _bigAction(
-      IconData icon, String title, Color tint, VoidCallback? onTap,
+  Widget _bigAction(IconData icon, String title, VoidCallback? onTap,
       {Key? key}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -1858,13 +1856,8 @@ class _SlipImportScreenState extends State<SlipImportScreen>
           child: Container(
             constraints: const BoxConstraints(minHeight: 80),
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border:
-                  Border.all(color: tint.withValues(alpha: .35), width: 1.5),
-            ),
             child: Row(children: [
-              Icon(icon, color: tint, size: 32),
+              Icon(icon, size: 32),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(title,
@@ -2489,12 +2482,12 @@ class _SlipImportScreenState extends State<SlipImportScreen>
       SectionTitle(T.get('slipSectionAdd'),
           padding: const EdgeInsets.fromLTRB(2, 4, 2, 10)),
       _bigAction(Icons.photo_library_rounded, T.get('slipPickTitle'),
-          scheme.primary, busy ? null : _pickGallery,
+          busy ? null : _pickGallery,
           key: _tourPickKey),
       _bigAction(Icons.photo_camera_rounded, T.get('slipCameraTitle'),
-          Colors.teal, busy ? null : _takePhoto),
+          busy ? null : _takePhoto),
       _bigAction(Icons.manage_search_rounded, T.get('slipScanTitle'),
-          Colors.deepPurple, busy ? null : _askScanRange),
+          busy ? null : _askScanRange),
       if (_scanNote != null)
         _notice(
             Icons.info_outline_rounded, _scanNote!, scheme.onSurfaceVariant),

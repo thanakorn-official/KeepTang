@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:keeptang/models/transaction_model.dart';
 import 'package:keeptang/services/transaction_list_query.dart';
+import 'package:keeptang/utils/account_style.dart';
 import 'package:keeptang/utils/category_style.dart';
 
 TransactionModel tx(
@@ -159,12 +160,26 @@ void main() {
       expect(CategoryStyle.categoryColor('something else'), Colors.blueGrey);
     });
 
+    test('no sign is offered twice for an account', () {
+      expect(accountIconChoices.toSet().length, accountIconChoices.length);
+    });
+
     test('payments by id, Thai name and bank keyword', () {
       expect(CategoryStyle.paymentIcon('cash'), Icons.payments_rounded);
       expect(CategoryStyle.paymentIcon('ธนาคารกสิกรไทย'),
           Icons.account_balance_rounded);
       expect(CategoryStyle.paymentIcon('TrueMoney Wallet'),
           Icons.account_balance_wallet_rounded);
+      for (final bank in ['SCB', 'กรุงไทย', 'ออมสิน', 'UOB']) {
+        expect(CategoryStyle.paymentIcon(bank), Icons.account_balance_rounded,
+            reason: bank);
+      }
+      for (final wallet in ['ShopeePay', 'ทรูมันนี่', 'กระเป๋าใหญ่']) {
+        expect(CategoryStyle.paymentIcon(wallet),
+            Icons.account_balance_wallet_rounded,
+            reason: wallet);
+      }
+      expect(CategoryStyle.paymentIcon('Cash'), Icons.payments_rounded);
       // The bank's own colour, however its name is written.
       final kbank = CategoryStyle.bankColors['KBank'];
       expect(CategoryStyle.paymentColor('KBank'), kbank);

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeptang/widgets/glow_badge.dart';
+import 'package:keeptang/widgets/rise_in.dart';
 
 /// "Reduce motion" (Android: remove animations) is honoured.
 void main() {

@@ -4,15 +4,14 @@
    dashboard, slip, add, accounts, list, categories (.png). Use Android's
    status-bar demo mode so the clock and icons are clean. Check that no
    name, email or account number is visible: these images are public.
-2. python tool/readme_art/fetch_fonts.py
-3. python tool/readme_art/render.py
+2. python tool/readme_art/render.py
 
 It makes each image twice: in Thai for README.th.md and in English (the
 same name with -en) for README.md.
 
 Needs Microsoft Edge (set EDGE to its path if it is not in the usual place)
 and Pillow. Edge runs with its own throwaway profile in ./edge-profile.
-raw/, fonts/, out/ and edge-profile/ are not committed.
+raw/, out/ and edge-profile/ are not committed.
 """
 import html
 import os
@@ -64,26 +63,16 @@ CARD_HTML = """<!DOCTYPE html>
 <link rel="stylesheet" href="style.css">
 <style>
   html, body {{ width: 540px; height: 960px; }}
-  .cap {{
-    position: absolute; left: 0; right: 0; top: 70px;
-    text-align: center;
-    font-family: 'Chakra Petch', sans-serif;
-    font-weight: 600;
-    font-size: 40px;
-    line-height: 1.32;
-    --drop: 4px;
-  }}
-  .cap .l2 {{ color: var(--moai-2); --drop: 3px; }}
-  .phone {{ --r: 50px; --b: 11px; --cam: 14px; --cam-top: 15px;
-           width: 372px; left: 84px; top: 262px; }}
+  .cap {{ position: absolute; left: 0; right: 0; top: 58px; text-align: center; }}
+  .l1 {{ font: 700 38px/1.4 'Seed'; }}
+  .l2 {{ font-size: 25px; line-height: 1.45; color: var(--ink-2); }}
+  .phone {{ --r: 48px; --b: 10px; width: 392px; left: 74px; top: 196px; }}
 </style>
 </head>
 <body>
-  <div class="cap layer">
-    <span class="cut" data-text="{l1}">{l1}</span><br>
-    <span class="cut l2" data-text="{l2}">{l2}</span>
-  </div>
-  <div class="phone layer"><img src="raw/{shot}.png" alt=""><i class="cam"></i></div>
+  <div class="cap"><div class="l1">{l1}</div><div class="l2">{l2}</div></div>
+  <div class="phone"><img src="raw/{shot}.png" alt=""></div>
+  <i class="ledge"></i>
 </body>
 </html>
 """
@@ -92,7 +81,8 @@ CARD_HTML = """<!DOCTYPE html>
 def shoot(page, png, w, h, scale=2):
     url = 'file:///' + os.path.join(HERE, page).replace('\\', '/')
     subprocess.run([
-        EDGE, '--headless=new', '--disable-gpu', '--hide-scrollbars',
+        EDGE, '--headless=new', '--inprivate', '--disable-sync',
+        '--disable-features=msImplicitSignin', '--disable-gpu', '--hide-scrollbars',
         '--no-first-run', '--no-default-browser-check',
         f'--user-data-dir={os.path.join(HERE, "edge-profile")}',
         f'--force-device-scale-factor={scale}',
@@ -125,8 +115,8 @@ def save_rounded_png(png, name, radius):
 def main():
     missing = [f'raw/{shot}.png' for _, shot, _, _ in CARDS
                if not os.path.exists(os.path.join(HERE, 'raw', shot + '.png'))]
-    if missing or not os.path.exists(os.path.join(HERE, 'fonts', 'fonts.css')):
-        sys.exit('missing inputs: ' + ', '.join(missing or ['fonts/fonts.css']))
+    if missing:
+        sys.exit('missing inputs: ' + ', '.join(missing))
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(DEST, exist_ok=True)
 

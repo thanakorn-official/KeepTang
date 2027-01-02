@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Android 12+ crops the splash icon to a circle two thirds of the image
 /// wide. The moai used to fill the whole image, so its edges were cut off.
-/// Every visible pixel must sit inside that circle (tool/splash_icon.py).
+/// Every visible pixel must sit inside that circle (art/icons.py in
+/// the NOAH repository).
 void main() {
   const res = 'android/app/src/main/res';
 

@@ -56,18 +56,18 @@ flutter:
         - asset: assets/fonts/LINESeedSansTH-700.ttf
           weight: 700
 
-# The Android icon (transparent, no plate) is built by tool/launcher_icon.py.
+# Every icon and splash picture is made by `python art/icons.py keeptang` in the NOAH repository.
 flutter_launcher_icons:
   android: false
   ios: true
   image_path: "assets/LogoStone.png"
   remove_alpha_ios: true
-  background_color_ios: "#5A5B5D"
+  background_color_ios: "#F1F2F4"
   min_sdk_android: 21
   web:
     generate: true
     image_path: "assets/LogoStone.png"
-    background_color: "#5A5B5D"
+    background_color: "#F1F2F4"
     theme_color: "#007AFF"
   windows:
     generate: true
@@ -78,17 +78,17 @@ flutter_launcher_icons:
     image_path: "assets/LogoStone.png"
 
 flutter_native_splash:
-  color: "#5A5B5D"
+  color: "#F1F2F4"
   image: "assets/Logo.png"
-  color_dark: "#1C1C1E"
+  color_dark: "#121314"
   image_dark: "assets/Logo.png"
   android: true
   ios: true
-  # After running flutter_native_splash, run python tool/splash_icon.py:
-  # Android 12+ crops the icon to a circle and the moai must fit inside it.
+  # After running flutter_native_splash, run art/icons.py again: Android 12+ crops
+  # the icon to a circle and the moai must fit inside it.
   android_12:
-    color: "#5A5B5D"
+    color: "#F1F2F4"
     image: "assets/Logo.png"
-    icon_background_color: "#5A5B5D"
-    color_dark: "#1C1C1E"
+    icon_background_color: "#F1F2F4"
+    color_dark: "#121314"
     image_dark: "assets/Logo.png"

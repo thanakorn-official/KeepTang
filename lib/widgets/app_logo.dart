@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The app logo: assets/LogoStone.png (the wallet on its own green plate), the same picture as the launcher icon, with rounded corners.
+/// The app logo, without anything behind it: the same picture as the launcher icon.
 class AppLogo extends StatelessWidget {
   static const assetName = 'assets/LogoStone.png';
 
@@ -15,16 +15,13 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * .24),
-      child: Image.asset(
-        assetName,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        semanticLabel: semanticLabel,
-        excludeFromSemantics: semanticLabel == null,
-      ),
+    return Image.asset(
+      assetName,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      semanticLabel: semanticLabel,
+      excludeFromSemantics: semanticLabel == null,
     );
   }
 }

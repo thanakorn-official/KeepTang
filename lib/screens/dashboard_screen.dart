@@ -45,6 +45,7 @@ import '../services/slips/slip_qr.dart';
 import '../services/slips/slip_reader_service.dart';
 import '../services/slips/slip_ocr_parser.dart';
 import '../services/transaction_list_query.dart';
+import '../utils/account_style.dart';
 import '../utils/category_style.dart';
 import '../utils/app_tokens.dart';
 import '../utils/l10n.dart';
@@ -340,21 +341,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     Icons.build_rounded,
     Icons.card_giftcard_rounded,
     Icons.category_rounded,
-  ];
-
-  final List<IconData> _selectablePaymentIcons = [
-    Icons.payments_rounded,
-    Icons.account_balance_wallet_rounded,
-    Icons.account_balance_wallet_rounded,
-    Icons.wallet_rounded,
-    Icons.credit_card_rounded,
-    Icons.account_balance_rounded,
-    Icons.qr_code_scanner_rounded,
-    Icons.contactless_rounded,
-    Icons.currency_exchange_rounded,
-    Icons.monetization_on_rounded,
-    Icons.card_membership_rounded,
-    Icons.store_rounded,
   ];
 
   final Set<String> _pendingDeleteIds = {};
@@ -1840,7 +1826,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final Map<String, dynamic> decoded = jsonDecode(payIconsStr);
       decoded.forEach((k, v) {
         if (_paymentIcons.containsKey(k)) {
-          _paymentIcons[k] = _selectablePaymentIcons.firstWhere(
+          _paymentIcons[k] = accountIconChoices.firstWhere(
             (icon) => icon.codePoint == LegacyIcons.upgrade(v as int),
             orElse: () => _getDefaultPaymentIcon(k),
           );
@@ -2051,7 +2037,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _showQuickAddPaymentDialog(
       StateSetter setModalState, ValueChanged<String> onAdded) async {
     final controller = TextEditingController();
-    IconData selectedIcon = _selectablePaymentIcons.first;
+    IconData selectedIcon = accountIconChoices.first;
     Color selectedColor = _availableColors.first;
 
     showDialog(
@@ -2082,7 +2068,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _selectablePaymentIcons.map((icon) {
+                    children: accountIconChoices.map((icon) {
                       final isSelected =
                           selectedIcon.codePoint == icon.codePoint;
                       return GestureDetector(

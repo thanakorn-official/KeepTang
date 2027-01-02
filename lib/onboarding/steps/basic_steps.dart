@@ -6,7 +6,7 @@ import '../../utils/l10n.dart';
 import '../../widgets/theme_mode_tile.dart';
 import '../../widgets/theme_transition.dart';
 import '../../widgets/app_logo.dart';
-import '../../widgets/glow_badge.dart';
+import '../../widgets/rise_in.dart';
 import '../../widgets/preference_buttons.dart';
 import '../onboarding_config.dart';
 import '../onboarding_state.dart';

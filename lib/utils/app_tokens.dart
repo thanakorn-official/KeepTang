@@ -46,31 +46,10 @@ abstract final class AppRadius {
 /// ค่าความสูง (elevation) และความหนาเส้นขอบตามโหมดสว่าง/มืด
 abstract final class AppElevation {
   static const double none = 0.0;
-  static const double cardLight = 2.0;
-  static const double cardDark = 0.0;
   static const double fab = 14.0;
   static const double fabHighlight = 6.0;
   static const double hairlineWidth = 0.8;
   static const double focusedBorderWidth = 1.6;
-
-  static double card(Brightness brightness) =>
-      brightness == Brightness.light ? cardLight : cardDark;
-}
-
-/// เงามาตรฐาน: โหมดสว่างใช้เงานุ่ม โหมดมืดใช้เส้นขอบ hairline แทนเงา
-abstract final class AppShadows {
-  static const Color cardShadowColor = Color(0x1F2A3A6B);
-
-  static const List<BoxShadow> soft = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x142A3A6B),
-      blurRadius: 16.0,
-      offset: Offset(0, 6),
-    ),
-  ];
-
-  static List<BoxShadow> card(Brightness brightness) =>
-      brightness == Brightness.light ? soft : const <BoxShadow>[];
 }
 
 /// ขนาดพื้นที่แตะและองค์ประกอบมาตรฐานเพื่อการกดที่สะดวก
